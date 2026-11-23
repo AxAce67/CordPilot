@@ -11,6 +11,8 @@ import {
   type APIUser,
   type GuildChannelType,
 } from "discord-api-types/v10";
+import { CHANNEL_API_KEYS, type RawChannel } from "./channel-attrs";
+import { GUILD_API_KEYS } from "./guild-attrs";
 import { ALL_PERMISSIONS, has } from "./permissions";
 
 export interface Principal {
@@ -20,7 +22,7 @@ export interface Principal {
 }
 
 export interface Snapshot {
-  guild: { id: string; name: string; ownerId: string };
+  guild: { id: string; name: string; ownerId: string; features: string[]; raw: Record<string, unknown> };
   bot: Principal;
   /** undefined = no actor requested (local mode), null = actor is not a member. */
   actor?: Principal | null;
@@ -37,6 +39,7 @@ export interface SnapRole {
   permissions: string;
   position: number;
   managed: boolean;
+  unicodeEmoji: string | null;
 }
 
 export interface SnapOverwrite {
@@ -52,9 +55,7 @@ export interface SnapChannel {
   type: number;
   parentId: string | null;
   position: number;
-  topic?: string | null;
-  nsfw?: boolean;
-  rateLimitPerUser?: number;
+  raw: RawChannel;
   overwrites: SnapOverwrite[];
 }
 
@@ -79,11 +80,18 @@ export async function fetchSnapshot(rest: REST, guildId: string, actorUserId?: s
     permissions: r.permissions,
     position: r.position,
     managed: r.managed,
+    unicodeEmoji: r.unicode_emoji ?? null,
   }));
   const principal = (userId: string, member: APIGuildMember) => computePrincipal(guild, snapRoles, userId, member.roles);
 
   return {
-    guild: { id: guild.id, name: guild.name, ownerId: guild.owner_id },
+    guild: {
+      id: guild.id,
+      name: guild.name,
+      ownerId: guild.owner_id,
+      features: guild.features,
+      raw: Object.fromEntries(GUILD_API_KEYS.map((k) => [k, (guild as unknown as Record<string, unknown>)[k] ?? null])),
+    },
     bot: principal(me.id, botMember),
     ...(actorUserId ? { actor: actorMember ? principal(actorUserId, actorMember) : null } : {}),
     roles: snapRoles,
@@ -115,21 +123,14 @@ function computePrincipal(guild: APIGuild, roles: SnapRole[], userId: string, me
 }
 
 function toSnapChannel(c: APIGuildChannel<GuildChannelType>): SnapChannel {
-  const extra = c as APIGuildChannel<GuildChannelType> & {
-    topic?: string | null;
-    nsfw?: boolean;
-    rate_limit_per_user?: number;
-    position?: number;
-  };
+  const fields = c as unknown as Record<string, unknown>;
   return {
     id: c.id,
     name: c.name,
     type: c.type,
     parentId: c.parent_id ?? null,
-    position: extra.position ?? 0,
-    topic: extra.topic,
-    nsfw: extra.nsfw,
-    rateLimitPerUser: extra.rate_limit_per_user,
+    position: Number(fields.position ?? 0),
+    raw: Object.fromEntries(CHANNEL_API_KEYS.filter((k) => fields[k] !== undefined).map((k) => [k, fields[k]])),
     overwrites: (c.permission_overwrites ?? []).map((o) => ({
       id: o.id,
       type: o.type === 1 ? 1 : 0,

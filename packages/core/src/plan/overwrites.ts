@@ -7,6 +7,8 @@ import type { OverwritePlan, OverwriteTarget } from "./types";
 function resolveTarget(ctx: PlanContext, ref: string, label: string): OverwriteTarget | undefined {
   const { snap } = ctx;
   if (ref === "@everyone") return { kind: "role", id: snap.guild.id };
+  const member = ref.match(/^member:(\d{17,20})$/);
+  if (member) return { kind: "member", id: member[1]! };
   if (snap.roles.some((r) => r.id === ref)) return { kind: "role", id: ref };
   if (ctx.specRoles.has(ref)) {
     const id = ctx.specRoles.get(ref);
@@ -44,11 +46,17 @@ export function buildOverwrites(
       ctx.warn(`${label}: @everyone に強い権限を許可しています (${fromBits(allow & DANGEROUS_PERMISSIONS).join(", ")})`);
     if (allow !== 0n || deny !== 0n) out.push({ target, allow: allow.toString(), deny: deny.toString() });
   }
-  // Member overwrites are outside the spec's scope, so carry them over untouched.
+  // Member overwrites not mentioned in the spec are kept, so a role-only spec never drops them.
   for (const o of current?.overwrites ?? []) {
-    if (o.type === 1) out.push({ target: { kind: "member", id: o.id }, allow: o.allow, deny: o.deny });
+    if (o.type === 1 && !seen.has(o.id)) out.push({ target: { kind: "member", id: o.id }, allow: o.allow, deny: o.deny });
   }
   return out;
+}
+
+export function currentOverwrites(channel: SnapChannel): OverwritePlan[] {
+  return channel.overwrites
+    .filter((o) => o.allow !== "0" || o.deny !== "0")
+    .map((o) => ({ target: { kind: o.type === 1 ? "member" : "role", id: o.id }, allow: o.allow, deny: o.deny }));
 }
 
 export function overwritesEqual(desired: OverwritePlan[], current: SnapChannel): boolean {

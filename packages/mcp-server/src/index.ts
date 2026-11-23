@@ -2,9 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   AccessDenied,
   applyOperation,
+  findMembers,
   getServerStructure,
+  listBans,
   listGuilds,
   listOperations,
+  MemberActionsSchema,
+  planMemberActions,
   planServerSpec,
   ServerSpecSchema,
   type Actor,
@@ -33,6 +37,14 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
         return text(`エラー: ${e instanceof Error ? e.message : String(e)}`, true);
       }
     };
+
+  const planned = (r: Awaited<ReturnType<typeof planServerSpec>>) => {
+    const applicable = r.plan.steps.length > 0 && !r.plan.issues.some((i) => i.level === "error");
+    return text(
+      `${r.preview}\n\n` +
+        (applicable ? `operation_id: ${r.operationId}\nユーザーの承認を得てから apply_changes を呼んでください。` : "この計画は適用できません。"),
+    );
+  };
 
   server.registerTool(
     "list_guilds",
@@ -66,28 +78,55 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
         "Only declared roles/channels are managed; others are untouched. Nothing is deleted unless listed in `delete`. " +
         "Entries with `id` match that exact role/channel (a different `name` renames it); keep the ids from get_server_structure. " +
         "`overwrites` on a channel replaces all its role overwrites. Returns a preview and an operation_id. " +
-        "Show the preview to the user and get their confirmation before calling apply_server_changes.",
+        "Show the preview to the user and get their confirmation before calling apply_changes.",
       inputSchema: { guild_id: guildId, spec: ServerSpecSchema },
       annotations: { readOnlyHint: true },
     },
-    tool(async ({ guild_id, spec }) => {
-      const r = await planServerSpec(ctx, actor, guild_id, spec);
-      const applicable = r.plan.steps.length > 0 && !r.plan.issues.some((i) => i.level === "error");
-      return text(
-        `${r.preview}\n\n` +
-          (applicable
-            ? `operation_id: ${r.operationId}\nユーザーの承認を得てから apply_server_changes を呼んでください。`
-            : "この計画は適用できません。"),
-      );
-    }),
+    tool(async ({ guild_id, spec }) => planned(await planServerSpec(ctx, actor, guild_id, spec))),
   );
 
   server.registerTool(
-    "apply_server_changes",
+    "find_members",
     {
-      title: "Apply server changes",
+      title: "Find members",
+      description: "Search server members by username or nickname prefix. Returns user IDs for plan_member_actions.",
+      inputSchema: { guild_id: guildId, query: z.string().min(1), limit: z.number().int().min(1).max(100).default(10) },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ guild_id, query, limit }) => text(json(await findMembers(ctx, actor, guild_id, query, limit)))),
+  );
+
+  server.registerTool(
+    "list_bans",
+    {
+      title: "List bans",
+      description: "List banned users of a server (up to 100).",
+      inputSchema: { guild_id: guildId },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ guild_id }) => text(json(await listBans(ctx, actor, guild_id)))),
+  );
+
+  server.registerTool(
+    "plan_member_actions",
+    {
+      title: "Plan member actions",
       description:
-        "Apply a planned operation. Only call this after the user has reviewed the preview and explicitly approved it. " +
+        "Compute (but do not apply) member actions: add/remove roles, nickname, timeout, kick, ban/unban, voice mute/deafen/move. " +
+        "Discord's hierarchy rules apply to both the bot and you. Returns a preview and an operation_id. " +
+        "Show the preview to the user and get their confirmation before calling apply_changes.",
+      inputSchema: { guild_id: guildId, actions: MemberActionsSchema },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ guild_id, actions }) => planned(await planMemberActions(ctx, actor, guild_id, actions))),
+  );
+
+  server.registerTool(
+    "apply_changes",
+    {
+      title: "Apply changes",
+      description:
+        "Apply an operation planned by plan_server_changes or plan_member_actions. Only call this after the user has reviewed the preview and explicitly approved it. " +
         "Rejected if the server changed since planning.",
       inputSchema: { operation_id: z.string().uuid() },
       annotations: { destructiveHint: true },

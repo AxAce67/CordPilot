@@ -1,11 +1,15 @@
 import { ChannelType } from "discord-api-types/v10";
+import { CHANNEL_ATTRS, sameValue } from "../channel-attrs";
 import { CHANNEL_KIND_TO_TYPE, type SnapChannel } from "../snapshot";
 import type { CategorySpec, ChannelSpec } from "../spec";
 import type { PlanContext } from "./context";
-import { buildOverwrites, overwritesEqual } from "./overwrites";
-import type { ChannelFields, ParentRef, Step } from "./types";
+import { arrange, changedWindow } from "./order";
+import { buildOverwrites, currentOverwrites, overwritesEqual } from "./overwrites";
+import type { ApiBody, ChannelOrderGroup, ChannelRef, OverwritePlan, ParentRef, Step } from "./types";
 
 const TEXT_LIKE = new Set<number>([ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum]);
+const VOICE_LIKE = new Set<number>([ChannelType.GuildVoice, ChannelType.GuildStageVoice]);
+const CONVERTIBLE = new Set<number>([ChannelType.GuildText, ChannelType.GuildAnnouncement]);
 
 // Mirrors Discord's own normalization of text-like channel names.
 export function normalizeChannelName(name: string, type: number): string {
@@ -17,15 +21,20 @@ interface PendingChannel {
   spec: ChannelSpec;
   type: number;
   name: string;
+  ref: string;
   parent: ParentRef;
+  category: string | null;
   label: string;
   match?: SnapChannel;
 }
 
+const refKey = (r: ChannelRef | null) => (r === null ? "root" : r.kind === "existing" ? r.id : `new:${r.ref}`);
+
 function toPending(spec: ChannelSpec, parent: ParentRef, category: string | null): PendingChannel {
   const type = CHANNEL_KIND_TO_TYPE[spec.type];
   const name = normalizeChannelName(spec.name, type);
-  return { spec, type, name, parent, label: `チャンネル「${category ? `${category} / ` : ""}${name}」` };
+  const label = `チャンネル「${category ? `${category} / ` : ""}${name}」`;
+  return { spec, type, name, parent, category, label, ref: `${refKey(parent)}/${type}/${name}` };
 }
 
 export function planChannels(ctx: PlanContext, categories: CategorySpec[], channels: ChannelSpec[]) {
@@ -34,7 +43,8 @@ export function planChannels(ctx: PlanContext, categories: CategorySpec[], chann
   const creates: Step[] = [];
   const updates: Step[] = [];
   const pending: PendingChannel[] = [];
-  const newCategories = new Set<string>();
+  const categoryOverwrites = new Map<string, OverwritePlan[]>();
+  const declaredCategories: ChannelRef[] = [];
 
   for (const cat of categories) {
     const label = `カテゴリ「${cat.name}」`;
@@ -47,67 +57,91 @@ export function planChannels(ctx: PlanContext, categories: CategorySpec[], chann
       ctx.error(`${label}（ID ${cat.id}）が見つかりません`);
       continue;
     }
-    if (existing ? ctx.claimedChannels.has(existing.id) : newCategories.has(cat.name)) {
+    const parent: ChannelRef = existing ? { kind: "existing", id: existing.id } : { kind: "new", ref: `category:${cat.name}` };
+    if (categoryOverwrites.has(refKey(parent))) {
       ctx.error(`${label}が重複して定義されています`);
       continue;
     }
+    const ow = cat.overwrites && buildOverwrites(ctx, cat.overwrites, existing, label);
+    categoryOverwrites.set(refKey(parent), ow ?? (existing ? currentOverwrites(existing) : []));
+    declaredCategories.push(parent);
 
-    let parent: ParentRef;
     if (!existing) {
-      newCategories.add(cat.name);
       categoryCreates.push({
         op: "create_channel",
+        ref: (parent as { ref: string }).ref,
         name: cat.name,
         type: ChannelType.GuildCategory,
         parent: null,
-        ...(cat.overwrites ? { overwrites: buildOverwrites(ctx, cat.overwrites, undefined, label) } : {}),
+        body: {},
+        ...(ow ? { overwrites: ow } : {}),
       });
-      parent = { kind: "new", name: cat.name };
     } else {
       ctx.claimedChannels.add(existing.id);
-      const changes: ChannelFields & { name?: string } = {};
-      if (existing.name !== cat.name) changes.name = cat.name;
-      if (cat.overwrites) {
-        const ow = buildOverwrites(ctx, cat.overwrites, existing, label);
-        if (!overwritesEqual(ow, existing)) changes.overwrites = ow;
-      }
-      if (Object.keys(changes).length > 0)
-        categoryUpdates.push({ op: "update_channel", channelId: existing.id, name: existing.name, type: existing.type, changes });
-      parent = { kind: "existing", id: existing.id };
+      const body: ApiBody = existing.name !== cat.name ? { name: cat.name } : {};
+      const owChanged = ow && !overwritesEqual(ow, existing);
+      if (Object.keys(body).length > 0 || owChanged)
+        categoryUpdates.push({
+          op: "update_channel",
+          channelId: existing.id,
+          name: existing.name,
+          type: existing.type,
+          body,
+          ...(owChanged ? { overwrites: ow } : {}),
+        });
     }
     pending.push(...cat.channels.map((ch) => toPending(ch, parent, cat.name)));
   }
   pending.push(...channels.map((ch) => toPending(ch, null, null)));
 
-  for (const p of matchChannels(ctx, pending)) {
-    const fields: ChannelFields = {};
-    if (p.spec.topic !== undefined) {
-      if (TEXT_LIKE.has(p.type)) fields.topic = p.spec.topic;
-      else ctx.warn(`${p.label}: この種類のチャンネルにはトピックを設定できないため無視します`);
-    }
-    if (p.spec.nsfw !== undefined) fields.nsfw = p.spec.nsfw;
-    if (p.spec.slowmode !== undefined) fields.rateLimitPerUser = p.spec.slowmode;
-    const ow = p.spec.overwrites && buildOverwrites(ctx, p.spec.overwrites, p.match, p.label);
-
+  const resolved = matchChannels(ctx, pending);
+  for (const p of resolved) {
     const cur = p.match;
+    const body: ApiBody = {};
+    for (const attr of CHANNEL_ATTRS) {
+      const value = p.spec[attr.key as keyof ChannelSpec];
+      if (value === undefined) continue;
+      if (!attr.types.includes(p.type)) {
+        ctx.warn(`${p.label}: この種類のチャンネルには「${attr.label}」を設定できないため無視します`);
+        continue;
+      }
+      if (cur && sameValue(attr, value, cur.raw)) continue;
+      body[attr.api] = attr.toApi ? attr.toApi(value, cur?.raw ?? {}) : value;
+    }
+
+    let ow: OverwritePlan[] | undefined;
+    if (p.spec.syncPermissions) {
+      if (p.spec.overwrites) ctx.error(`${p.label}: syncPermissions と overwrites は同時に指定できません`);
+      if (p.parent === null) ctx.error(`${p.label}: カテゴリに属していないため権限を同期できません`);
+      else ow = categoryOverwrites.get(refKey(p.parent));
+    } else if (p.spec.overwrites) ow = buildOverwrites(ctx, p.spec.overwrites, cur, p.label);
+
     if (!cur) {
-      creates.push({ op: "create_channel", name: p.name, type: p.type, parent: p.parent, ...fields, ...(ow ? { overwrites: ow } : {}) });
+      creates.push({ op: "create_channel", ref: p.ref, name: p.name, type: p.type, parent: p.parent, body, ...(ow ? { overwrites: ow } : {}) });
       continue;
     }
-    const changes: ChannelFields & { parent?: ParentRef; name?: string } = {};
-    if (cur.name !== p.name) changes.name = p.name;
-    const wantParentId = p.parent === null ? null : p.parent.kind === "existing" ? p.parent.id : undefined;
-    if (wantParentId !== cur.parentId) changes.parent = p.parent;
-    if (fields.topic !== undefined && fields.topic !== (cur.topic ?? "")) changes.topic = fields.topic;
-    if (fields.nsfw !== undefined && fields.nsfw !== (cur.nsfw ?? false)) changes.nsfw = fields.nsfw;
-    if (fields.rateLimitPerUser !== undefined && fields.rateLimitPerUser !== (cur.rateLimitPerUser ?? 0))
-      changes.rateLimitPerUser = fields.rateLimitPerUser;
-    if (ow && !overwritesEqual(ow, cur)) changes.overwrites = ow;
-    if (Object.keys(changes).length > 0)
-      updates.push({ op: "update_channel", channelId: cur.id, name: cur.name, type: cur.type, changes });
+    if (cur.name !== p.name) body.name = p.name;
+    if (cur.type !== p.type) {
+      body.type = p.type;
+      if (p.type === ChannelType.GuildAnnouncement && !ctx.snap.guild.features.includes("NEWS"))
+        ctx.error(`${p.label}: アナウンスチャンネルはコミュニティサーバーでのみ使えます`);
+    }
+    const parentChanged = refKey(p.parent) !== (cur.parentId ?? "root");
+    const owChanged = ow && !overwritesEqual(ow, cur);
+    if (Object.keys(body).length > 0 || parentChanged || owChanged)
+      updates.push({
+        op: "update_channel",
+        channelId: cur.id,
+        name: cur.name,
+        type: cur.type,
+        body,
+        ...(parentChanged ? { parent: p.parent } : {}),
+        ...(owChanged ? { overwrites: ow } : {}),
+      });
   }
 
-  return { categoryCreates, categoryUpdates, creates, updates };
+  const order = planChannelOrder(ctx, declaredCategories, resolved);
+  return { categoryCreates, categoryUpdates, creates, updates, order };
 }
 
 function matchChannels(ctx: PlanContext, pending: PendingChannel[]): PendingChannel[] {
@@ -116,7 +150,7 @@ function matchChannels(ctx: PlanContext, pending: PendingChannel[]): PendingChan
   const valid: PendingChannel[] = [];
 
   for (const p of pending) {
-    const key = p.spec.id ?? `${p.label}/${p.type}`;
+    const key = p.spec.id ?? p.ref;
     if (seen.has(key)) {
       ctx.error(`${p.label}が重複して定義されています`);
       continue;
@@ -128,8 +162,8 @@ function matchChannels(ctx: PlanContext, pending: PendingChannel[]): PendingChan
         ctx.error(`${p.label}（ID ${p.spec.id}）が見つかりません`);
         continue;
       }
-      if (found.type !== p.type) {
-        ctx.error(`${p.label}: 既存チャンネルの種類は変更できません`);
+      if (found.type !== p.type && !(CONVERTIBLE.has(found.type) && CONVERTIBLE.has(p.type))) {
+        ctx.error(`${p.label}: 既存チャンネルの種類は変更できません（テキストとアナウンスの相互変換のみ可能）`);
         continue;
       }
       p.match = found;
@@ -161,4 +195,47 @@ function matchChannels(ctx: PlanContext, pending: PendingChannel[]): PendingChan
     }
   }
   return resolved;
+}
+
+function planChannelOrder(ctx: PlanContext, declaredCategories: ChannelRef[], resolved: PendingChannel[]): Step | undefined {
+  const { snap } = ctx;
+  const sorted = [...snap.channels].sort((a, b) => a.position - b.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+  const groups: ChannelOrderGroup[] = [];
+  const toRef = (k: string): ChannelRef => (k.startsWith("new:") ? { kind: "new", ref: k.slice(4) } : { kind: "existing", id: k });
+
+  // Discord's position for created or moved-in channels is unpredictable, so place them explicitly.
+  const consider = (label: string, current: string[], declared: string[], arrivals: string[], force: boolean) => {
+    const desired = arrange(current, declared);
+    if ((force && desired.length > 1) || changedWindow(desired, [...current, ...arrivals]))
+      groups.push({ label, channels: desired.map(toRef) });
+  };
+
+  consider(
+    "カテゴリ",
+    sorted.filter((c) => c.type === ChannelType.GuildCategory).map((c) => c.id),
+    declaredCategories.map(refKey),
+    declaredCategories.filter((r) => r.kind === "new").map(refKey),
+    false,
+  );
+
+  const parentKeys = new Set(resolved.map((p) => refKey(p.parent)));
+  for (const parentKey of parentKeys) {
+    for (const voice of [false, true]) {
+      const inBucket = (type: number) => VOICE_LIKE.has(type) === voice;
+      const members = resolved.filter((p) => refKey(p.parent) === parentKey && inBucket(p.type));
+      if (members.length === 0) continue;
+      const leaving = new Set(resolved.filter((p) => p.match && refKey(p.parent) !== parentKey).map((p) => p.match!.id));
+      const current = sorted
+        .filter((c) => (c.parentId ?? "root") === parentKey && c.type !== ChannelType.GuildCategory && inBucket(c.type))
+        .map((c) => c.id)
+        .filter((id) => !leaving.has(id));
+      const keyOf = (p: PendingChannel) => (p.match ? p.match.id : `new:${p.ref}`);
+      const movedIn = members.filter((p) => p.match && (p.match.parentId ?? "root") !== parentKey).map(keyOf);
+      const created = members.filter((p) => !p.match).map(keyOf);
+      const where = members[0]!.category ? `カテゴリ「${members[0]!.category}」` : "カテゴリなし";
+      const arrivals = [...movedIn, ...created];
+      consider(`${where}の${voice ? "ボイス" : "テキスト"}チャンネル`, current, members.map(keyOf), arrivals, arrivals.length > 0);
+    }
+  }
+  return groups.length ? { op: "reorder_channels", groups } : undefined;
 }

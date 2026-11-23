@@ -42,6 +42,17 @@ export class PlanContext {
     })?.who;
   }
 
+  whoCannotModerate(targetUserId: string, targetRoleIds: string[]): string | undefined {
+    const roles = this.snap.roles.filter((r) => targetRoleIds.includes(r.id));
+    const top = roles.reduce<SnapRole | undefined>((best, r) => (!best || compareRoles(r, best) > 0 ? r : best), undefined);
+    return this.parties.find(({ principal: p }) => {
+      if (this.snap.guild.ownerId === targetUserId) return true;
+      if (this.snap.guild.ownerId === p.userId) return false;
+      if (p.topRole === null) return true;
+      return top !== undefined && compareRoles(top, p.topRole) >= 0;
+    })?.who;
+  }
+
   checkGrantable(bits: bigint, label: string) {
     for (const { who, perms } of this.parties) {
       const missing = bits & ~perms;

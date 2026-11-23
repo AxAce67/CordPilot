@@ -4,15 +4,19 @@ import {
   PermissionFlagsBits,
   RESTJSONErrorCodes,
   Routes,
+  type APIBan,
+  type APIGuildMember,
+  type APIUser,
   type RESTGetAPICurrentUserGuildsResult,
 } from "discord-api-types/v10";
 import { desc, eq } from "drizzle-orm";
 import { applyPlan, type ApplyResult } from "./apply";
 import { exportSpec, formatPlan } from "./format";
 import { has } from "./permissions";
-import { buildPlan, hasErrors, type Plan } from "./plan";
+import { buildMemberPlan, buildPlan, hasErrors, MemberActionsSchema, type Plan, type TargetMember } from "./plan";
 import { fetchSnapshot, type Snapshot } from "./snapshot";
 import { ServerSpecSchema } from "./spec";
+import { stableStringify } from "./util";
 
 export interface Ctx {
   db: Db;
@@ -84,26 +88,78 @@ export async function getServerStructure(ctx: Ctx, actor: Actor, guildId: string
   return exportSpec(await loadSnapshot(ctx, actor, guildId));
 }
 
-const SERVER_SPEC_KIND = "server_spec";
+interface Planner {
+  build(ctx: Ctx, actor: Actor, guildId: string, input: unknown): Promise<{ plan: Plan; snap: Snapshot; input: unknown }>;
+}
 
-export async function planServerSpec(ctx: Ctx, actor: Actor, guildId: string, specInput: unknown) {
-  const spec = ServerSpecSchema.parse(specInput);
-  const snap = await loadSnapshot(ctx, actor, guildId);
-  const plan = buildPlan(snap, spec);
+const PLANNERS: Record<string, Planner> = {
+  server_spec: {
+    async build(ctx, actor, guildId, raw) {
+      const spec = ServerSpecSchema.parse(raw);
+      const snap = await loadSnapshot(ctx, actor, guildId);
+      return { plan: buildPlan(snap, spec), snap, input: spec };
+    },
+  },
+  member_actions: {
+    async build(ctx, actor, guildId, raw) {
+      const actions = MemberActionsSchema.parse(raw);
+      const snap = await loadSnapshot(ctx, actor, guildId);
+      const targets = new Map<string, TargetMember>();
+      for (const userId of new Set(actions.map((a) => a.user))) targets.set(userId, await fetchTarget(ctx.rest, guildId, userId));
+      return { plan: buildMemberPlan(snap, targets, actions), snap, input: actions };
+    },
+  },
+};
+
+const notFound = (e: unknown, code: number) => e instanceof DiscordAPIError && e.code === code;
+
+async function fetchTarget(rest: REST, guildId: string, userId: string): Promise<TargetMember> {
+  const user = (await rest.get(Routes.user(userId)).catch((e) => {
+    if (notFound(e, RESTJSONErrorCodes.UnknownUser)) throw new AccessDenied(`ユーザー ${userId} が見つかりません`);
+    throw e;
+  })) as APIUser;
+  const member = (await rest.get(Routes.guildMember(guildId, userId)).catch((e) => {
+    if (notFound(e, RESTJSONErrorCodes.UnknownMember)) return null;
+    throw e;
+  })) as APIGuildMember | null;
+  const banned = await rest.get(Routes.guildBan(guildId, userId)).then(
+    () => true,
+    (e) => {
+      if (notFound(e, RESTJSONErrorCodes.UnknownBan)) return false;
+      throw e;
+    },
+  );
+  return {
+    userId,
+    username: user.username,
+    member: member && { roles: member.roles, nick: member.nick ?? null, timedOutUntil: member.communication_disabled_until ?? null },
+    banned,
+  };
+}
+
+async function createOperation(ctx: Ctx, actor: Actor, guildId: string, kind: string, input: unknown) {
+  const built = await PLANNERS[kind]!.build(ctx, actor, guildId, input);
+  const { plan } = built;
   const [op] = await ctx.db
     .insert(operations)
     .values({
       guildId,
       actorUserId: actor.userId,
       source: actor.source,
-      kind: SERVER_SPEC_KIND,
-      input: spec,
+      kind,
+      input: built.input,
       plan,
       status: plan.steps.length === 0 || hasErrors(plan) ? "superseded" : "planned",
     })
     .returning({ id: operations.id });
-  return { operationId: op!.id, plan, preview: formatPlan(plan, snap) };
+  return { operationId: op!.id, plan, preview: formatPlan(plan, built.snap) };
 }
+
+export const planServerSpec = (ctx: Ctx, actor: Actor, guildId: string, spec: unknown) =>
+  createOperation(ctx, actor, guildId, "server_spec", spec);
+
+export const planMemberActions = (ctx: Ctx, actor: Actor, guildId: string, actions: unknown) =>
+  createOperation(ctx, actor, guildId, "member_actions", actions);
 
 export type ApplyOutcome =
   | { status: "applied"; result: ApplyResult; preview: string }
@@ -115,9 +171,7 @@ export async function applyOperation(ctx: Ctx, actor: Actor, operationId: string
   if (!op || op.actorUserId !== actor.userId) return { status: "rejected", reason: "操作が見つかりません" };
   if (op.status !== "planned") return { status: "rejected", reason: `この操作は適用できる状態ではありません (status: ${op.status})` };
 
-  const spec = ServerSpecSchema.parse(op.input);
-  const snap = await loadSnapshot(ctx, actor, op.guildId);
-  const fresh = buildPlan(snap, spec);
+  const { plan: fresh, snap } = await PLANNERS[op.kind]!.build(ctx, actor, op.guildId, op.input);
   const preview = formatPlan(fresh, snap);
 
   // jsonb reorders object keys, so compare key-order-independently.
@@ -144,6 +198,28 @@ export async function applyOperation(ctx: Ctx, actor: Actor, operationId: string
   return { status: result.ok ? "applied" : "failed", result, preview };
 }
 
+export async function findMembers(ctx: Ctx, actor: Actor, guildId: string, query: string, limit = 10) {
+  const snap = await loadSnapshot(ctx, actor, guildId);
+  const roleName = new Map(snap.roles.map((r) => [r.id, r.name]));
+  const members = (await ctx.rest.get(Routes.guildMembersSearch(guildId), {
+    query: new URLSearchParams({ query, limit: String(limit) }),
+  })) as APIGuildMember[];
+  return members.map((m) => ({
+    id: m.user.id,
+    username: m.user.username,
+    displayName: m.nick ?? m.user.global_name ?? m.user.username,
+    bot: m.user.bot ?? false,
+    roles: m.roles.map((id) => roleName.get(id) ?? id),
+    ...(m.communication_disabled_until ? { timedOutUntil: m.communication_disabled_until } : {}),
+  }));
+}
+
+export async function listBans(ctx: Ctx, actor: Actor, guildId: string) {
+  await loadSnapshot(ctx, actor, guildId);
+  const bans = (await ctx.rest.get(Routes.guildBans(guildId), { query: new URLSearchParams({ limit: "100" }) })) as APIBan[];
+  return bans.map((b) => ({ id: b.user.id, username: b.user.username, reason: b.reason }));
+}
+
 export async function listOperations(ctx: Ctx, actor: Actor, guildId: string, limit = 20) {
   await loadSnapshot(ctx, actor, guildId);
   return ctx.db
@@ -161,12 +237,4 @@ export async function listOperations(ctx: Ctx, actor: Actor, guildId: string, li
     .where(eq(operations.guildId, guildId))
     .orderBy(desc(operations.createdAt))
     .limit(limit);
-}
-
-export function stableStringify(value: unknown): string {
-  return JSON.stringify(value, (_key, v) =>
-    v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : v,
-  );
 }

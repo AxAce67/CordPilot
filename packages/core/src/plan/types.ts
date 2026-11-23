@@ -1,7 +1,6 @@
-export type OverwriteTarget =
-  | { kind: "role"; id: string }
-  | { kind: "newRole"; name: string }
-  | { kind: "member"; id: string };
+export type RoleRef = { kind: "role"; id: string } | { kind: "newRole"; name: string };
+
+export type OverwriteTarget = RoleRef | { kind: "member"; id: string };
 
 export interface OverwritePlan {
   target: OverwriteTarget;
@@ -9,35 +8,47 @@ export interface OverwritePlan {
   deny: string;
 }
 
-export type ParentRef = { kind: "existing"; id: string } | { kind: "new"; name: string } | null;
+export type ChannelRef = { kind: "existing"; id: string } | { kind: "new"; ref: string };
 
-export interface RoleFields {
-  color?: number;
-  hoist?: boolean;
-  mentionable?: boolean;
-  permissions?: string;
-}
+export type ParentRef = ChannelRef | null;
 
-export interface ChannelFields {
-  topic?: string;
-  nsfw?: boolean;
-  rateLimitPerUser?: number;
-  overwrites?: OverwritePlan[];
+export type ApiBody = Record<string, unknown>;
+
+export interface ChannelOrderGroup {
+  label: string;
+  channels: ChannelRef[];
 }
 
 export type Step =
-  | ({ op: "create_role"; name: string } & RoleFields)
-  | { op: "update_role"; roleId: string; name: string; changes: RoleFields & { name?: string } }
+  | { op: "create_role"; name: string; body: ApiBody }
+  | { op: "update_role"; roleId: string; name: string; body: ApiBody }
   | { op: "delete_role"; roleId: string; name: string }
-  | ({ op: "create_channel"; name: string; type: number; parent: ParentRef } & ChannelFields)
+  | { op: "reorder_roles"; order: RoleRef[] }
+  | {
+      op: "create_channel";
+      ref: string;
+      name: string;
+      type: number;
+      parent: ParentRef;
+      body: ApiBody;
+      overwrites?: OverwritePlan[];
+    }
   | {
       op: "update_channel";
       channelId: string;
       name: string;
       type: number;
-      changes: ChannelFields & { parent?: ParentRef; name?: string };
+      parent?: ParentRef;
+      body: ApiBody;
+      overwrites?: OverwritePlan[];
     }
-  | { op: "delete_channel"; channelId: string; name: string; type: number };
+  | { op: "delete_channel"; channelId: string; name: string; type: number }
+  | { op: "reorder_channels"; groups: ChannelOrderGroup[] }
+  | { op: "update_guild"; body: ApiBody; channels: Record<string, ChannelRef | null> }
+  | { op: "add_member_role" | "remove_member_role"; userId: string; user: string; roleId: string; role: string; reason?: string }
+  | { op: "update_member"; userId: string; user: string; body: ApiBody; timeoutMinutes?: number | null; reason?: string }
+  | { op: "kick_member" | "unban_member"; userId: string; user: string; reason?: string }
+  | { op: "ban_member"; userId: string; user: string; deleteMessageSeconds: number; reason?: string };
 
 export interface Issue {
   level: "error" | "warning";

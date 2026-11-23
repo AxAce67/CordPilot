@@ -1,11 +1,12 @@
 import { DANGEROUS_PERMISSIONS, fromBits, toBits } from "../permissions";
 import type { RoleSpec } from "../spec";
 import type { PlanContext } from "./context";
-import type { RoleFields, Step } from "./types";
+import type { ApiBody, RoleRef, Step } from "./types";
 
 export function planRoles(ctx: PlanContext, roles: RoleSpec[]) {
   const creates: Step[] = [];
   const updates: Step[] = [];
+  const declared: RoleRef[] = [];
   const { snap } = ctx;
 
   for (const r of roles) {
@@ -25,12 +26,17 @@ export function planRoles(ctx: PlanContext, roles: RoleSpec[]) {
       continue;
     }
 
-    const fields: RoleFields = {};
-    if (r.color !== undefined) fields.color = typeof r.color === "number" ? r.color : Number.parseInt(r.color.replace("#", ""), 16);
-    if (r.hoist !== undefined) fields.hoist = r.hoist;
-    if (r.mentionable !== undefined) fields.mentionable = r.mentionable;
+    const want: ApiBody = {};
+    if (r.color !== undefined) want.color = typeof r.color === "number" ? r.color : Number.parseInt(r.color.replace("#", ""), 16);
+    if (r.hoist !== undefined) want.hoist = r.hoist;
+    if (r.mentionable !== undefined) want.mentionable = r.mentionable;
+    if (r.icon !== undefined) {
+      want.unicode_emoji = r.icon;
+      if (r.icon && !snap.guild.features.includes("ROLE_ICONS"))
+        ctx.error(`${label}: ロールアイコンはサーバーブーストのレベル2以上で使えます`);
+    }
     const perms = r.permissions && toBits(r.permissions);
-    if (perms !== undefined) fields.permissions = perms.toString();
+    if (perms !== undefined) want.permissions = perms.toString();
     const grant = (added: bigint) => {
       ctx.checkGrantable(added, label);
       if ((added & DANGEROUS_PERMISSIONS) !== 0n)
@@ -40,30 +46,33 @@ export function planRoles(ctx: PlanContext, roles: RoleSpec[]) {
     if (!existing) {
       ctx.specRoles.set(r.name, null);
       if (perms !== undefined) grant(perms);
-      creates.push({ op: "create_role", name: r.name, ...fields });
+      creates.push({ op: "create_role", name: r.name, body: { name: r.name, ...want } });
+      declared.push({ kind: "newRole", name: r.name });
       continue;
     }
     ctx.specRoles.set(r.name, existing.id);
     ctx.claimedRoles.add(existing.id);
+    if (existing.id !== snap.guild.id) declared.push({ kind: "role", id: existing.id });
 
-    const changes: RoleFields & { name?: string } = {};
+    const current: ApiBody = {
+      color: existing.color,
+      hoist: existing.hoist,
+      mentionable: existing.mentionable,
+      unicode_emoji: existing.unicodeEmoji,
+      permissions: existing.permissions,
+    };
+    const body: ApiBody = Object.fromEntries(Object.entries(want).filter(([k, v]) => current[k] !== v));
     if (existing.name !== r.name) {
       if (existing.id === snap.guild.id) ctx.error("@everyone ロールの名前は変更できません");
-      else changes.name = r.name;
+      else body.name = r.name;
     }
-    if (fields.color !== undefined && fields.color !== existing.color) changes.color = fields.color;
-    if (fields.hoist !== undefined && fields.hoist !== existing.hoist) changes.hoist = fields.hoist;
-    if (fields.mentionable !== undefined && fields.mentionable !== existing.mentionable) changes.mentionable = fields.mentionable;
-    if (perms !== undefined && perms !== BigInt(existing.permissions)) {
-      changes.permissions = fields.permissions;
-      grant(perms & ~BigInt(existing.permissions));
-    }
-    if (Object.keys(changes).length === 0) continue;
+    if (body.permissions !== undefined) grant(perms! & ~BigInt(existing.permissions));
+    if (Object.keys(body).length === 0) continue;
 
     const blocker = ctx.whoCannotManage(existing);
     if (existing.managed) ctx.error(`${label}は連携（Bot等）が管理しているため変更できません`);
     else if (blocker) ctx.error(`${label}は${blocker}の最上位ロール以上の位置にあるため変更できません`);
-    updates.push({ op: "update_role", roleId: existing.id, name: existing.name, changes });
+    updates.push({ op: "update_role", roleId: existing.id, name: existing.name, body });
   }
-  return { creates, updates };
+  return { creates, updates, declared };
 }
