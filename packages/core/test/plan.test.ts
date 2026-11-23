@@ -87,6 +87,11 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
       channel(401, "rules", ChannelType.GuildText, INFO, 0, { raw: { topic: "" } }),
       channel(402, "general", ChannelType.GuildText, null, 1),
     ],
+    emojis: [],
+    stickers: [],
+    automod: [],
+    welcomeScreen: null,
+    onboarding: null,
     ...over,
   };
 }
@@ -425,6 +430,127 @@ describe("buildPlan", () => {
       expect(hasErrors(plan({ channels: [{ id: id(99999), name: "x" }] }))).toBe(true);
       expect(hasErrors(plan({ channels: [{ id: GENERAL, name: "general", type: "voice" }] }))).toBe(true);
       expect(hasErrors(plan({ roles: [{ id: id(99999), name: "x" }] }))).toBe(true);
+    });
+  });
+
+  describe("emojis, stickers and AutoMod", () => {
+    const rich = () =>
+      snap({
+        bot: { userId: "2", permissions: admin, topRole: { id: BOT_ROLE, position: 5 } },
+        emojis: [{ id: id(600), name: "party", roles: [], animated: false, managed: false }],
+        stickers: [{ id: id(610), name: "hello", description: "", tags: "👋" }],
+        automod: [
+          {
+            id: id(620),
+            guild_id: G,
+            name: "No spam links",
+            creator_id: "2",
+            event_type: 1,
+            trigger_type: 1,
+            trigger_metadata: { keyword_filter: ["*discord.gg*"], regex_patterns: [], allow_list: [] },
+            actions: [{ type: 1, metadata: { custom_message: "招待リンクは禁止です" } }, { type: 2, metadata: { channel_id: GENERAL } }],
+            enabled: true,
+            exempt_roles: [MOD],
+            exempt_channels: [],
+          },
+        ],
+      });
+
+    it("round-trips existing emojis, stickers and rules", () => {
+      const sn = rich();
+      expect(buildPlan(sn, ServerSpecSchema.parse(exportSpec(sn)))).toEqual({ guildId: G, steps: [], issues: [] });
+    });
+
+    it("treats name-based references the same as ids", () => {
+      const p = plan(
+        {
+          automod: [
+            {
+              name: "No spam links",
+              trigger: { type: "keyword", keywords: ["*discord.gg*"] },
+              actions: [{ type: "block", message: "招待リンクは禁止です" }, { type: "alert", channel: "general" }],
+              exemptRoles: ["Mod"],
+            },
+          ],
+        },
+        rich(),
+      );
+      expect(p.steps).toEqual([]);
+    });
+
+    it("updates changed rules and refuses to change a rule's trigger type", () => {
+      const p = plan({ automod: [{ name: "No spam links", trigger: { type: "keyword", keywords: ["*discord.gg*", "*bit.ly*"] }, actions: [{ type: "block" }] }] }, rich());
+      expect(p.steps[0]).toMatchObject({ op: "update_automod", ruleId: id(620) });
+      expect(messages(plan({ automod: [{ name: "No spam links", trigger: { type: "spam" }, actions: [{ type: "block" }] }] }, rich()))).toContain("trigger");
+    });
+
+    it("requires an https image to create emojis and stickers, and renames existing ones", () => {
+      const m = messages(plan({ emojis: [{ name: "wave" }], stickers: [{ name: "bye", emoji: "👋", image: "http://x/y.png" }] }, rich()));
+      expect(m).toContain("image");
+      expect(m).toContain("https");
+      expect(plan({ emojis: [{ id: id(600), name: "tada", roles: ["Mod"] }] }, rich()).steps).toEqual([
+        { op: "update_emoji", emojiId: id(600), name: "party", body: { name: "tada" }, roles: [{ kind: "role", id: MOD }] },
+      ]);
+    });
+  });
+
+  describe("welcome screen and onboarding", () => {
+    const community = () =>
+      snap({
+        guild: guild({ features: ["COMMUNITY", "WELCOME_SCREEN_ENABLED"] }),
+        bot: { userId: "2", permissions: admin, topRole: { id: BOT_ROLE, position: 5 } },
+        welcomeScreen: { description: "ようこそ", welcome_channels: [{ channel_id: RULES, description: "まず読んでね", emoji_id: null, emoji_name: "📜" }] },
+        onboarding: {
+          guild_id: G,
+          enabled: true,
+          mode: 0,
+          default_channel_ids: [GENERAL],
+          prompts: [
+            {
+              id: id(700),
+              title: "興味は？",
+              type: 0,
+              single_select: false,
+              required: false,
+              in_onboarding: true,
+              options: [{ id: id(701), title: "ゲーム", description: null, emoji: { id: null, name: "🎮" }, role_ids: [MEMBER], channel_ids: [] }],
+            },
+          ],
+        },
+      });
+
+    it("only works on community servers", () => {
+      expect(messages(plan({ welcomeScreen: { channels: [] } }))).toContain("コミュニティサーバー");
+    });
+
+    it("round-trips, and name references resolve to the same thing", () => {
+      const sn = community();
+      expect(buildPlan(sn, ServerSpecSchema.parse(exportSpec(sn)))).toEqual({ guildId: G, steps: [], issues: [] });
+      const byName = plan(
+        {
+          welcomeScreen: { description: "ようこそ", channels: [{ channel: "rules", description: "まず読んでね", emoji: "📜" }] },
+          onboarding: { defaultChannels: ["general"], prompts: [{ title: "興味は？", options: [{ title: "ゲーム", emoji: "🎮", roles: ["Member"] }] }] },
+        },
+        sn,
+      );
+      expect(byName.steps).toEqual([]);
+    });
+
+    it("keeps existing prompt IDs and leaves new prompts without one", () => {
+      const p = plan(
+        {
+          onboarding: {
+            defaultChannels: ["general"],
+            prompts: [
+              { title: "興味は？", options: [{ title: "ゲーム", emoji: "🎮", roles: ["Member"] }] },
+              { title: "言語は？", singleSelect: true, options: [{ title: "日本語" }, { title: "English" }] },
+            ],
+          },
+        },
+        community(),
+      );
+      const step = p.steps[0]!;
+      expect(step.op === "update_onboarding" && step.prompts.map((x) => x.id)).toEqual([id(700), undefined]);
     });
   });
 

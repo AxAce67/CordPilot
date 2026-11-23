@@ -5,10 +5,15 @@ import {
   findMembers,
   getServerStructure,
   listBans,
+  listEvents,
   listGuilds,
+  listInvites,
   listOperations,
+  listWebhooks,
   MemberActionsSchema,
   planMemberActions,
+  planServerActions,
+  ServerActionsSchema,
   planServerSpec,
   ServerSpecSchema,
   type Actor,
@@ -86,6 +91,32 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
   );
 
   server.registerTool(
+    "plan_server_actions",
+    {
+      title: "Plan server actions",
+      description:
+        "Compute (but do not apply) one-off actions: set/remove server icon, banner or invite background from an https image URL, " +
+        "create/delete invites, create/delete webhooks, create/update/delete scheduled events. Webhook URLs are never shown in the chat " +
+        "for remote users; they are sent to the user's Discord DMs. Show the preview and get confirmation before calling apply_changes.",
+      inputSchema: { guild_id: guildId, actions: ServerActionsSchema },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ guild_id, actions }) => planned(await planServerActions(ctx, actor, guild_id, actions))),
+  );
+
+  for (const [name, title, fn] of [
+    ["list_invites", "List invites", listInvites],
+    ["list_webhooks", "List webhooks (without their secret URLs)", listWebhooks],
+    ["list_events", "List scheduled events", listEvents],
+  ] as const) {
+    server.registerTool(
+      name,
+      { title, description: `${title} of a server.`, inputSchema: { guild_id: guildId }, annotations: { readOnlyHint: true } },
+      tool(async ({ guild_id }) => text(json(await fn(ctx, actor, guild_id)))),
+    );
+  }
+
+  server.registerTool(
     "find_members",
     {
       title: "Find members",
@@ -126,7 +157,7 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
     {
       title: "Apply changes",
       description:
-        "Apply an operation planned by plan_server_changes or plan_member_actions. Only call this after the user has reviewed the preview and explicitly approved it. " +
+        "Apply an operation planned by plan_server_changes, plan_member_actions or plan_server_actions. Only call this after the user has reviewed the preview and explicitly approved it. " +
         "Rejected if the server changed since planning.",
       inputSchema: { operation_id: z.string().uuid() },
       annotations: { destructiveHint: true },
@@ -143,7 +174,8 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
           true,
         );
       }
-      return text(`${r.result.results.length}件の変更を適用しました。`);
+      const outputs = r.result.results.flatMap((x) => (x.output ? [x.output] : []));
+      return text([`${r.result.results.length}件の変更を適用しました。`, ...outputs].join("\n"));
     }),
   );
 

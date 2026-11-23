@@ -5,6 +5,10 @@ import {
   RESTJSONErrorCodes,
   Routes,
   type APIBan,
+  type APIExtendedInvite,
+  type APIGuildScheduledEvent,
+  type APIInvite,
+  type APIWebhook,
   type APIGuildMember,
   type APIUser,
   type RESTGetAPICurrentUserGuildsResult,
@@ -13,7 +17,7 @@ import { desc, eq } from "drizzle-orm";
 import { applyPlan, type ApplyResult } from "./apply";
 import { exportSpec, formatPlan } from "./format";
 import { has } from "./permissions";
-import { buildMemberPlan, buildPlan, hasErrors, MemberActionsSchema, type Plan, type TargetMember } from "./plan";
+import { buildActionPlan, buildMemberPlan, buildPlan, ServerActionsSchema, type ServerResources, hasErrors, MemberActionsSchema, type Plan, type TargetMember } from "./plan";
 import { fetchSnapshot, type Snapshot } from "./snapshot";
 import { ServerSpecSchema } from "./spec";
 import { stableStringify } from "./util";
@@ -100,6 +104,13 @@ const PLANNERS: Record<string, Planner> = {
       return { plan: buildPlan(snap, spec), snap, input: spec };
     },
   },
+  server_actions: {
+    async build(ctx, actor, guildId, raw) {
+      const actions = ServerActionsSchema.parse(raw);
+      const snap = await loadSnapshot(ctx, actor, guildId);
+      return { plan: buildActionPlan(snap, await fetchResources(ctx.rest, guildId), actions), snap, input: actions };
+    },
+  },
   member_actions: {
     async build(ctx, actor, guildId, raw) {
       const actions = MemberActionsSchema.parse(raw);
@@ -110,6 +121,19 @@ const PLANNERS: Record<string, Planner> = {
     },
   },
 };
+
+async function fetchResources(rest: REST, guildId: string): Promise<ServerResources> {
+  const [invites, webhooks, events] = (await Promise.all([
+    rest.get(Routes.guildInvites(guildId)),
+    rest.get(Routes.guildWebhooks(guildId)),
+    rest.get(Routes.guildScheduledEvents(guildId)),
+  ])) as [APIInvite[], APIWebhook[], APIGuildScheduledEvent[]];
+  return {
+    invites: invites.map((i) => ({ code: i.code, channel: i.channel?.name ?? "" })),
+    webhooks: webhooks.map((w) => ({ id: w.id, name: w.name ?? "" })),
+    events: events.map((e) => ({ id: e.id, name: e.name, status: e.status })),
+  };
+}
 
 const notFound = (e: unknown, code: number) => e instanceof DiscordAPIError && e.code === code;
 
@@ -161,6 +185,9 @@ export const planServerSpec = (ctx: Ctx, actor: Actor, guildId: string, spec: un
 export const planMemberActions = (ctx: Ctx, actor: Actor, guildId: string, actions: unknown) =>
   createOperation(ctx, actor, guildId, "member_actions", actions);
 
+export const planServerActions = (ctx: Ctx, actor: Actor, guildId: string, actions: unknown) =>
+  createOperation(ctx, actor, guildId, "server_actions", actions);
+
 export type ApplyOutcome =
   | { status: "applied"; result: ApplyResult; preview: string }
   | { status: "failed"; result: ApplyResult; preview: string }
@@ -185,7 +212,7 @@ export async function applyOperation(ctx: Ctx, actor: Actor, operationId: string
   }
   if (hasErrors(fresh)) return { status: "rejected", reason: "エラーがあるため適用できません", preview };
 
-  const result = await applyPlan(ctx.rest, fresh, { reason: `CordPilot operation ${op.id}` });
+  const result = await applyPlan(ctx.rest, fresh, { reason: `CordPilot operation ${op.id}`, notifyUserId: actor.userId });
   await ctx.db
     .update(operations)
     .set({
@@ -211,6 +238,41 @@ export async function findMembers(ctx: Ctx, actor: Actor, guildId: string, query
     bot: m.user.bot ?? false,
     roles: m.roles.map((id) => roleName.get(id) ?? id),
     ...(m.communication_disabled_until ? { timedOutUntil: m.communication_disabled_until } : {}),
+  }));
+}
+
+export async function listInvites(ctx: Ctx, actor: Actor, guildId: string) {
+  await loadSnapshot(ctx, actor, guildId);
+  const invites = (await ctx.rest.get(Routes.guildInvites(guildId))) as APIExtendedInvite[];
+  return invites.map((i) => ({
+    code: i.code,
+    channel: i.channel?.name,
+    inviter: i.inviter?.username,
+    uses: i.uses,
+    maxUses: i.max_uses || null,
+    expiresAt: i.expires_at ?? null,
+  }));
+}
+
+export async function listWebhooks(ctx: Ctx, actor: Actor, guildId: string) {
+  const snap = await loadSnapshot(ctx, actor, guildId);
+  const channelName = new Map(snap.channels.map((c) => [c.id, c.name]));
+  const hooks = (await ctx.rest.get(Routes.guildWebhooks(guildId))) as APIWebhook[];
+  return hooks.map((w) => ({ id: w.id, name: w.name, channel: channelName.get(w.channel_id ?? "") ?? w.channel_id, createdBy: w.user?.username }));
+}
+
+export async function listEvents(ctx: Ctx, actor: Actor, guildId: string) {
+  await loadSnapshot(ctx, actor, guildId);
+  const events = (await ctx.rest.get(Routes.guildScheduledEvents(guildId))) as APIGuildScheduledEvent[];
+  const status = ["", "scheduled", "active", "completed", "canceled"];
+  return events.map((e) => ({
+    id: e.id,
+    name: e.name,
+    start: e.scheduled_start_time,
+    end: e.scheduled_end_time,
+    status: status[e.status],
+    channelId: e.channel_id,
+    location: e.entity_metadata?.location,
   }));
 }
 

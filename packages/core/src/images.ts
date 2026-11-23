@@ -1,0 +1,109 @@
+import { lookup as dnsLookup, type LookupAddress } from "node:dns";
+import { request } from "node:https";
+import { BlockList, isIP } from "node:net";
+
+export type ImageFormat = "png" | "jpeg" | "gif" | "webp";
+
+const blocked = new BlockList();
+for (const [net, prefix] of [
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
+  ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24],
+  ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4],
+] as const) blocked.addSubnet(net, prefix, "ipv4");
+for (const [net, prefix] of [
+  ["::", 128], ["::1", 128], ["64:ff9b::", 96], ["100::", 64], ["2001:db8::", 32], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8],
+] as const) blocked.addSubnet(net, prefix, "ipv6");
+
+export function isPublicAddress(ip: string): boolean {
+  // BlockList would apply an IPv4-mapped rule to every IPv4 address, so mapped addresses are unwrapped instead.
+  const mapped = ip.toLowerCase().match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped) return isPublicAddress(mapped[1]!);
+  if (/^::ffff:/i.test(ip)) return false;
+  const family = isIP(ip);
+  if (family === 0) return false;
+  return !blocked.check(ip, family === 4 ? "ipv4" : "ipv6");
+}
+
+function detectFormat(bytes: Buffer): ImageFormat | undefined {
+  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpeg";
+  if (bytes.subarray(0, 4).toString("latin1") === "GIF8") return "gif";
+  if (bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
+  return undefined;
+}
+
+export function checkImageUrl(url: string): string | undefined {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:") return "画像URLは https のみ使えます";
+    if (u.username || u.password) return "画像URLに認証情報は含められません";
+    if (isIP(u.hostname.replace(/^\[|\]$/g, "")) && !isPublicAddress(u.hostname.replace(/^\[|\]$/g, "")))
+      return "画像URLに内部ネットワークのアドレスは使えません";
+    return undefined;
+  } catch {
+    return "画像URLの形式が正しくありません";
+  }
+}
+
+// Every resolved address is checked at connect time, so DNS rebinding cannot redirect the request inward.
+const safeLookup: typeof dnsLookup = ((hostname: string, options: object, callback: (...args: unknown[]) => void) => {
+  dnsLookup(hostname, { ...options, all: true }, (err, addresses: LookupAddress[]) => {
+    if (err) return callback(err);
+    const bad = addresses.find((a) => !isPublicAddress(a.address));
+    if (bad) return callback(new Error(`内部ネットワークのアドレス (${bad.address}) には接続できません`));
+    const wantAll = (options as { all?: boolean }).all;
+    return wantAll ? callback(null, addresses) : callback(null, addresses[0]!.address, addresses[0]!.family);
+  });
+}) as typeof dnsLookup;
+
+export interface FetchedImage {
+  data: Buffer;
+  format: ImageFormat;
+  dataUri: string;
+}
+
+export async function fetchImage(
+  url: string,
+  opts: { maxBytes: number; formats: readonly ImageFormat[]; timeoutMs?: number },
+  redirects = 3,
+): Promise<FetchedImage> {
+  const problem = checkImageUrl(url);
+  if (problem) throw new Error(problem);
+  const { status, location, body } = await new Promise<{ status: number; location?: string; body?: Buffer }>((resolve, reject) => {
+    const req = request(url, { lookup: safeLookup, timeout: opts.timeoutMs ?? 10_000, headers: { "User-Agent": "CordPilot" } }, (res) => {
+      const status = res.statusCode ?? 0;
+      if (status >= 300 && status < 400) {
+        res.resume();
+        return resolve({ status, location: res.headers.location });
+      }
+      if (status !== 200) {
+        res.resume();
+        return reject(new Error(`画像を取得できませんでした (HTTP ${status})`));
+      }
+      const chunks: Buffer[] = [];
+      let size = 0;
+      res.on("data", (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > opts.maxBytes) {
+          req.destroy(new Error(`画像が大きすぎます（上限 ${Math.floor(opts.maxBytes / 1024)}KB）`));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      res.on("end", () => resolve({ status, body: Buffer.concat(chunks) }));
+      res.on("error", reject);
+    });
+    req.on("timeout", () => req.destroy(new Error("画像の取得がタイムアウトしました")));
+    req.on("error", reject);
+    req.end();
+  });
+
+  if (location !== undefined || (status >= 300 && status < 400)) {
+    if (!location || redirects === 0) throw new Error("画像URLのリダイレクトが多すぎます");
+    return fetchImage(new URL(location, url).toString(), opts, redirects - 1);
+  }
+  const data = body!;
+  const format = detectFormat(data);
+  if (!format || !opts.formats.includes(format)) throw new Error(`対応していない画像形式です（${opts.formats.join(", ")}）`);
+  return { data, format, dataUri: `data:image/${format};base64,${data.toString("base64")}` };
+}

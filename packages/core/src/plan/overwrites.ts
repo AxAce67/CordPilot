@@ -2,22 +2,12 @@ import { DANGEROUS_PERMISSIONS, fromBits, toBits } from "../permissions";
 import type { SnapChannel } from "../snapshot";
 import type { OverwriteSpec } from "../spec";
 import type { PlanContext } from "./context";
+import { resolveRole } from "./refs";
 import type { OverwritePlan, OverwriteTarget } from "./types";
 
 function resolveTarget(ctx: PlanContext, ref: string, label: string): OverwriteTarget | undefined {
-  const { snap } = ctx;
-  if (ref === "@everyone") return { kind: "role", id: snap.guild.id };
   const member = ref.match(/^member:(\d{17,20})$/);
-  if (member) return { kind: "member", id: member[1]! };
-  if (snap.roles.some((r) => r.id === ref)) return { kind: "role", id: ref };
-  if (ctx.specRoles.has(ref)) {
-    const id = ctx.specRoles.get(ref);
-    return id ? { kind: "role", id } : { kind: "newRole", name: ref };
-  }
-  const role = ctx.unique(snap.roles.filter((r) => r.name === ref), `${label}: ロール「${ref}」`);
-  if (role) return { kind: "role", id: role.id };
-  if (role === undefined) ctx.error(`${label}: ロール「${ref}」が存在せず、specでも定義されていません`);
-  return undefined;
+  return member ? { kind: "member", id: member[1]! } : resolveRole(ctx, ref, label);
 }
 
 export function buildOverwrites(

@@ -1,38 +1,14 @@
 import { ChannelType, PermissionFlagsBits } from "discord-api-types/v10";
 import { GUILD_ATTRS, SYSTEM_MESSAGE_BITS, type ChannelSlot } from "../guild-attrs";
 import type { GuildSpec } from "../spec";
-import { normalizeChannelName } from "./channels";
 import type { PlanContext } from "./context";
+import { resolveChannel } from "./refs";
 import type { ApiBody, ChannelRef, Step } from "./types";
 
 const SLOT_TYPES: Record<ChannelSlot, number[]> = {
   text: [ChannelType.GuildText, ChannelType.GuildAnnouncement],
   voice: [ChannelType.GuildVoice],
 };
-
-function resolveChannel(ctx: PlanContext, ref: string, slot: ChannelSlot, created: Step[], label: string): ChannelRef | undefined {
-  const types = SLOT_TYPES[slot];
-  const byId = ctx.snap.channels.find((c) => c.id === ref);
-  if (byId) {
-    if (types.includes(byId.type)) return { kind: "existing", id: byId.id };
-    ctx.error(`${label}: 「${byId.name}」はこの設定に使えない種類のチャンネルです`);
-    return undefined;
-  }
-  const matches: (ChannelRef & { id: string })[] = [
-    ...ctx.snap.channels
-      .filter((c) => types.includes(c.type) && c.name === normalizeChannelName(ref, c.type))
-      .map((c) => ({ kind: "existing" as const, id: c.id })),
-    ...created.flatMap((s) =>
-      s.op === "create_channel" && types.includes(s.type) && s.name === normalizeChannelName(ref, s.type)
-        ? [{ kind: "new" as const, ref: s.ref, id: `new:${s.ref}` }]
-        : [],
-    ),
-  ];
-  const found = ctx.unique(matches, `${label}「${ref}」`);
-  if (found === undefined) ctx.error(`${label}: チャンネル「${ref}」が見つかりません`);
-  if (!found) return undefined;
-  return found.kind === "existing" ? { kind: "existing", id: found.id } : { kind: "new", ref: found.ref };
-}
 
 export function planGuild(ctx: PlanContext, spec: GuildSpec | undefined, created: Step[]): Step | undefined {
   if (!spec) return undefined;
@@ -54,7 +30,7 @@ export function planGuild(ctx: PlanContext, spec: GuildSpec | undefined, created
         if (raw[attr.api] !== null) channels[attr.api] = null;
         continue;
       }
-      const ref = resolveChannel(ctx, value as string, attr.channel, created, attr.label);
+      const ref = resolveChannel(ctx, value as string, SLOT_TYPES[attr.channel], created, attr.label);
       if (ref && !(ref.kind === "existing" && ref.id === raw[attr.api])) channels[attr.api] = ref;
       continue;
     }

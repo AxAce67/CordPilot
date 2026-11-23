@@ -1,5 +1,6 @@
 import type { REST } from "@discordjs/rest";
-import { Routes, type APIChannel, type APIRole } from "discord-api-types/v10";
+import { Routes, type APIChannel, type APIInvite, type APIRole, type APIWebhook } from "discord-api-types/v10";
+import { fetchImage } from "./images";
 import { changedWindow } from "./plan/order";
 import { AFTER_CREATE_KEYS } from "./channel-attrs";
 import type { ChannelRef, OverwritePlan, ParentRef, Plan, RoleRef, Step } from "./plan";
@@ -9,6 +10,7 @@ export interface StepResult {
   index: number;
   ok: boolean;
   id?: string;
+  output?: string;
   error?: string;
 }
 
@@ -17,7 +19,20 @@ export interface ApplyResult {
   results: StepResult[];
 }
 
-export async function applyPlan(rest: REST, plan: Plan, opts: { reason?: string } = {}): Promise<ApplyResult> {
+const IMAGE_RULES = {
+  icon: { maxBytes: 10 * 1024 * 1024, formats: ["png", "jpeg", "gif", "webp"] },
+  banner: { maxBytes: 10 * 1024 * 1024, formats: ["png", "jpeg", "gif", "webp"] },
+  splash: { maxBytes: 10 * 1024 * 1024, formats: ["png", "jpeg", "webp"] },
+  event: { maxBytes: 10 * 1024 * 1024, formats: ["png", "jpeg", "gif", "webp"] },
+  emoji: { maxBytes: 256 * 1024, formats: ["png", "jpeg", "gif", "webp"] },
+  sticker: { maxBytes: 512 * 1024, formats: ["png", "gif"] },
+} as const;
+
+export async function applyPlan(
+  rest: REST,
+  plan: Plan,
+  opts: { reason?: string; notifyUserId?: string | null } = {},
+): Promise<ApplyResult> {
   const g = plan.guildId;
   const reason = opts.reason;
   const newRoles = new Map<string, string>();
@@ -66,13 +81,18 @@ export async function applyPlan(rest: REST, plan: Plan, opts: { reason?: string 
     await rest.patch(Routes.guildRoles(g), { reason, body: tail.map((id, i) => ({ id, position: tail.length - i })) });
   };
 
-  const run = async (step: Step): Promise<string | undefined> => {
+  const sendDm = async (userId: string, content: string) => {
+    const dm = (await rest.post(Routes.userChannels(), { body: { recipient_id: userId } })) as APIChannel;
+    await rest.post(Routes.channelMessages(dm.id), { body: { content } });
+  };
+
+  const run = async (step: Step): Promise<{ id?: string; output?: string } | undefined> => {
     const why = "reason" in step && step.reason ? `${reason}: ${step.reason}` : reason;
     switch (step.op) {
       case "create_role": {
         const role = (await rest.post(Routes.guildRoles(g), { reason, body: step.body })) as APIRole;
         newRoles.set(step.name, role.id);
-        return role.id;
+        return { id: role.id };
       }
       case "update_role":
         await rest.patch(Routes.guildRole(g, step.roleId), { reason, body: step.body });
@@ -98,7 +118,7 @@ export async function applyPlan(rest: REST, plan: Plan, opts: { reason?: string 
         })) as APIChannel;
         newChannels.set(step.ref, ch.id);
         if (Object.keys(later).length) await rest.patch(Routes.channel(ch.id), { reason, body: later });
-        return ch.id;
+        return { id: ch.id };
       }
       case "update_channel":
         await rest.patch(Routes.channel(step.channelId), {
@@ -144,6 +164,138 @@ export async function applyPlan(rest: REST, plan: Plan, opts: { reason?: string 
       case "unban_member":
         await rest.delete(Routes.guildBan(g, step.userId), { reason: why });
         return;
+      case "set_guild_image": {
+        const value = step.url && (await fetchImage(step.url, IMAGE_RULES[step.field])).dataUri;
+        await rest.patch(Routes.guild(g), { reason, body: { [step.field]: value } });
+        return;
+      }
+      case "create_invite": {
+        const invite = (await rest.post(Routes.channelInvites(step.channelId), { reason, body: step.body })) as APIInvite;
+        return { output: `招待リンク: https://discord.gg/${invite.code}` };
+      }
+      case "delete_invite":
+        await rest.delete(Routes.invite(step.code), { reason });
+        return;
+      case "create_webhook": {
+        const hook = (await rest.post(Routes.channelWebhooks(step.channelId), { reason, body: { name: step.name } })) as APIWebhook;
+        const url = `https://discord.com/api/webhooks/${hook.id}/${hook.token}`;
+        if (!opts.notifyUserId) return { id: hook.id, output: `ウェブフックURL: ${url}` };
+        try {
+          await sendDm(opts.notifyUserId, `CordPilot: #${step.channel} に作成したウェブフック「${step.name}」のURLです。外部に漏らさないでください。\n${url}`);
+          return { id: hook.id, output: "ウェブフックのURLをあなたのDMに送りました" };
+        } catch {
+          return { id: hook.id, output: "DMを送れなかったため、URLはサーバー設定 → 連携サービス → ウェブフック から確認してください" };
+        }
+      }
+      case "delete_webhook":
+        await rest.delete(Routes.webhook(step.webhookId), { reason });
+        return;
+      case "create_event": {
+        const image = step.image && (await fetchImage(step.image, IMAGE_RULES.event)).dataUri;
+        const event = (await rest.post(Routes.guildScheduledEvents(g), { reason, body: { ...step.body, ...(image ? { image } : {}) } })) as {
+          id: string;
+        };
+        return { id: event.id };
+      }
+      case "update_event": {
+        const image = step.image === undefined ? undefined : step.image && (await fetchImage(step.image, IMAGE_RULES.event)).dataUri;
+        await rest.patch(Routes.guildScheduledEvent(g, step.eventId), {
+          reason,
+          body: { ...step.body, ...(image !== undefined ? { image } : {}) },
+        });
+        return;
+      }
+      case "delete_event":
+        await rest.delete(Routes.guildScheduledEvent(g, step.eventId), { reason });
+        return;
+      case "create_emoji": {
+        const { dataUri } = await fetchImage(step.image, IMAGE_RULES.emoji);
+        const emoji = (await rest.post(Routes.guildEmojis(g), { reason, body: { name: step.name, image: dataUri, roles: step.roles.map(roleId) } })) as {
+          id: string;
+        };
+        return { id: emoji.id };
+      }
+      case "update_emoji":
+        await rest.patch(Routes.guildEmoji(g, step.emojiId), {
+          reason,
+          body: { ...step.body, ...(step.roles ? { roles: step.roles.map(roleId) } : {}) },
+        });
+        return;
+      case "delete_emoji":
+        await rest.delete(Routes.guildEmoji(g, step.emojiId), { reason });
+        return;
+      case "create_sticker": {
+        const img = await fetchImage(step.image, IMAGE_RULES.sticker);
+        const sticker = (await rest.post(Routes.guildStickers(g), {
+          reason,
+          files: [{ key: "file", name: `sticker.${img.format}`, data: img.data, contentType: `image/${img.format}` }],
+          body: { name: step.name, description: step.description, tags: step.tags },
+          appendToFormData: true,
+        })) as { id: string };
+        return { id: sticker.id };
+      }
+      case "update_sticker":
+        await rest.patch(Routes.guildSticker(g, step.stickerId), { reason, body: step.body });
+        return;
+      case "delete_sticker":
+        await rest.delete(Routes.guildSticker(g, step.stickerId), { reason });
+        return;
+      case "create_automod":
+      case "update_automod": {
+        const body = {
+          ...step.body,
+          actions: step.actions.map((a) => ({ type: a.type, metadata: { ...a.metadata, ...(a.channel ? { channel_id: channelId(a.channel) } : {}) } })),
+          exempt_roles: step.exemptRoles.map(roleId),
+          exempt_channels: step.exemptChannels.map(channelId),
+        };
+        if (step.op === "update_automod") {
+          await rest.patch(Routes.guildAutoModerationRule(g, step.ruleId), { reason, body });
+          return;
+        }
+        const rule = (await rest.post(Routes.guildAutoModerationRules(g), { reason, body })) as { id: string };
+        return { id: rule.id };
+      }
+      case "delete_automod":
+        await rest.delete(Routes.guildAutoModerationRule(g, step.ruleId), { reason });
+        return;
+      case "update_welcome_screen":
+        await rest.patch(Routes.guildWelcomeScreen(g), {
+          reason,
+          body: {
+            enabled: step.enabled,
+            description: step.description,
+            welcome_channels: step.channels.map((c) => ({ channel_id: channelId(c.channel), description: c.description, emoji_name: c.emoji })),
+          },
+        });
+        return;
+      case "update_onboarding": {
+        // The API requires an ID on every prompt, so new prompts get a snowflake-shaped placeholder.
+        let placeholder = BigInt(Date.now() - 1420070400000) << 22n;
+        await rest.put(Routes.guildOnboarding(g), {
+          reason,
+          body: {
+            enabled: step.enabled,
+            mode: step.mode,
+            default_channel_ids: step.defaultChannels.map(channelId),
+            prompts: step.prompts.map((p) => ({
+              id: p.id ?? String(placeholder++),
+              title: p.title,
+              type: p.type,
+              single_select: p.singleSelect,
+              required: p.required,
+              in_onboarding: p.inOnboarding,
+              options: p.options.map((o) => ({
+                title: o.title,
+                description: o.description,
+                emoji_name: o.emoji,
+                role_ids: o.roles.map(roleId),
+                channel_ids: o.channels.map(channelId),
+              })),
+            })),
+          },
+        });
+        return;
+      }
       case "reorder_channels":
         await rest.patch(Routes.guildChannels(g), {
           reason,
@@ -155,8 +307,7 @@ export async function applyPlan(rest: REST, plan: Plan, opts: { reason?: string 
 
   for (const [index, step] of plan.steps.entries()) {
     try {
-      const id = await run(step);
-      results.push({ index, ok: true, ...(id ? { id } : {}) });
+      results.push({ index, ok: true, ...(await run(step)) });
     } catch (e) {
       results.push({ index, ok: false, error: e instanceof Error ? e.message : String(e) });
       return { ok: false, results };

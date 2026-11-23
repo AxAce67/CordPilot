@@ -33,6 +33,11 @@ const snap = (actor?: Snapshot["actor"]): Snapshot => ({
     role(303, "Senior", 8),
   ],
   channels: [{ id: id(500), name: "Lounge", type: 2, parentId: null, position: 0, raw: {}, overwrites: [] }],
+  emojis: [],
+  stickers: [],
+  automod: [],
+  welcomeScreen: null,
+  onboarding: null,
 });
 
 const target = (userId: string, roles: string[] | null, extra: Partial<TargetMember> = {}): TargetMember => ({

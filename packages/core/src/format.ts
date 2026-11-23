@@ -7,6 +7,10 @@ import { changedWindow } from "./plan/order";
 import { currentOverwrites, overwritesEqual } from "./plan/overwrites";
 import { CHANNEL_TYPE_TO_KIND, compareRoles, type SnapChannel, type SnapOverwrite, type Snapshot } from "./snapshot";
 import type { ChannelSpec, GuildSpec, OverwriteSpec, ServerSpecInput } from "./spec";
+import { PRESETS, TRIGGER_TYPES } from "./plan/automod";
+import type { APIAutoModerationRule, APIAutoModerationRuleTriggerMetadata } from "discord-api-types/v10";
+
+type AutoModSpecInput = NonNullable<ServerSpecInput["automod"]>[number];
 import { stableStringify } from "./util";
 
 const kindLabel = (type: number) =>
@@ -132,6 +136,84 @@ export function formatPlan(plan: Plan, snap: Snapshot): string {
         ];
       case "unban_member":
         return [`+ BAN解除 ${s.user}`, ...because(s.reason)];
+      case "set_guild_image": {
+        const label = { icon: "サーバーアイコン", banner: "バナー", splash: "招待の背景" }[s.field];
+        return [s.url ? `~ ${label}を変更: ${s.url}` : `- ${label}を削除`];
+      }
+      case "create_invite": {
+        const age = Number(s.body.max_age);
+        const uses = Number(s.body.max_uses);
+        return [
+          `+ 招待リンク作成 #${s.channel}（期限: ${age ? `${age / 3600}時間` : "無期限"}、回数: ${uses || "無制限"}${s.body.temporary ? "、一時メンバー" : ""}）`,
+        ];
+      }
+      case "delete_invite":
+        return [`- 招待リンク削除 ${s.code}`];
+      case "create_webhook":
+        return [`+ ウェブフック作成「${s.name}」#${s.channel}`];
+      case "delete_webhook":
+        return [`- ウェブフック削除「${s.name}」`];
+      case "create_event":
+        return [
+          `+ イベント作成「${s.name}」${s.body.scheduled_start_time}` + (s.body.scheduled_end_time ? ` 〜 ${s.body.scheduled_end_time}` : ""),
+          ...(s.body.channel_id ? [`      場所: #${channelNames.get(s.body.channel_id as string) ?? s.body.channel_id}`] : []),
+          ...(s.body.entity_metadata ? [`      場所: ${(s.body.entity_metadata as { location: string }).location}`] : []),
+          ...(s.image ? [`      画像: ${s.image}`] : []),
+        ];
+      case "update_event":
+        return [`~ イベント変更「${s.name}」`, ...Object.entries(s.body).map(([k, v]) => `      ${k}: ${v}`), ...(s.image !== undefined ? [`      画像: ${s.image ?? "削除"}`] : [])];
+      case "delete_event":
+        return [`- イベント削除「${s.name}」`];
+      case "create_emoji":
+        return [`+ 絵文字作成 :${s.name}:`, `      画像: ${s.image}`, ...(s.roles.length ? [`      使えるロール: ${s.roles.map(roleName).join(", ")}`] : [])];
+      case "update_emoji":
+        return [
+          `~ 絵文字変更 :${s.name}:`,
+          ...(s.body.name ? [`      名前: ${s.body.name}`] : []),
+          ...(s.roles ? [`      使えるロール: ${s.roles.map(roleName).join(", ") || "全員"}`] : []),
+        ];
+      case "delete_emoji":
+        return [`- 絵文字削除 :${s.name}:`];
+      case "create_sticker":
+        return [`+ スタンプ作成「${s.name}」（${s.tags}）`, `      画像: ${s.image}`];
+      case "update_sticker":
+        return [`~ スタンプ変更「${s.name}」`, ...Object.entries(s.body).map(([k, v]) => `      ${k}: ${v}`)];
+      case "delete_sticker":
+        return [`- スタンプ削除「${s.name}」`];
+      case "create_automod":
+      case "update_automod": {
+        const meta = s.body.trigger_metadata as Record<string, unknown>;
+        const describe = (a: (typeof s.actions)[number]) =>
+          a.type === 1 ? `ブロック${a.metadata.custom_message ? `（${a.metadata.custom_message}）` : ""}` : a.type === 2 ? `#${a.channel ? channelName(a.channel) : "?"} に通知` : a.type === 3 ? `${a.metadata.duration_seconds}秒タイムアウト` : "操作をブロック";
+        return [
+          `${s.op === "create_automod" ? "+ AutoMod作成" : "~ AutoMod変更"}「${s.name}」${s.body.enabled === false ? "（無効）" : ""}`,
+          ...Object.entries(meta).filter(([, v]) => (Array.isArray(v) ? v.length : v !== undefined && v !== false)).map(([k, v]) => `      ${k}: ${Array.isArray(v) ? v.join(", ") : v}`),
+          `      対応: ${s.actions.map(describe).join(" / ")}`,
+          ...(s.exemptRoles.length ? [`      除外ロール: ${s.exemptRoles.map(roleName).join(", ")}`] : []),
+          ...(s.exemptChannels.length ? [`      除外チャンネル: ${s.exemptChannels.map(channelName).join(", ")}`] : []),
+        ];
+      }
+      case "delete_automod":
+        return [`- AutoMod削除「${s.name}」`];
+      case "update_welcome_screen":
+        return [
+          `~ ウェルカム画面${s.enabled ? "" : "（無効）"}: ${s.description ?? ""}`,
+          ...s.channels.map((c) => `      ${c.emoji ?? "・"} #${channelName(c.channel)} — ${c.description}`),
+        ];
+      case "update_onboarding":
+        return [
+          `~ オンボーディング（${s.enabled ? "有効" : "無効"}、${s.mode === 1 ? "詳細モード" : "標準モード"}）`,
+          `      既定のチャンネル: ${s.defaultChannels.map(channelName).join(", ") || "なし"}`,
+          ...s.prompts.flatMap((p) => [
+            `      ? ${p.title}${p.required ? "（必須）" : ""}${p.singleSelect ? "（1つ選択）" : ""}`,
+            ...p.options.map(
+              (o) =>
+                `        - ${o.emoji ?? ""}${o.title}` +
+                (o.roles.length ? ` → ロール: ${o.roles.map(roleName).join(", ")}` : "") +
+                (o.channels.length ? ` → チャンネル: ${o.channels.map(channelName).join(", ")}` : ""),
+            ),
+          ]),
+        ];
       case "reorder_channels":
         return s.groups.map((grp) => `↕ ${grp.label}の並び順: ${grp.channels.map(channelName).join(", ")}`);
     }
@@ -178,6 +260,39 @@ function exportGuild(snap: Snapshot): GuildSpec {
     community,
     invitesPaused: snap.guild.features.includes("INVITES_DISABLED"),
   } as GuildSpec;
+}
+
+const invert = <T extends Record<string, number>>(m: T) => Object.fromEntries(Object.entries(m).map(([k, v]) => [v, k])) as Record<number, keyof T>;
+const TRIGGER_NAMES = invert(TRIGGER_TYPES);
+const PRESET_NAMES = invert(PRESETS);
+
+function exportAutoMod(rule: APIAutoModerationRule): AutoModSpecInput {
+  const md = rule.trigger_metadata as APIAutoModerationRuleTriggerMetadata & { mention_raid_protection_enabled?: boolean };
+  const type = TRIGGER_NAMES[rule.trigger_type]!;
+  const words = { keywords: md.keyword_filter ?? [], regex: md.regex_patterns ?? [], allow: md.allow_list ?? [] };
+  const trigger =
+    type === "keyword" || type === "member_profile"
+      ? { type, ...words }
+      : type === "preset"
+        ? { type, presets: (md.presets ?? []).map((p) => PRESET_NAMES[p]!), allow: words.allow }
+        : type === "mention_spam"
+          ? { type, limit: md.mention_total_limit, raidProtection: md.mention_raid_protection_enabled ?? false }
+          : { type };
+  return {
+    id: rule.id,
+    name: rule.name,
+    enabled: rule.enabled,
+    trigger: trigger as AutoModSpecInput["trigger"],
+    actions: rule.actions.map((a): AutoModSpecInput["actions"][number] => {
+      const m = a.metadata ?? {};
+      if (a.type === 1) return { type: "block", ...(m.custom_message ? { message: m.custom_message } : {}) };
+      if (a.type === 2) return { type: "alert", channel: m.channel_id! };
+      if (a.type === 3) return { type: "timeout", seconds: m.duration_seconds! };
+      return { type: "block_interaction" };
+    }),
+    exemptRoles: rule.exempt_roles,
+    exemptChannels: rule.exempt_channels,
+  };
 }
 
 export function exportSpec(snap: Snapshot): ServerSpecInput {
@@ -231,5 +346,44 @@ export function exportSpec(snap: Snapshot): ServerSpecInput {
         channels: channels.filter((c) => c.parentId === cat.id).flatMap(toChannel),
       })),
     channels: channels.filter((c) => c.parentId === null && c.type !== ChannelType.GuildCategory).flatMap(toChannel),
+    emojis: snap.emojis.filter((e) => !e.managed).map((e) => ({ id: e.id, name: e.name, ...(e.roles.length ? { roles: e.roles } : {}) })),
+    stickers: snap.stickers.map((st) => ({ id: st.id, name: st.name, ...(st.description ? { description: st.description } : {}), emoji: st.tags })),
+    automod: (snap.automod ?? []).map(exportAutoMod),
+    ...(snap.welcomeScreen
+      ? {
+          welcomeScreen: {
+            enabled: snap.guild.features.includes("WELCOME_SCREEN_ENABLED"),
+            description: snap.welcomeScreen.description,
+            channels: snap.welcomeScreen.welcome_channels.map((c) => ({
+              channel: c.channel_id,
+              description: c.description,
+              ...(c.emoji_name ? { emoji: c.emoji_name } : {}),
+            })),
+          },
+        }
+      : {}),
+    ...(snap.onboarding
+      ? {
+          onboarding: {
+            enabled: snap.onboarding.enabled,
+            mode: snap.onboarding.mode === 1 ? "advanced" : "default",
+            defaultChannels: snap.onboarding.default_channel_ids,
+            prompts: snap.onboarding.prompts.map((p) => ({
+              title: p.title,
+              type: p.type === 1 ? "dropdown" : "multiple_choice",
+              singleSelect: p.single_select,
+              required: p.required,
+              inOnboarding: p.in_onboarding,
+              options: p.options.map((o) => ({
+                title: o.title,
+                ...(o.description ? { description: o.description } : {}),
+                ...(o.emoji?.name ? { emoji: o.emoji.name } : {}),
+                roles: o.role_ids,
+                channels: o.channel_ids,
+              })),
+            })),
+          },
+        }
+      : {}),
   };
 }

@@ -4,10 +4,15 @@ import {
   PermissionFlagsBits,
   RESTJSONErrorCodes,
   Routes,
+  type APIAutoModerationRule,
+  type APIEmoji,
   type APIGuild,
+  type APIGuildOnboarding,
+  type APIGuildWelcomeScreen,
   type APIGuildChannel,
   type APIGuildMember,
   type APIRole,
+  type APISticker,
   type APIUser,
   type GuildChannelType,
 } from "discord-api-types/v10";
@@ -28,6 +33,28 @@ export interface Snapshot {
   actor?: Principal | null;
   roles: SnapRole[];
   channels: SnapChannel[];
+  emojis: SnapEmoji[];
+  stickers: SnapSticker[];
+  /** null when the bot cannot read AutoMod rules (needs Manage Server). */
+  automod: APIAutoModerationRule[] | null;
+  /** null unless the server is a Community server. */
+  welcomeScreen: APIGuildWelcomeScreen | null;
+  onboarding: APIGuildOnboarding | null;
+}
+
+export interface SnapEmoji {
+  id: string;
+  name: string;
+  roles: string[];
+  animated: boolean;
+  managed: boolean;
+}
+
+export interface SnapSticker {
+  id: string;
+  name: string;
+  description: string;
+  tags: string;
 }
 
 export interface SnapRole {
@@ -66,9 +93,15 @@ export async function fetchSnapshot(rest: REST, guildId: string, actorUserId?: s
     rest.get(Routes.guildChannels(guildId)) as Promise<APIGuildChannel<GuildChannelType>[]>,
     rest.get(Routes.user("@me")) as Promise<APIUser>,
   ]);
-  const [botMember, actorMember] = await Promise.all([
+  const [botMember, actorMember, emojis, stickers, automod] = await Promise.all([
     rest.get(Routes.guildMember(guildId, me.id)) as Promise<APIGuildMember>,
     actorUserId ? fetchMember(rest, guildId, actorUserId) : undefined,
+    rest.get(Routes.guildEmojis(guildId)) as Promise<APIEmoji[]>,
+    rest.get(Routes.guildStickers(guildId)) as Promise<APISticker[]>,
+    (rest.get(Routes.guildAutoModerationRules(guildId)) as Promise<APIAutoModerationRule[]>).catch((e) => {
+      if (e instanceof DiscordAPIError && e.code === RESTJSONErrorCodes.MissingPermissions) return null;
+      throw e;
+    }),
   ]);
 
   const snapRoles: SnapRole[] = roles.map((r) => ({
@@ -84,6 +117,17 @@ export async function fetchSnapshot(rest: REST, guildId: string, actorUserId?: s
   }));
   const principal = (userId: string, member: APIGuildMember) => computePrincipal(guild, snapRoles, userId, member.roles);
 
+  const community = (guild.features as string[]).includes("COMMUNITY");
+  const [welcomeScreen, onboarding] = community
+    ? await Promise.all([
+        (rest.get(Routes.guildWelcomeScreen(guildId)) as Promise<APIGuildWelcomeScreen>).catch((e) => {
+          if (e instanceof DiscordAPIError && e.code === RESTJSONErrorCodes.UnknownGuildWelcomeScreen) return { description: null, welcome_channels: [] };
+          throw e;
+        }),
+        rest.get(Routes.guildOnboarding(guildId)) as Promise<APIGuildOnboarding>,
+      ])
+    : [null, null];
+
   return {
     guild: {
       id: guild.id,
@@ -96,6 +140,11 @@ export async function fetchSnapshot(rest: REST, guildId: string, actorUserId?: s
     ...(actorUserId ? { actor: actorMember ? principal(actorUserId, actorMember) : null } : {}),
     roles: snapRoles,
     channels: channels.map(toSnapChannel),
+    emojis: emojis.map((e) => ({ id: e.id!, name: e.name!, roles: e.roles ?? [], animated: e.animated ?? false, managed: e.managed ?? false })),
+    stickers: stickers.map((st) => ({ id: st.id, name: st.name, description: st.description ?? "", tags: st.tags })),
+    automod,
+    welcomeScreen,
+    onboarding,
   };
 }
 

@@ -14,6 +14,22 @@ export type ParentRef = ChannelRef | null;
 
 export type ApiBody = Record<string, unknown>;
 
+export interface AutoModActionPlan {
+  type: number;
+  metadata: ApiBody;
+  channel?: ChannelRef;
+}
+
+export interface OnboardingPromptPlan {
+  id?: string;
+  title: string;
+  type: number;
+  singleSelect: boolean;
+  required: boolean;
+  inOnboarding: boolean;
+  options: { title: string; description: string | null; emoji: string | null; roles: RoleRef[]; channels: ChannelRef[] }[];
+}
+
 export interface ChannelOrderGroup {
   label: string;
   channels: ChannelRef[];
@@ -48,7 +64,39 @@ export type Step =
   | { op: "add_member_role" | "remove_member_role"; userId: string; user: string; roleId: string; role: string; reason?: string }
   | { op: "update_member"; userId: string; user: string; body: ApiBody; timeoutMinutes?: number | null; reason?: string }
   | { op: "kick_member" | "unban_member"; userId: string; user: string; reason?: string }
-  | { op: "ban_member"; userId: string; user: string; deleteMessageSeconds: number; reason?: string };
+  | { op: "ban_member"; userId: string; user: string; deleteMessageSeconds: number; reason?: string }
+  | { op: "set_guild_image"; field: "icon" | "banner" | "splash"; url: string | null }
+  | { op: "create_invite"; channelId: string; channel: string; body: ApiBody }
+  | { op: "delete_invite"; code: string }
+  | { op: "create_webhook"; channelId: string; channel: string; name: string }
+  | { op: "delete_webhook"; webhookId: string; name: string }
+  | { op: "create_event"; name: string; body: ApiBody; image?: string }
+  | { op: "update_event"; eventId: string; name: string; body: ApiBody; image?: string | null }
+  | { op: "delete_event"; eventId: string; name: string }
+  | { op: "create_emoji"; name: string; image: string; roles: RoleRef[] }
+  | { op: "update_emoji"; emojiId: string; name: string; body: ApiBody; roles?: RoleRef[] }
+  | { op: "delete_emoji"; emojiId: string; name: string }
+  | { op: "create_sticker"; name: string; description: string; tags: string; image: string }
+  | { op: "update_sticker"; stickerId: string; name: string; body: ApiBody }
+  | { op: "delete_sticker"; stickerId: string; name: string }
+  | { op: "create_automod"; name: string; body: ApiBody; actions: AutoModActionPlan[]; exemptRoles: RoleRef[]; exemptChannels: ChannelRef[] }
+  | {
+      op: "update_automod";
+      ruleId: string;
+      name: string;
+      body: ApiBody;
+      actions: AutoModActionPlan[];
+      exemptRoles: RoleRef[];
+      exemptChannels: ChannelRef[];
+    }
+  | { op: "delete_automod"; ruleId: string; name: string }
+  | {
+      op: "update_welcome_screen";
+      enabled: boolean;
+      description: string | null;
+      channels: { channel: ChannelRef; description: string; emoji: string | null }[];
+    }
+  | { op: "update_onboarding"; enabled: boolean; mode: number; defaultChannels: ChannelRef[]; prompts: OnboardingPromptPlan[] };
 
 export interface Issue {
   level: "error" | "warning";

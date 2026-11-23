@@ -91,17 +91,120 @@ const GuildSpecSchema = z.object({
   invitesPaused: z.boolean().optional().describe("Pause all invites"),
 });
 
+const EmojiSpecSchema = z.object({
+  id: IdSchema.optional().describe("Existing emoji ID; a different `name` renames it"),
+  name: z.string().regex(/^\w{2,32}$/),
+  image: z.string().optional().describe("https image URL (png/jpeg/gif/webp, max 256KB). Required to create; ignored for existing emojis"),
+  roles: z.array(z.string()).optional().describe("Only these roles can use it (names or IDs); [] = everyone"),
+});
+
+const StickerSpecSchema = z.object({
+  id: IdSchema.optional().describe("Existing sticker ID; a different `name` renames it"),
+  name: z.string().min(2).max(30),
+  description: z.string().max(100).optional(),
+  emoji: z.string().describe("Related Unicode emoji (used for suggestions)"),
+  image: z.string().optional().describe("https PNG/APNG/GIF URL, max 512KB. Required to create; ignored for existing stickers"),
+});
+
+const AutoModTriggerSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("keyword"),
+    keywords: z.array(z.string()).default([]),
+    regex: z.array(z.string()).default([]),
+    allow: z.array(z.string()).default([]),
+  }),
+  z.object({ type: z.literal("spam") }),
+  z.object({
+    type: z.literal("preset"),
+    presets: z.array(z.enum(["profanity", "sexual_content", "slurs"])).min(1),
+    allow: z.array(z.string()).default([]),
+  }),
+  z.object({
+    type: z.literal("mention_spam"),
+    limit: z.number().int().min(1).max(50),
+    raidProtection: z.boolean().default(false),
+  }),
+  z.object({
+    type: z.literal("member_profile"),
+    keywords: z.array(z.string()).default([]),
+    regex: z.array(z.string()).default([]),
+    allow: z.array(z.string()).default([]),
+  }),
+]);
+
+const AutoModActionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("block"), message: z.string().max(150).optional().describe("Shown to the user") }),
+  z.object({ type: z.literal("alert"), channel: z.string().describe("Channel name or ID for alerts") }),
+  z.object({ type: z.literal("timeout"), seconds: z.number().int().min(1).max(2419200) }),
+  z.object({ type: z.literal("block_interaction").describe("member_profile rules only") }),
+]);
+
+const AutoModSpecSchema = z.object({
+  id: IdSchema.optional(),
+  name: z.string().min(1).max(100),
+  enabled: z.boolean().default(true),
+  trigger: AutoModTriggerSchema,
+  actions: z.array(AutoModActionSchema).min(1),
+  exemptRoles: z.array(z.string()).default([]).describe("Role names or IDs"),
+  exemptChannels: z.array(z.string()).default([]).describe("Channel names or IDs"),
+});
+
+const WelcomeScreenSchema = z.object({
+  enabled: z.boolean().optional(),
+  description: z.string().max(140).nullable().optional(),
+  channels: z
+    .array(z.object({ channel: z.string().describe("Channel name or ID"), description: z.string().min(1).max(42), emoji: z.string().optional() }))
+    .max(5)
+    .default([]),
+});
+
+const OnboardingSchema = z.object({
+  enabled: z.boolean().default(true),
+  mode: z.enum(["default", "advanced"]).default("default"),
+  defaultChannels: z.array(z.string()).default([]).describe("Channel names or IDs every new member sees"),
+  prompts: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(100),
+        type: z.enum(["multiple_choice", "dropdown"]).default("multiple_choice"),
+        singleSelect: z.boolean().default(false),
+        required: z.boolean().default(false),
+        inOnboarding: z.boolean().default(true),
+        options: z
+          .array(
+            z.object({
+              title: z.string().min(1).max(50),
+              description: z.string().max(100).optional(),
+              emoji: z.string().optional().describe("Unicode emoji"),
+              roles: z.array(z.string()).default([]).describe("Roles given when chosen (names or IDs)"),
+              channels: z.array(z.string()).default([]).describe("Channels shown when chosen (names or IDs)"),
+            }),
+          )
+          .min(1),
+      }),
+    )
+    .default([]),
+});
+
 export const ServerSpecSchema = z.object({
   guild: GuildSpecSchema.optional().describe("Server-wide settings"),
   roles: z.array(RoleSpecSchema).default([]).describe("Listed order (top to bottom) becomes the role hierarchy order"),
   categories: z.array(CategorySpecSchema).default([]).describe("Listed order becomes the display order"),
   channels: z.array(ChannelSpecSchema).default([]).describe("Channels outside any category"),
+  emojis: z.array(EmojiSpecSchema).default([]),
+  stickers: z.array(StickerSpecSchema).default([]),
+  automod: z.array(AutoModSpecSchema).default([]).describe("AutoMod rules, matched by id or name"),
+  welcomeScreen: WelcomeScreenSchema.optional().describe("Community servers only. Full replacement"),
+  onboarding: OnboardingSchema.optional().describe("Community servers only. Full replacement; prompts are matched by title"),
   delete: z
     .object({
       roles: z.array(z.string()).default([]).describe("Role names or IDs"),
       channels: z.array(z.string()).default([]).describe("Channel/category names or IDs"),
+      emojis: z.array(z.string()).default([]).describe("Emoji names or IDs"),
+      stickers: z.array(z.string()).default([]).describe("Sticker names or IDs"),
+      automod: z.array(z.string()).default([]).describe("AutoMod rule names or IDs"),
     })
-    .default({ roles: [], channels: [] }),
+    .default({ roles: [], channels: [], emojis: [], stickers: [], automod: [] }),
 });
 
 export type OverwriteSpec = z.infer<typeof OverwriteSpecSchema>;
@@ -110,4 +213,9 @@ export type CategorySpec = z.infer<typeof CategorySpecSchema>;
 export type RoleSpec = z.infer<typeof RoleSpecSchema>;
 export type ServerSpec = z.infer<typeof ServerSpecSchema>;
 export type GuildSpec = z.infer<typeof GuildSpecSchema>;
+export type EmojiSpec = z.infer<typeof EmojiSpecSchema>;
+export type StickerSpec = z.infer<typeof StickerSpecSchema>;
+export type AutoModSpec = z.infer<typeof AutoModSpecSchema>;
+export type WelcomeScreenSpec = z.infer<typeof WelcomeScreenSchema>;
+export type OnboardingSpec = z.infer<typeof OnboardingSchema>;
 export type ServerSpecInput = z.input<typeof ServerSpecSchema>;
