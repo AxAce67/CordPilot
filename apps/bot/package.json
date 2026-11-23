@@ -9,6 +9,7 @@
   "dependencies": {
     "@cordpilot/db": "workspace:*",
     "discord.js": "^14.28.1",
-    "drizzle-orm": "^0.45.4"
+    "drizzle-orm": "^0.45.4",
+    "@cordpilot/core": "workspace:*"
   }
 }

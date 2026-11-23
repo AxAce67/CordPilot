@@ -258,6 +258,8 @@ export function formatPlan(plan: Plan, snap: Snapshot): string {
         return [`+ ピン留め ${s.summary}`];
       case "unpin_message":
         return [`- ピン留め解除 ${s.summary}`];
+      case "set_approval_mode":
+        return [`~ 承認モードの変更: ${s.from} → ${s.mode}`];
       case "reorder_channels":
         return s.groups.map((grp) => `↕ ${grp.label}の並び順: ${grp.channels.map(channelName).join(", ")}`);
     }

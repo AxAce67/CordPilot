@@ -21,7 +21,7 @@ export const moduleConfigs = pgTable(
   (t) => [primaryKey({ columns: [t.guildId, t.module] })],
 );
 
-export type OperationStatus = "planned" | "applying" | "applied" | "failed" | "superseded";
+export type OperationStatus = "planned" | "awaiting_approval" | "applying" | "applied" | "failed" | "declined" | "superseded";
 
 export const operations = pgTable(
   "operations",
@@ -36,6 +36,7 @@ export const operations = pgTable(
     preview: text("preview"),
     before: jsonb("before"),
     revertOf: uuid("revert_of"),
+    approval: jsonb("approval").$type<{ channelId: string; messageId: string; expiresAt: string; approverId: string }>(),
     status: text("status").$type<OperationStatus>().notNull().default("planned"),
     result: jsonb("result"),
     error: text("error"),
@@ -89,4 +90,18 @@ export const oauthTokens = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   },
   (t) => [index("oauth_tokens_user_idx").on(t.userId)],
+);
+
+export type ApprovalMode = "always" | "auto" | "off";
+
+/** userId "local" stands for the self-hosted stdio actor. */
+export const approvalSettings = pgTable(
+  "approval_settings",
+  {
+    guildId: text("guild_id").notNull(),
+    userId: text("user_id").notNull(),
+    mode: text("mode").$type<ApprovalMode>().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.guildId, t.userId] })],
 );

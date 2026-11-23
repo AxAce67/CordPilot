@@ -365,6 +365,8 @@ export async function applyPlan(
       case "unpin_message":
         await rest.delete(Routes.channelMessagesPin(step.channelId, step.messageId), { reason });
         return;
+      case "set_approval_mode":
+        return;
       case "reorder_channels":
         await rest.patch(Routes.guildChannels(g), {
           reason,

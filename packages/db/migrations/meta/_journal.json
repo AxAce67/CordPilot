@@ -22,6 +22,13 @@
       "when": 1795417547188,
       "tag": "0002_operation_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795432090326,
+      "tag": "0003_approvals",
+      "breakpoints": true
     }
   ]
 }

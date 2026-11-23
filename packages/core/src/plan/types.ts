@@ -111,7 +111,8 @@ export type Step =
       description: string | null;
       channels: { channel: ChannelRef; description: string; emoji: string | null }[];
     }
-  | { op: "update_onboarding"; enabled: boolean; mode: number; defaultChannels: ChannelRef[]; prompts: OnboardingPromptPlan[] };
+  | { op: "update_onboarding"; enabled: boolean; mode: number; defaultChannels: ChannelRef[]; prompts: OnboardingPromptPlan[] }
+  | { op: "set_approval_mode"; mode: "always" | "auto" | "off"; from: "always" | "auto" | "off" };
 
 export interface Issue {
   level: "error" | "warning";

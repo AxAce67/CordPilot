@@ -50,6 +50,9 @@ importers:
 
   apps/bot:
     dependencies:
+      '@cordpilot/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@cordpilot/db':
         specifier: workspace:*
         version: link:../../packages/db

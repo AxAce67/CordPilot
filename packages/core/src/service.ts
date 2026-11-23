@@ -1,5 +1,6 @@
 import { DiscordAPIError, REST } from "@discordjs/rest";
-import { operations, type Db } from "@cordpilot/db";
+import { operations, type ApprovalMode, type Db } from "@cordpilot/db";
+import { z } from "zod";
 import {
   PermissionFlagsBits,
   RESTJSONErrorCodes,
@@ -24,6 +25,7 @@ import { has, type PermissionName } from "./permissions";
 import { normalizeChannelName } from "./plan/channels";
 import { buildActionPlan, buildMemberPlan, buildPlan, ServerActionsSchema, type MessageInfo, type ServerAction, type ServerResources, hasErrors, MemberActionsSchema, type Plan, type TargetMember } from "./plan";
 import { fetchSnapshot, type Snapshot } from "./snapshot";
+import { approverOf, getApprovalMode, isLooser, markAwaiting, needsApproval, sendApprovalRequest, storeApprovalMode } from "./approval";
 import { buildRevert } from "./revert";
 import { ServerSpecSchema } from "./spec";
 import { stableStringify } from "./util";
@@ -121,6 +123,15 @@ const PLANNERS: Record<string, Planner> = {
         input: actions,
         before: { icon, banner, splash },
       };
+    },
+  },
+  approval_mode: {
+    async build(ctx, actor, guildId, raw) {
+      const { mode } = z.object({ mode: z.enum(["always", "auto", "off"]) }).parse(raw);
+      const snap = await loadSnapshot(ctx, actor, guildId);
+      const from = await getApprovalMode(ctx, actor, guildId);
+      const plan: Plan = { guildId, steps: mode === from ? [] : [{ op: "set_approval_mode", mode, from }], issues: [] };
+      return { plan, snap, input: { mode }, before: { mode: from } };
     },
   },
   member_actions: {
@@ -259,12 +270,16 @@ async function failStaleApplies(ctx: Ctx, guildId: string) {
     .where(and(eq(operations.guildId, guildId), eq(operations.status, "applying"), lt(operations.updatedAt, new Date(Date.now() - STALE_MS))));
 }
 
-export type StartOutcome = { status: "started"; total: number; preview: string } | { status: "rejected"; reason: string; preview?: string };
+export type StartOutcome =
+  | { status: "started"; total: number; preview: string }
+  | { status: "awaiting_approval"; expiresAt: string; preview: string }
+  | { status: "rejected"; reason: string; preview?: string };
 
 /** Validates the plan against the live server, then applies it in the background; progress is persisted per step. */
-export async function startApply(ctx: Ctx, actor: Actor, operationId: string): Promise<StartOutcome> {
+export async function startApply(ctx: Ctx, actor: Actor, operationId: string, opts: { approved?: boolean } = {}): Promise<StartOutcome> {
   const op = await ctx.db.query.operations.findFirst({ where: eq(operations.id, operationId) });
   if (!op || op.actorUserId !== actor.userId) return { status: "rejected", reason: "操作が見つかりません" };
+  if (op.status === "awaiting_approval") return { status: "rejected", reason: "DMで承認待ちです。Discordで承認してください" };
   if (op.status !== "planned") return { status: "rejected", reason: `この操作は適用できる状態ではありません (status: ${op.status})` };
   await failStaleApplies(ctx, op.guildId);
   const busy = await ctx.db.query.operations.findFirst({
@@ -282,6 +297,17 @@ export async function startApply(ctx: Ctx, actor: Actor, operationId: string): P
   }
   if (hasErrors(fresh)) return { status: "rejected", reason: "エラーがあるため適用できません", preview };
 
+  if (!opts.approved && needsApproval(fresh, await getApprovalMode(ctx, actor, op.guildId), built.snap)) {
+    const approverId = approverOf(actor);
+    if (!approverId)
+      return { status: "rejected", reason: "承認者が設定されていません。ローカル版では .env の APPROVER_USER_ID に自分のDiscordユーザーIDを設定してください", preview };
+    const approval = await sendApprovalRequest(ctx, { operationId: op.id, approverId, guildName: built.snap.guild.name, preview }).catch(() => null);
+    if (!approval)
+      return { status: "rejected", reason: "承認用のDMを送れませんでした。Botと共通のサーバーのメンバーからDMを受け取れる設定か確認してください", preview };
+    await markAwaiting(ctx, op.id, approval);
+    return { status: "awaiting_approval", expiresAt: approval.expiresAt, preview };
+  }
+
   const claimed = await ctx.db
     .update(operations)
     .set({ status: "applying", before: built.before, result: { ok: true, results: [] }, updatedAt: new Date() })
@@ -297,14 +323,16 @@ export async function startApply(ctx: Ctx, actor: Actor, operationId: string): P
     notifyUserId: actor.userId,
     onProgress: (results) => touch({ result: { ok: true, results } }).then(() => {}),
   })
-    .then((result) =>
-      touch({
+    .then(async (result) => {
+      const step = fresh.steps[0];
+      if (result.ok && step?.op === "set_approval_mode") await storeApprovalMode(ctx, actor, op.guildId, step.mode);
+      return touch({
         status: result.ok ? "applied" : "failed",
         result,
         error: result.results.find((r) => !r.ok)?.error ?? null,
         appliedAt: new Date(),
-      }),
-    )
+      });
+    })
     .catch((e: unknown) => touch({ status: "failed", error: e instanceof Error ? e.message : String(e) }))
     .finally(() => clearInterval(heartbeat));
   return { status: "started", total: fresh.steps.length, preview };
@@ -325,6 +353,7 @@ export async function getOperation(ctx: Ctx, actor: Actor, operationId: string) 
     error: fresh.error,
     preview: fresh.preview,
     revertOf: fresh.revertOf,
+    approvalExpiresAt: fresh.approval?.expiresAt ?? null,
     createdAt: fresh.createdAt,
     appliedAt: fresh.appliedAt,
   };
@@ -345,6 +374,47 @@ export async function applyOperation(ctx: Ctx, actor: Actor, operationId: string
   await waitForOperation(ctx, actor, operationId, Number.POSITIVE_INFINITY);
   const op = (await ctx.db.query.operations.findFirst({ where: eq(operations.id, operationId) }))!;
   return { status: op.status === "applied" ? "applied" : "failed", result: op.result as ApplyResult, preview: started.preview };
+}
+
+export async function setApprovalMode(ctx: Ctx, actor: Actor, guildId: string, mode: ApprovalMode) {
+  await loadSnapshot(ctx, actor, guildId);
+  const current = await getApprovalMode(ctx, actor, guildId);
+  if (mode !== "off" && !approverOf(actor))
+    throw new AccessDenied("ローカル版でDM承認を使うには、.env の APPROVER_USER_ID に自分のDiscordユーザーIDを設定してください");
+  if (!isLooser(mode, current)) {
+    await storeApprovalMode(ctx, actor, guildId, mode);
+    return { applied: true as const, mode, from: current };
+  }
+  return { applied: false as const, mode, from: current, ...(await createOperation(ctx, actor, guildId, "approval_mode", { mode })) };
+}
+
+export async function decideApproval(ctx: Ctx, operationId: string, userId: string, approve: boolean) {
+  const op = await ctx.db.query.operations.findFirst({ where: eq(operations.id, operationId) });
+  if (!op || op.status !== "awaiting_approval" || !op.approval) return { ok: false as const, message: "この承認リクエストはすでに処理済みです" };
+  if (op.approval.approverId !== userId) return { ok: false as const, message: "承認できるのは依頼したユーザーだけです" };
+  const settle = (status: "declined" | "superseded", error: string) =>
+    ctx.db
+      .update(operations)
+      .set({ status, error, updatedAt: new Date() })
+      .where(and(eq(operations.id, op.id), eq(operations.status, "awaiting_approval")));
+  if (Date.parse(op.approval.expiresAt) < Date.now()) {
+    await settle("superseded", "承認の期限が切れました");
+    return { ok: false as const, message: "承認の期限が切れました。もう一度AIに依頼してください" };
+  }
+  if (!approve) {
+    await settle("declined", "DMで却下されました");
+    return { ok: true as const, status: "declined" as const, message: "却下しました" };
+  }
+  const reset = await ctx.db
+    .update(operations)
+    .set({ status: "planned" })
+    .where(and(eq(operations.id, op.id), eq(operations.status, "awaiting_approval")))
+    .returning({ id: operations.id });
+  if (!reset.length) return { ok: false as const, message: "この承認リクエストはすでに処理済みです" };
+  const actor: Actor = { userId: op.actorUserId, source: op.source };
+  const started = await startApply(ctx, actor, op.id, { approved: true });
+  if (started.status !== "started") return { ok: false as const, message: started.status === "rejected" ? started.reason : "適用を開始できませんでした" };
+  return { ok: true as const, status: "started" as const, message: `承認しました。${started.total}件を適用しています…`, actor };
 }
 
 export async function revertOperation(ctx: Ctx, actor: Actor, operationId: string) {
