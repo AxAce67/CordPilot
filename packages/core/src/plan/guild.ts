@@ -10,6 +10,22 @@ const SLOT_TYPES: Record<ChannelSlot, number[]> = {
   voice: [ChannelType.GuildVoice],
 };
 
+export function planWidget(ctx: PlanContext, spec: GuildSpec | undefined, created: Step[]): Step | undefined {
+  const w = spec?.widget;
+  if (!w) return undefined;
+  const { widget } = ctx.snap;
+  const step: Step = { op: "update_widget" };
+  if (w.enabled !== undefined && w.enabled !== widget.enabled) step.enabled = w.enabled;
+  if (w.channel !== undefined) {
+    const ref = w.channel === null ? null : resolveChannel(ctx, w.channel, undefined, created, "ウィジェットの招待先");
+    const current = widget.channelId;
+    if (ref === null ? current !== null : ref && !(ref.kind === "existing" && ref.id === current)) step.channel = ref ?? null;
+  }
+  if (step.enabled === undefined && step.channel === undefined) return undefined;
+  ctx.requirePermission(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");
+  return step;
+}
+
 export function planGuild(ctx: PlanContext, spec: GuildSpec | undefined, created: Step[]): Step | undefined {
   if (!spec) return undefined;
   const { raw, features } = ctx.snap.guild;

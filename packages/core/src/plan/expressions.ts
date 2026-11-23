@@ -1,16 +1,22 @@
 import { PermissionFlagsBits } from "discord-api-types/v10";
-import { checkImageUrl } from "../images";
-import type { EmojiSpec, ServerSpec, StickerSpec } from "../spec";
+import { checkMediaUrl } from "../media";
+import type { EmojiSpec, ServerSpec, SoundSpec, StickerSpec } from "../spec";
 import type { PlanContext } from "./context";
 import { resolveRole } from "./refs";
 import type { ApiBody, Step } from "./types";
 
-export function planExpressions(ctx: PlanContext, emojis: EmojiSpec[], stickers: StickerSpec[], del: ServerSpec["delete"]): Step[] {
+export function planExpressions(
+  ctx: PlanContext,
+  emojis: EmojiSpec[],
+  stickers: StickerSpec[],
+  sounds: SoundSpec[],
+  del: ServerSpec["delete"],
+): Step[] {
   const { snap } = ctx;
   const steps: Step[] = [];
-  const needImage = (image: string | undefined, label: string) => {
-    if (!image) return ctx.error(`${label}を作成するには image（画像URL）が必要です`);
-    const problem = checkImageUrl(image);
+  const needImage = (image: string | undefined, label: string, field = "image") => {
+    if (!image) return ctx.error(`${label}を作成するには ${field}（URL）が必要です`);
+    const problem = checkMediaUrl(image);
     if (problem) ctx.error(`${label}: ${problem}`);
   };
   const byIdOrName = <T extends { id: string; name: string }>(list: T[], spec: { id?: string; name: string }, label: string) => {
@@ -60,6 +66,28 @@ export function planExpressions(ctx: PlanContext, emojis: EmojiSpec[], stickers:
     }
     const body = Object.fromEntries(Object.entries(want).filter(([k, v]) => existing[k as keyof typeof want] !== v));
     if (Object.keys(body).length) steps.push({ op: "update_sticker", stickerId: existing.id, name: existing.name, body });
+  }
+
+  for (const snd of sounds) {
+    const label = `サウンド「${snd.name}」`;
+    const existing = byIdOrName(snap.sounds, snd, label);
+    if (existing === null || (snd.id && !existing)) continue;
+    if (!existing) {
+      needImage(snd.sound, label, "sound");
+      steps.push({ op: "create_sound", name: snd.name, sound: snd.sound ?? "", volume: snd.volume ?? 1, emoji: snd.emoji ?? null });
+      continue;
+    }
+    const body: ApiBody = {};
+    if (existing.name !== snd.name) body.name = snd.name;
+    if (snd.volume !== undefined && Math.abs(existing.volume - snd.volume) > 1e-6) body.volume = snd.volume;
+    if (snd.emoji !== undefined && existing.emoji !== snd.emoji) body.emoji_name = snd.emoji;
+    if (Object.keys(body).length) steps.push({ op: "update_sound", soundId: existing.id, name: existing.name, body });
+  }
+
+  for (const ref of del.soundboard) {
+    const snd = ctx.unique(snap.sounds.filter((x) => x.id === ref || x.name === ref), `削除対象のサウンド「${ref}」`);
+    if (snd === undefined) ctx.warn(`削除対象のサウンド「${ref}」が見つからないためスキップします`);
+    else if (snd) steps.push({ op: "delete_sound", soundId: snd.id, name: snd.name });
   }
 
   for (const ref of del.emojis) {

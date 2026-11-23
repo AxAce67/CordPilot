@@ -1,6 +1,6 @@
 import type { REST } from "@discordjs/rest";
 import { Routes, type APIChannel, type APIInvite, type APIRole, type APIWebhook } from "discord-api-types/v10";
-import { fetchImage } from "./images";
+import { fetchMedia } from "./media";
 import { changedWindow } from "./plan/order";
 import { AFTER_CREATE_KEYS } from "./channel-attrs";
 import type { ChannelRef, OverwritePlan, ParentRef, Plan, RoleRef, Step } from "./plan";
@@ -26,6 +26,7 @@ const IMAGE_RULES = {
   event: { maxBytes: 10 * 1024 * 1024, formats: ["png", "jpeg", "gif", "webp"] },
   emoji: { maxBytes: 256 * 1024, formats: ["png", "jpeg", "gif", "webp"] },
   sticker: { maxBytes: 512 * 1024, formats: ["png", "gif"] },
+  sound: { maxBytes: 512 * 1024, formats: ["mp3", "ogg"] },
 } as const;
 
 export async function applyPlan(
@@ -165,7 +166,7 @@ export async function applyPlan(
         await rest.delete(Routes.guildBan(g, step.userId), { reason: why });
         return;
       case "set_guild_image": {
-        const value = step.url && (await fetchImage(step.url, IMAGE_RULES[step.field])).dataUri;
+        const value = step.url && (await fetchMedia(step.url, IMAGE_RULES[step.field])).dataUri;
         await rest.patch(Routes.guild(g), { reason, body: { [step.field]: value } });
         return;
       }
@@ -191,14 +192,14 @@ export async function applyPlan(
         await rest.delete(Routes.webhook(step.webhookId), { reason });
         return;
       case "create_event": {
-        const image = step.image && (await fetchImage(step.image, IMAGE_RULES.event)).dataUri;
+        const image = step.image && (await fetchMedia(step.image, IMAGE_RULES.event)).dataUri;
         const event = (await rest.post(Routes.guildScheduledEvents(g), { reason, body: { ...step.body, ...(image ? { image } : {}) } })) as {
           id: string;
         };
         return { id: event.id };
       }
       case "update_event": {
-        const image = step.image === undefined ? undefined : step.image && (await fetchImage(step.image, IMAGE_RULES.event)).dataUri;
+        const image = step.image === undefined ? undefined : step.image && (await fetchMedia(step.image, IMAGE_RULES.event)).dataUri;
         await rest.patch(Routes.guildScheduledEvent(g, step.eventId), {
           reason,
           body: { ...step.body, ...(image !== undefined ? { image } : {}) },
@@ -209,7 +210,7 @@ export async function applyPlan(
         await rest.delete(Routes.guildScheduledEvent(g, step.eventId), { reason });
         return;
       case "create_emoji": {
-        const { dataUri } = await fetchImage(step.image, IMAGE_RULES.emoji);
+        const { dataUri } = await fetchMedia(step.image, IMAGE_RULES.emoji);
         const emoji = (await rest.post(Routes.guildEmojis(g), { reason, body: { name: step.name, image: dataUri, roles: step.roles.map(roleId) } })) as {
           id: string;
         };
@@ -225,7 +226,7 @@ export async function applyPlan(
         await rest.delete(Routes.guildEmoji(g, step.emojiId), { reason });
         return;
       case "create_sticker": {
-        const img = await fetchImage(step.image, IMAGE_RULES.sticker);
+        const img = await fetchMedia(step.image, IMAGE_RULES.sticker);
         const sticker = (await rest.post(Routes.guildStickers(g), {
           reason,
           files: [{ key: "file", name: `sticker.${img.format}`, data: img.data, contentType: `image/${img.format}` }],
@@ -296,6 +297,74 @@ export async function applyPlan(
         });
         return;
       }
+      case "create_sound": {
+        const { dataUri } = await fetchMedia(step.sound, IMAGE_RULES.sound);
+        const sound = (await rest.post(Routes.guildSoundboardSounds(g), {
+          reason,
+          body: { name: step.name, sound: dataUri, volume: step.volume, emoji_name: step.emoji },
+        })) as { sound_id: string };
+        return { id: sound.sound_id };
+      }
+      case "update_sound":
+        await rest.patch(Routes.guildSoundboardSound(g, step.soundId), { reason, body: step.body });
+        return;
+      case "delete_sound":
+        await rest.delete(Routes.guildSoundboardSound(g, step.soundId), { reason });
+        return;
+      case "update_widget":
+        await rest.patch(Routes.guildWidgetSettings(g), {
+          reason,
+          body: {
+            ...(step.enabled !== undefined ? { enabled: step.enabled } : {}),
+            ...(step.channel !== undefined ? { channel_id: step.channel && channelId(step.channel) } : {}),
+          },
+        });
+        return;
+      case "create_template": {
+        const t = (await rest.post(Routes.guildTemplates(g), { reason, body: step.body })) as { code: string };
+        return { output: `テンプレート: https://discord.new/${t.code}` };
+      }
+      case "sync_template":
+        await rest.put(Routes.guildTemplate(g, step.code), { reason });
+        return;
+      case "delete_template":
+        await rest.delete(Routes.guildTemplate(g, step.code), { reason });
+        return;
+      case "start_stage":
+        await rest.post(Routes.stageInstances(), { reason, body: { channel_id: step.channelId, topic: step.topic, privacy_level: 2 } });
+        return;
+      case "end_stage":
+        await rest.delete(Routes.stageInstance(step.channelId), { reason });
+        return;
+      case "create_thread": {
+        const thread = (await rest.post(Routes.threads(step.channelId), { reason, body: step.body })) as APIChannel;
+        if (step.message)
+          await rest.post(Routes.channelMessages(thread.id), { body: { content: step.message, allowed_mentions: { parse: [] } } });
+        return { id: thread.id };
+      }
+      case "update_thread":
+        await rest.patch(Routes.channel(step.threadId), { reason, body: step.body });
+        return;
+      case "delete_thread":
+        await rest.delete(Routes.channel(step.threadId), { reason });
+        return;
+      case "send_message": {
+        const m = (await rest.post(Routes.channelMessages(step.channelId), { body: step.body })) as { id: string };
+        return { id: m.id };
+      }
+      case "edit_message":
+        await rest.patch(Routes.channelMessage(step.channelId, step.messageId), { body: step.body });
+        return;
+      case "delete_messages":
+        if (step.bulk) await rest.post(Routes.channelBulkDelete(step.channelId), { reason, body: { messages: step.messageIds } });
+        else for (const id of step.messageIds) await rest.delete(Routes.channelMessage(step.channelId, id), { reason });
+        return;
+      case "pin_message":
+        await rest.put(Routes.channelMessagesPin(step.channelId, step.messageId), { reason });
+        return;
+      case "unpin_message":
+        await rest.delete(Routes.channelMessagesPin(step.channelId, step.messageId), { reason });
+        return;
       case "reorder_channels":
         await rest.patch(Routes.guildChannels(g), {
           reason,

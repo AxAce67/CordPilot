@@ -18,8 +18,10 @@ const snap: Snapshot = {
   automod: [],
   welcomeScreen: null,
   onboarding: null,
+  sounds: [],
+  widget: { enabled: false, channelId: null },
 };
-const resources: ServerResources = { invites: [{ code: "abc", channel: "general" }], webhooks: [], events: [] };
+const resources: ServerResources = { invites: [{ code: "abc", channel: "general" }], webhooks: [], events: [], templates: [], threads: [], messages: new Map() };
 const plan = (actions: unknown) => buildActionPlan(snap, resources, ServerActionsSchema.parse(actions));
 const messages = (p: ReturnType<typeof plan>) => p.issues.map((i) => i.message).join("\n");
 
@@ -47,6 +49,42 @@ describe("buildActionPlan", () => {
     expect(voice.steps[0]).toMatchObject({ op: "create_event", body: { channel_id: id(401), entity_type: 2 } });
     expect(messages(plan([{ action: "create_event", name: "x", start: future, location: "Tokyo" }]))).toContain("location と end");
     expect(messages(plan([{ action: "create_event", name: "x", start: "2020-01-01T00:00:00Z", channel: "Lounge" }]))).toContain("過去");
+  });
+
+  describe("threads and messages", () => {
+    const old = new Date(Date.now() - 20 * 86_400_000).toISOString();
+    const recent = new Date().toISOString();
+    const msg = (n: number, authorId: string, timestamp: string, pinned = false) =>
+      [id(n), { id: id(n), channelId: id(400), authorId, author: authorId === "2" ? "CordPilot" : "alice", timestamp, content: "hi", pinned }] as const;
+    const withMessages: ServerResources = {
+      ...resources,
+      threads: [{ id: id(450), name: "help-thread", parentId: id(400) }],
+      messages: new Map([msg(800, "2", recent), msg(801, "2", recent), msg(802, "9", old, true)]),
+    };
+    const act = (actions: unknown) => buildActionPlan(snap, withMessages, ServerActionsSchema.parse(actions));
+
+    it("bulk-deletes recent messages and falls back to single deletes for old ones", () => {
+      expect(act([{ action: "delete_messages", channel: "general", messageIds: [id(800), id(801)] }]).steps[0]).toMatchObject({ bulk: true });
+      expect(act([{ action: "delete_messages", channel: "general", messageIds: [id(800), id(802)] }]).steps[0]).toMatchObject({ bulk: false });
+    });
+
+    it("only edits the bot's own messages and skips no-op pins", () => {
+      expect(act([{ action: "edit_message", channel: "general", messageId: id(802), content: "x" }]).issues.map((i) => i.message).join()).toContain("Bot以外");
+      expect(act([{ action: "pin_message", channel: "general", messageId: id(802) }]).steps).toEqual([]);
+      expect(act([{ action: "unpin_message", channel: "general", messageId: id(802) }]).steps[0]).toMatchObject({ op: "unpin_message" });
+    });
+
+    it("resolves threads by name and never pings on bot messages", () => {
+      expect(act([{ action: "update_thread", thread: "help-thread", archived: true }]).steps[0]).toEqual({
+        op: "update_thread",
+        threadId: id(450),
+        name: "help-thread",
+        body: { archived: true },
+      });
+      expect(act([{ action: "send_message", channel: id(450), content: "@everyone hi" }]).steps[0]).toMatchObject({
+        body: { content: "@everyone hi", allowed_mentions: { parse: [] } },
+      });
+    });
   });
 
   it("reports unknown targets", () => {

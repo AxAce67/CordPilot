@@ -8,6 +8,9 @@ import {
   type APIExtendedInvite,
   type APIGuildScheduledEvent,
   type APIInvite,
+  type APIMessage,
+  type APITemplate,
+  type APIThreadChannel,
   type APIWebhook,
   type APIGuildMember,
   type APIUser,
@@ -17,7 +20,8 @@ import { desc, eq } from "drizzle-orm";
 import { applyPlan, type ApplyResult } from "./apply";
 import { exportSpec, formatPlan } from "./format";
 import { has } from "./permissions";
-import { buildActionPlan, buildMemberPlan, buildPlan, ServerActionsSchema, type ServerResources, hasErrors, MemberActionsSchema, type Plan, type TargetMember } from "./plan";
+import { normalizeChannelName } from "./plan/channels";
+import { buildActionPlan, buildMemberPlan, buildPlan, ServerActionsSchema, type MessageInfo, type ServerAction, type ServerResources, hasErrors, MemberActionsSchema, type Plan, type TargetMember } from "./plan";
 import { fetchSnapshot, type Snapshot } from "./snapshot";
 import { ServerSpecSchema } from "./spec";
 import { stableStringify } from "./util";
@@ -108,7 +112,7 @@ const PLANNERS: Record<string, Planner> = {
     async build(ctx, actor, guildId, raw) {
       const actions = ServerActionsSchema.parse(raw);
       const snap = await loadSnapshot(ctx, actor, guildId);
-      return { plan: buildActionPlan(snap, await fetchResources(ctx.rest, guildId), actions), snap, input: actions };
+      return { plan: buildActionPlan(snap, await fetchResources(ctx.rest, snap, actions), actions), snap, input: actions };
     },
   },
   member_actions: {
@@ -122,16 +126,58 @@ const PLANNERS: Record<string, Planner> = {
   },
 };
 
-async function fetchResources(rest: REST, guildId: string): Promise<ServerResources> {
-  const [invites, webhooks, events] = (await Promise.all([
+function findChannelId(snap: Snapshot, threads: { id: string }[], ref: string): string | undefined {
+  if (threads.some((t) => t.id === ref) || snap.channels.some((c) => c.id === ref)) return ref;
+  return snap.channels.find((c) => c.name === ref || c.name === normalizeChannelName(ref, c.type))?.id;
+}
+
+function toMessageInfo(m: APIMessage): MessageInfo {
+  return {
+    id: m.id,
+    channelId: m.channel_id,
+    authorId: m.author.id,
+    author: m.author.username,
+    timestamp: m.timestamp,
+    content: m.content,
+    pinned: m.pinned,
+  };
+}
+
+async function fetchResources(rest: REST, snap: Snapshot, actions: ServerAction[]): Promise<ServerResources> {
+  const guildId = snap.guild.id;
+  const [invites, webhooks, events, templates, active] = (await Promise.all([
     rest.get(Routes.guildInvites(guildId)),
     rest.get(Routes.guildWebhooks(guildId)),
     rest.get(Routes.guildScheduledEvents(guildId)),
-  ])) as [APIInvite[], APIWebhook[], APIGuildScheduledEvent[]];
+    rest.get(Routes.guildTemplates(guildId)).catch(() => []),
+    rest.get(Routes.guildActiveThreads(guildId)),
+  ])) as [APIInvite[], APIWebhook[], APIGuildScheduledEvent[], APITemplate[], { threads: APIThreadChannel[] }];
+  const threads = active.threads.map((t) => ({ id: t.id, name: t.name, parentId: t.parent_id ?? null }));
+
+  const messages = new Map<string, MessageInfo>();
+  const wanted = new Map<string, Set<string>>();
+  for (const a of actions) {
+    const ids = "messageIds" in a ? a.messageIds : "messageId" in a ? [a.messageId] : [];
+    const channelId = ids.length && "channel" in a && a.channel ? findChannelId(snap, threads, a.channel) : undefined;
+    if (channelId) ids.forEach((id) => (wanted.get(channelId) ?? wanted.set(channelId, new Set()).get(channelId)!).add(id));
+  }
+  for (const [channelId, ids] of wanted) {
+    const recent = (await rest.get(Routes.channelMessages(channelId), { query: new URLSearchParams({ limit: "100" }) })) as APIMessage[];
+    for (const m of recent) if (ids.has(m.id)) messages.set(m.id, toMessageInfo(m));
+    for (const id of ids) {
+      if (messages.has(id)) continue;
+      const m = (await rest.get(Routes.channelMessage(channelId, id)).catch(() => null)) as APIMessage | null;
+      if (m) messages.set(id, toMessageInfo(m));
+    }
+  }
+
   return {
     invites: invites.map((i) => ({ code: i.code, channel: i.channel?.name ?? "" })),
     webhooks: webhooks.map((w) => ({ id: w.id, name: w.name ?? "" })),
     events: events.map((e) => ({ id: e.id, name: e.name, status: e.status })),
+    templates: templates.map((t) => ({ code: t.code, name: t.name })),
+    threads,
+    messages,
   };
 }
 
@@ -273,6 +319,50 @@ export async function listEvents(ctx: Ctx, actor: Actor, guildId: string) {
     status: status[e.status],
     channelId: e.channel_id,
     location: e.entity_metadata?.location,
+  }));
+}
+
+export async function listTemplates(ctx: Ctx, actor: Actor, guildId: string) {
+  await loadSnapshot(ctx, actor, guildId);
+  const templates = (await ctx.rest.get(Routes.guildTemplates(guildId))) as APITemplate[];
+  return templates.map((t) => ({
+    code: t.code,
+    name: t.name,
+    description: t.description,
+    uses: t.usage_count,
+    needsSync: t.is_dirty ?? false,
+    url: `https://discord.new/${t.code}`,
+  }));
+}
+
+export async function listThreads(ctx: Ctx, actor: Actor, guildId: string) {
+  const snap = await loadSnapshot(ctx, actor, guildId);
+  const { threads } = (await ctx.rest.get(Routes.guildActiveThreads(guildId))) as { threads: APIThreadChannel[] };
+  const name = new Map(snap.channels.map((c) => [c.id, c.name]));
+  return threads.map((t) => ({
+    id: t.id,
+    name: t.name,
+    parent: name.get(t.parent_id ?? "") ?? t.parent_id,
+    locked: t.thread_metadata?.locked ?? false,
+    messages: t.message_count,
+  }));
+}
+
+export async function listMessages(ctx: Ctx, actor: Actor, guildId: string, channel: string, limit = 20) {
+  const snap = await loadSnapshot(ctx, actor, guildId);
+  const { threads } = (await ctx.rest.get(Routes.guildActiveThreads(guildId))) as { threads: APIThreadChannel[] };
+  const channelId = findChannelId(snap, threads, channel);
+  if (!channelId) throw new AccessDenied(`チャンネル「${channel}」が見つかりません`);
+  const messages = (await ctx.rest.get(Routes.channelMessages(channelId), {
+    query: new URLSearchParams({ limit: String(limit) }),
+  })) as APIMessage[];
+  return messages.map((m) => ({
+    id: m.id,
+    author: m.author.username,
+    bot: m.author.bot ?? false,
+    at: m.timestamp,
+    pinned: m.pinned,
+    content: m.content || null,
   }));
 }
 

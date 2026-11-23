@@ -92,6 +92,8 @@ function snap(over: Partial<Snapshot> = {}): Snapshot {
     automod: [],
     welcomeScreen: null,
     onboarding: null,
+    sounds: [],
+    widget: { enabled: false, channelId: null },
     ...over,
   };
 }

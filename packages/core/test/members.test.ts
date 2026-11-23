@@ -38,6 +38,8 @@ const snap = (actor?: Snapshot["actor"]): Snapshot => ({
   automod: [],
   welcomeScreen: null,
   onboarding: null,
+  sounds: [],
+  widget: { enabled: false, channelId: null },
 });
 
 const target = (userId: string, roles: string[] | null, extra: Partial<TargetMember> = {}): TargetMember => ({

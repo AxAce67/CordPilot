@@ -73,12 +73,27 @@ export type Step =
   | { op: "create_event"; name: string; body: ApiBody; image?: string }
   | { op: "update_event"; eventId: string; name: string; body: ApiBody; image?: string | null }
   | { op: "delete_event"; eventId: string; name: string }
+  | { op: "create_template"; name: string; body: ApiBody }
+  | { op: "sync_template" | "delete_template"; code: string; name: string }
+  | { op: "start_stage"; channelId: string; channel: string; topic: string }
+  | { op: "end_stage"; channelId: string; channel: string }
+  | { op: "create_thread"; channelId: string; channel: string; name: string; body: ApiBody; message?: string }
+  | { op: "update_thread"; threadId: string; name: string; body: ApiBody }
+  | { op: "delete_thread"; threadId: string; name: string }
+  | { op: "send_message"; channelId: string; channel: string; body: ApiBody }
+  | { op: "edit_message"; channelId: string; messageId: string; summary: string; body: ApiBody }
+  | { op: "delete_messages"; channelId: string; channel: string; messageIds: string[]; summaries: string[]; bulk: boolean }
+  | { op: "pin_message" | "unpin_message"; channelId: string; messageId: string; summary: string }
   | { op: "create_emoji"; name: string; image: string; roles: RoleRef[] }
   | { op: "update_emoji"; emojiId: string; name: string; body: ApiBody; roles?: RoleRef[] }
   | { op: "delete_emoji"; emojiId: string; name: string }
   | { op: "create_sticker"; name: string; description: string; tags: string; image: string }
   | { op: "update_sticker"; stickerId: string; name: string; body: ApiBody }
   | { op: "delete_sticker"; stickerId: string; name: string }
+  | { op: "create_sound"; name: string; sound: string; volume: number; emoji: string | null }
+  | { op: "update_sound"; soundId: string; name: string; body: ApiBody }
+  | { op: "delete_sound"; soundId: string; name: string }
+  | { op: "update_widget"; enabled?: boolean; channel?: ChannelRef | null }
   | { op: "create_automod"; name: string; body: ApiBody; actions: AutoModActionPlan[]; exemptRoles: RoleRef[]; exemptChannels: ChannelRef[] }
   | {
       op: "update_automod";

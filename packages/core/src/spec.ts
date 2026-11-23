@@ -89,6 +89,10 @@ const GuildSpecSchema = z.object({
   locale: z.string().optional().describe('Community servers only, e.g. "ja", "en-US"'),
   boostProgressBar: z.boolean().optional(),
   invitesPaused: z.boolean().optional().describe("Pause all invites"),
+  widget: z
+    .object({ enabled: z.boolean().optional(), channel: ChannelRefSchema.optional().describe("Channel the widget invites to") })
+    .optional()
+    .describe("Server widget"),
 });
 
 const EmojiSpecSchema = z.object({
@@ -104,6 +108,14 @@ const StickerSpecSchema = z.object({
   description: z.string().max(100).optional(),
   emoji: z.string().describe("Related Unicode emoji (used for suggestions)"),
   image: z.string().optional().describe("https PNG/APNG/GIF URL, max 512KB. Required to create; ignored for existing stickers"),
+});
+
+const SoundSpecSchema = z.object({
+  id: IdSchema.optional().describe("Existing sound ID; a different `name` renames it"),
+  name: z.string().min(2).max(32),
+  sound: z.string().optional().describe("https MP3/OGG URL, max 512KB and about 5 seconds. Required to create; ignored for existing sounds"),
+  volume: z.number().min(0).max(1).optional(),
+  emoji: z.string().nullable().optional().describe("Unicode emoji, null = none"),
 });
 
 const AutoModTriggerSchema = z.discriminatedUnion("type", [
@@ -193,6 +205,7 @@ export const ServerSpecSchema = z.object({
   channels: z.array(ChannelSpecSchema).default([]).describe("Channels outside any category"),
   emojis: z.array(EmojiSpecSchema).default([]),
   stickers: z.array(StickerSpecSchema).default([]),
+  soundboard: z.array(SoundSpecSchema).default([]),
   automod: z.array(AutoModSpecSchema).default([]).describe("AutoMod rules, matched by id or name"),
   welcomeScreen: WelcomeScreenSchema.optional().describe("Community servers only. Full replacement"),
   onboarding: OnboardingSchema.optional().describe("Community servers only. Full replacement; prompts are matched by title"),
@@ -202,9 +215,10 @@ export const ServerSpecSchema = z.object({
       channels: z.array(z.string()).default([]).describe("Channel/category names or IDs"),
       emojis: z.array(z.string()).default([]).describe("Emoji names or IDs"),
       stickers: z.array(z.string()).default([]).describe("Sticker names or IDs"),
+      soundboard: z.array(z.string()).default([]).describe("Sound names or IDs"),
       automod: z.array(z.string()).default([]).describe("AutoMod rule names or IDs"),
     })
-    .default({ roles: [], channels: [], emojis: [], stickers: [], automod: [] }),
+    .default({ roles: [], channels: [], emojis: [], stickers: [], soundboard: [], automod: [] }),
 });
 
 export type OverwriteSpec = z.infer<typeof OverwriteSpecSchema>;
@@ -215,6 +229,7 @@ export type ServerSpec = z.infer<typeof ServerSpecSchema>;
 export type GuildSpec = z.infer<typeof GuildSpecSchema>;
 export type EmojiSpec = z.infer<typeof EmojiSpecSchema>;
 export type StickerSpec = z.infer<typeof StickerSpecSchema>;
+export type SoundSpec = z.infer<typeof SoundSpecSchema>;
 export type AutoModSpec = z.infer<typeof AutoModSpecSchema>;
 export type WelcomeScreenSpec = z.infer<typeof WelcomeScreenSchema>;
 export type OnboardingSpec = z.infer<typeof OnboardingSchema>;

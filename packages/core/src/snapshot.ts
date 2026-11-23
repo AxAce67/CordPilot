@@ -12,7 +12,9 @@ import {
   type APIGuildChannel,
   type APIGuildMember,
   type APIRole,
+  type APISoundboardSound,
   type APISticker,
+  type APIGuildWidgetSettings,
   type APIUser,
   type GuildChannelType,
 } from "discord-api-types/v10";
@@ -40,6 +42,15 @@ export interface Snapshot {
   /** null unless the server is a Community server. */
   welcomeScreen: APIGuildWelcomeScreen | null;
   onboarding: APIGuildOnboarding | null;
+  sounds: SnapSound[];
+  widget: { enabled: boolean; channelId: string | null };
+}
+
+export interface SnapSound {
+  id: string;
+  name: string;
+  volume: number;
+  emoji: string | null;
 }
 
 export interface SnapEmoji {
@@ -93,7 +104,7 @@ export async function fetchSnapshot(rest: REST, guildId: string, actorUserId?: s
     rest.get(Routes.guildChannels(guildId)) as Promise<APIGuildChannel<GuildChannelType>[]>,
     rest.get(Routes.user("@me")) as Promise<APIUser>,
   ]);
-  const [botMember, actorMember, emojis, stickers, automod] = await Promise.all([
+  const [botMember, actorMember, emojis, stickers, automod, sounds, widget] = await Promise.all([
     rest.get(Routes.guildMember(guildId, me.id)) as Promise<APIGuildMember>,
     actorUserId ? fetchMember(rest, guildId, actorUserId) : undefined,
     rest.get(Routes.guildEmojis(guildId)) as Promise<APIEmoji[]>,
@@ -102,6 +113,8 @@ export async function fetchSnapshot(rest: REST, guildId: string, actorUserId?: s
       if (e instanceof DiscordAPIError && e.code === RESTJSONErrorCodes.MissingPermissions) return null;
       throw e;
     }),
+    rest.get(Routes.guildSoundboardSounds(guildId)) as Promise<{ items: APISoundboardSound[] }>,
+    rest.get(Routes.guildWidgetSettings(guildId)) as Promise<APIGuildWidgetSettings>,
   ]);
 
   const snapRoles: SnapRole[] = roles.map((r) => ({
@@ -145,6 +158,8 @@ export async function fetchSnapshot(rest: REST, guildId: string, actorUserId?: s
     automod,
     welcomeScreen,
     onboarding,
+    sounds: sounds.items.map((x) => ({ id: x.sound_id, name: x.name, volume: x.volume, emoji: x.emoji_name })),
+    widget: { enabled: widget.enabled, channelId: widget.channel_id },
   };
 }
 

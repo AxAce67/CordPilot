@@ -214,6 +214,50 @@ export function formatPlan(plan: Plan, snap: Snapshot): string {
             ),
           ]),
         ];
+      case "create_sound":
+        return [`+ サウンド作成「${s.name}」${s.emoji ?? ""}（音量 ${s.volume}）`, `      音声: ${s.sound}`];
+      case "update_sound":
+        return [`~ サウンド変更「${s.name}」`, ...Object.entries(s.body).map(([k, v]) => `      ${k}: ${v}`)];
+      case "delete_sound":
+        return [`- サウンド削除「${s.name}」`];
+      case "update_widget":
+        return [
+          "~ ウィジェット",
+          ...(s.enabled !== undefined ? [`      有効: ${s.enabled}`] : []),
+          ...(s.channel !== undefined ? [`      招待先: ${s.channel ? channelName(s.channel) : "なし"}`] : []),
+        ];
+      case "create_template":
+        return [`+ テンプレート作成「${s.name}」`];
+      case "sync_template":
+        return [`~ テンプレートを現在のサーバーに同期「${s.name}」`];
+      case "delete_template":
+        return [`- テンプレート削除「${s.name}」`];
+      case "start_stage":
+        return [`+ ステージ開始 #${s.channel}: ${s.topic}`];
+      case "end_stage":
+        return [`- ステージ終了 #${s.channel}`];
+      case "create_thread":
+        return [`+ スレッド作成「${s.name}」in #${s.channel}`, ...(s.message || (s.body.message as { content?: string } | undefined)?.content ? [`      最初のメッセージ: ${s.message ?? (s.body.message as { content: string }).content}`] : [])];
+      case "update_thread":
+        return [`~ スレッド変更「${s.name}」`, ...Object.entries(s.body).map(([k, v]) => `      ${k}: ${v}`)];
+      case "delete_thread":
+        return [`- スレッド削除「${s.name}」`];
+      case "send_message":
+      case "edit_message": {
+        const embed = (s.body.embeds as { title?: string; description?: string }[] | undefined)?.[0];
+        return [
+          (s.op === "send_message" ? `+ メッセージ送信 #${s.channel}` : `~ メッセージ編集 ${s.summary}`) +
+            ((s.body.allowed_mentions as { parse: string[] }).parse.length ? "（メンション通知あり）" : ""),
+          ...(s.body.content ? [`      ${String(s.body.content).slice(0, 200)}`] : []),
+          ...(embed ? [`      [埋め込み] ${embed.title ?? ""} ${embed.description?.slice(0, 120) ?? ""}`] : []),
+        ];
+      }
+      case "delete_messages":
+        return [`- メッセージ削除 ${s.messageIds.length}件 in #${s.channel}`, ...s.summaries.map((x) => `      ${x}`)];
+      case "pin_message":
+        return [`+ ピン留め ${s.summary}`];
+      case "unpin_message":
+        return [`- ピン留め解除 ${s.summary}`];
       case "reorder_channels":
         return s.groups.map((grp) => `↕ ${grp.label}の並び順: ${grp.channels.map(channelName).join(", ")}`);
     }
@@ -259,6 +303,7 @@ function exportGuild(snap: Snapshot): GuildSpec {
     systemMessages: systemMessages(Number(snap.guild.raw.system_channel_flags ?? 0)),
     community,
     invitesPaused: snap.guild.features.includes("INVITES_DISABLED"),
+    widget: { enabled: snap.widget.enabled, channel: snap.widget.channelId },
   } as GuildSpec;
 }
 
@@ -348,6 +393,7 @@ export function exportSpec(snap: Snapshot): ServerSpecInput {
     channels: channels.filter((c) => c.parentId === null && c.type !== ChannelType.GuildCategory).flatMap(toChannel),
     emojis: snap.emojis.filter((e) => !e.managed).map((e) => ({ id: e.id, name: e.name, ...(e.roles.length ? { roles: e.roles } : {}) })),
     stickers: snap.stickers.map((st) => ({ id: st.id, name: st.name, ...(st.description ? { description: st.description } : {}), emoji: st.tags })),
+    soundboard: snap.sounds.map((x) => ({ id: x.id, name: x.name, volume: x.volume, emoji: x.emoji })),
     automod: (snap.automod ?? []).map(exportAutoMod),
     ...(snap.welcomeScreen
       ? {

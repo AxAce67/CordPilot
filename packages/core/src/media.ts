@@ -2,7 +2,16 @@ import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { request } from "node:https";
 import { BlockList, isIP } from "node:net";
 
-export type ImageFormat = "png" | "jpeg" | "gif" | "webp";
+export type MediaFormat = "png" | "jpeg" | "gif" | "webp" | "mp3" | "ogg";
+
+const MIME: Record<MediaFormat, string> = {
+  png: "image/png",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  mp3: "audio/mpeg",
+  ogg: "audio/ogg",
+};
 
 const blocked = new BlockList();
 for (const [net, prefix] of [
@@ -24,24 +33,26 @@ export function isPublicAddress(ip: string): boolean {
   return !blocked.check(ip, family === 4 ? "ipv4" : "ipv6");
 }
 
-function detectFormat(bytes: Buffer): ImageFormat | undefined {
+function detectFormat(bytes: Buffer): MediaFormat | undefined {
   if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpeg";
   if (bytes.subarray(0, 4).toString("latin1") === "GIF8") return "gif";
   if (bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
+  if (bytes.subarray(0, 4).toString("latin1") === "OggS") return "ogg";
+  if (bytes.subarray(0, 3).toString("latin1") === "ID3" || (bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0)) return "mp3";
   return undefined;
 }
 
-export function checkImageUrl(url: string): string | undefined {
+export function checkMediaUrl(url: string): string | undefined {
   try {
     const u = new URL(url);
-    if (u.protocol !== "https:") return "画像URLは https のみ使えます";
-    if (u.username || u.password) return "画像URLに認証情報は含められません";
+    if (u.protocol !== "https:") return "URLは https のみ使えます";
+    if (u.username || u.password) return "URLに認証情報は含められません";
     if (isIP(u.hostname.replace(/^\[|\]$/g, "")) && !isPublicAddress(u.hostname.replace(/^\[|\]$/g, "")))
-      return "画像URLに内部ネットワークのアドレスは使えません";
+      return "URLに内部ネットワークのアドレスは使えません";
     return undefined;
   } catch {
-    return "画像URLの形式が正しくありません";
+    return "URLの形式が正しくありません";
   }
 }
 
@@ -56,18 +67,18 @@ const safeLookup: typeof dnsLookup = ((hostname: string, options: object, callba
   });
 }) as typeof dnsLookup;
 
-export interface FetchedImage {
+export interface FetchedMedia {
   data: Buffer;
-  format: ImageFormat;
+  format: MediaFormat;
   dataUri: string;
 }
 
-export async function fetchImage(
+export async function fetchMedia(
   url: string,
-  opts: { maxBytes: number; formats: readonly ImageFormat[]; timeoutMs?: number },
+  opts: { maxBytes: number; formats: readonly MediaFormat[]; timeoutMs?: number },
   redirects = 3,
-): Promise<FetchedImage> {
-  const problem = checkImageUrl(url);
+): Promise<FetchedMedia> {
+  const problem = checkMediaUrl(url);
   if (problem) throw new Error(problem);
   const { status, location, body } = await new Promise<{ status: number; location?: string; body?: Buffer }>((resolve, reject) => {
     const req = request(url, { lookup: safeLookup, timeout: opts.timeoutMs ?? 10_000, headers: { "User-Agent": "CordPilot" } }, (res) => {
@@ -78,14 +89,14 @@ export async function fetchImage(
       }
       if (status !== 200) {
         res.resume();
-        return reject(new Error(`画像を取得できませんでした (HTTP ${status})`));
+        return reject(new Error(`ファイルを取得できませんでした (HTTP ${status})`));
       }
       const chunks: Buffer[] = [];
       let size = 0;
       res.on("data", (chunk: Buffer) => {
         size += chunk.length;
         if (size > opts.maxBytes) {
-          req.destroy(new Error(`画像が大きすぎます（上限 ${Math.floor(opts.maxBytes / 1024)}KB）`));
+          req.destroy(new Error(`ファイルが大きすぎます（上限 ${Math.floor(opts.maxBytes / 1024)}KB）`));
           return;
         }
         chunks.push(chunk);
@@ -93,17 +104,17 @@ export async function fetchImage(
       res.on("end", () => resolve({ status, body: Buffer.concat(chunks) }));
       res.on("error", reject);
     });
-    req.on("timeout", () => req.destroy(new Error("画像の取得がタイムアウトしました")));
+    req.on("timeout", () => req.destroy(new Error("ファイルの取得がタイムアウトしました")));
     req.on("error", reject);
     req.end();
   });
 
   if (location !== undefined || (status >= 300 && status < 400)) {
-    if (!location || redirects === 0) throw new Error("画像URLのリダイレクトが多すぎます");
-    return fetchImage(new URL(location, url).toString(), opts, redirects - 1);
+    if (!location || redirects === 0) throw new Error("URLのリダイレクトが多すぎます");
+    return fetchMedia(new URL(location, url).toString(), opts, redirects - 1);
   }
   const data = body!;
   const format = detectFormat(data);
-  if (!format || !opts.formats.includes(format)) throw new Error(`対応していない画像形式です（${opts.formats.join(", ")}）`);
-  return { data, format, dataUri: `data:image/${format};base64,${data.toString("base64")}` };
+  if (!format || !opts.formats.includes(format)) throw new Error(`対応していないファイル形式です（${opts.formats.join(", ")}）`);
+  return { data, format, dataUri: `data:${MIME[format]};base64,${data.toString("base64")}` };
 }

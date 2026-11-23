@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkImageUrl, fetchImage, isPublicAddress } from "../src/images";
+import { checkMediaUrl, fetchMedia, isPublicAddress } from "../src/media";
 
 describe("image fetching guards", () => {
   it("rejects private, loopback, link-local and mapped addresses", () => {
@@ -9,14 +9,14 @@ describe("image fetching guards", () => {
   });
 
   it("only allows plain https URLs", () => {
-    expect(checkImageUrl("http://example.com/a.png")).toContain("https");
-    expect(checkImageUrl("https://user:pw@example.com/a.png")).toContain("認証情報");
-    expect(checkImageUrl("https://169.254.169.254/latest")).toContain("内部ネットワーク");
-    expect(checkImageUrl("https://[::1]/a.png")).toContain("内部ネットワーク");
-    expect(checkImageUrl("https://example.com/a.png")).toBeUndefined();
+    expect(checkMediaUrl("http://example.com/a.png")).toContain("https");
+    expect(checkMediaUrl("https://user:pw@example.com/a.png")).toContain("認証情報");
+    expect(checkMediaUrl("https://169.254.169.254/latest")).toContain("内部ネットワーク");
+    expect(checkMediaUrl("https://[::1]/a.png")).toContain("内部ネットワーク");
+    expect(checkMediaUrl("https://example.com/a.png")).toBeUndefined();
   });
 
   it("refuses to connect when a hostname resolves to a private address", async () => {
-    await expect(fetchImage("https://localhost/x.png", { maxBytes: 1000, formats: ["png"] })).rejects.toThrow("内部ネットワーク");
+    await expect(fetchMedia("https://localhost/x.png", { maxBytes: 1000, formats: ["png"] })).rejects.toThrow("内部ネットワーク");
   });
 });

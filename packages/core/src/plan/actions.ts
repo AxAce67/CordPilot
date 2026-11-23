@@ -1,6 +1,6 @@
 import { ChannelType, PermissionFlagsBits } from "discord-api-types/v10";
 import { z } from "zod";
-import { checkImageUrl } from "../images";
+import { checkMediaUrl } from "../media";
 import type { Snapshot } from "../snapshot";
 import { normalizeChannelName } from "./channels";
 import { PlanContext } from "./context";
@@ -43,6 +43,44 @@ export const ServerActionSchema = z.discriminatedUnion("action", [
     image: ImageUrl.nullable().optional(),
   }),
   z.object({ action: z.literal("delete_event"), id: z.string().regex(/^\d{17,20}$/) }),
+  z.object({ action: z.literal("create_template"), name: z.string().min(1).max(100), description: z.string().max(120).optional() }),
+  z.object({ action: z.literal("sync_template"), code: z.string().describe("Update the template to the current server state") }),
+  z.object({ action: z.literal("delete_template"), code: z.string() }),
+  z.object({ action: z.literal("start_stage"), channel: ChannelRef.describe("Stage channel"), topic: z.string().min(1).max(120) }),
+  z.object({ action: z.literal("end_stage"), channel: ChannelRef.describe("Stage channel") }),
+  z.object({
+    action: z.literal("create_thread"),
+    channel: ChannelRef.describe("Text, announcement or forum channel"),
+    name: z.string().min(1).max(100),
+    message: z.string().max(2000).optional().describe("First message (required for forum posts)"),
+    private: z.boolean().default(false).describe("Text channels only"),
+    tags: z.array(z.string()).default([]).describe("Forum tag names"),
+  }),
+  z.object({
+    action: z.literal("update_thread"),
+    thread: z.string().describe("Thread ID or name (active threads)"),
+    name: z.string().min(1).max(100).optional(),
+    archived: z.boolean().optional(),
+    locked: z.boolean().optional(),
+  }),
+  z.object({ action: z.literal("delete_thread"), thread: z.string().describe("Thread ID or name (active threads)") }),
+  z.object({
+    action: z.literal("send_message"),
+    channel: ChannelRef.describe("Channel name/ID or thread ID"),
+    content: z.string().max(2000).optional(),
+    mentions: z.boolean().default(false).describe("Let @everyone/@here/role/user mentions actually ping"),
+    embed: z.object({ title: z.string().max(256).optional(), description: z.string().max(4096).optional(), color: z.string().regex(/^#?[0-9a-fA-F]{6}$/).optional() }).optional(),
+  }),
+  z.object({
+    action: z.literal("edit_message"),
+    channel: ChannelRef,
+    messageId: z.string().regex(/^\d{17,20}$/).describe("Only the bot's own messages"),
+    content: z.string().max(2000).optional(),
+    embed: z.object({ title: z.string().max(256).optional(), description: z.string().max(4096).optional(), color: z.string().regex(/^#?[0-9a-fA-F]{6}$/).optional() }).optional(),
+  }),
+  z.object({ action: z.literal("delete_messages"), channel: ChannelRef, messageIds: z.array(z.string().regex(/^\d{17,20}$/)).min(1).max(100) }),
+  z.object({ action: z.literal("pin_message"), channel: ChannelRef, messageId: z.string().regex(/^\d{17,20}$/) }),
+  z.object({ action: z.literal("unpin_message"), channel: ChannelRef, messageId: z.string().regex(/^\d{17,20}$/) }),
 ]);
 export const ServerActionsSchema = z.array(ServerActionSchema).min(1).max(20);
 export type ServerAction = z.infer<typeof ServerActionSchema>;
@@ -51,7 +89,22 @@ export interface ServerResources {
   invites: { code: string; channel: string }[];
   webhooks: { id: string; name: string }[];
   events: { id: string; name: string; status: number }[];
+  templates: { code: string; name: string }[];
+  threads: { id: string; name: string; parentId: string | null }[];
+  messages: Map<string, MessageInfo>;
 }
+
+export interface MessageInfo {
+  id: string;
+  channelId: string;
+  authorId: string;
+  author: string;
+  timestamp: string;
+  content: string;
+  pinned: boolean;
+}
+
+const FOURTEEN_DAYS_MS = 14 * 86_400_000;
 
 const IMAGE_FEATURE = { icon: undefined, banner: "BANNER", splash: "INVITE_SPLASH" } as const;
 const STATUS = { active: 2, completed: 3, canceled: 4 } as const;
@@ -61,7 +114,7 @@ export function buildActionPlan(snap: Snapshot, resources: ServerResources, acti
   const steps: Step[] = [];
   const need = (flag: bigint, name: string) => ctx.requirePermission(flag, name);
   const image = (url: string | null | undefined) => {
-    const problem = url ? checkImageUrl(url) : undefined;
+    const problem = url ? checkMediaUrl(url) : undefined;
     if (problem) ctx.error(problem);
   };
   const channel = (ref: string, types: number[], label: string) => {
@@ -74,6 +127,38 @@ export function buildActionPlan(snap: Snapshot, resources: ServerResources, acti
     return found ?? undefined;
   };
   const textual = [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum, ChannelType.GuildVoice, ChannelType.GuildStageVoice];
+
+  const target = (ref: string, label: string) => {
+    const thread = resources.threads.find((t) => t.id === ref);
+    if (thread) return { id: thread.id, name: thread.name };
+    return channel(ref, [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice, ChannelType.GuildStageVoice], label);
+  };
+  const thread = (ref: string) => {
+    const found = ctx.unique(resources.threads.filter((t) => t.id === ref || t.name === ref), `スレッド「${ref}」`);
+    if (found === undefined) ctx.error(`スレッド「${ref}」が見つかりません（アクティブなスレッドのみ指定できます）`);
+    return found ?? undefined;
+  };
+  const message = (channelId: string, id: string) => {
+    const m = resources.messages.get(id);
+    if (!m || m.channelId !== channelId) ctx.error(`メッセージ ${id} がこのチャンネルに見つかりません`);
+    return m && m.channelId === channelId ? m : undefined;
+  };
+  const summary = (m: MessageInfo) => `${m.author} ${m.timestamp.slice(0, 16).replace("T", " ")}: ${m.content ? m.content.slice(0, 60) : "（内容は取得できません）"}`;
+  const messageBody = (
+    a: { content?: string; embed?: { title?: string; description?: string; color?: string }; mentions?: boolean },
+    label: string,
+  ) => {
+    if (!a.content && !a.embed) ctx.error(`${label}: content か embed が必要です`);
+    if (a.embed) need(PermissionFlagsBits.EmbedLinks, "埋め込みリンク (EmbedLinks)");
+    if (a.mentions && /@(everyone|here)/.test(a.content ?? "")) need(PermissionFlagsBits.MentionEveryone, "@everyone・@here・全てのロールにメンション");
+    return {
+      ...(a.content !== undefined ? { content: a.content } : {}),
+      ...(a.embed
+        ? { embeds: [{ ...a.embed, ...(a.embed.color ? { color: Number.parseInt(a.embed.color.replace("#", ""), 16) } : {}) }] }
+        : {}),
+      allowed_mentions: { parse: a.mentions ? ["everyone", "roles", "users"] : [] },
+    };
+  };
 
   for (const a of actions) {
     switch (a.action) {
@@ -155,6 +240,100 @@ export function buildActionPlan(snap: Snapshot, resources: ServerResources, acti
         const e = resources.events.find((x) => x.id === a.id);
         if (!e) ctx.error(`イベント ${a.id} が見つかりません`);
         else steps.push({ op: "delete_event", eventId: e.id, name: e.name });
+        break;
+      }
+      case "create_template":
+        need(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");
+        steps.push({ op: "create_template", name: a.name, body: { name: a.name, description: a.description } });
+        break;
+      case "sync_template":
+      case "delete_template": {
+        need(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");
+        const code = a.code.replace(/^https?:\/\/discord\.new\//, "");
+        const t = resources.templates.find((x) => x.code === code);
+        if (!t) ctx.error(`テンプレート「${code}」が見つかりません`);
+        else steps.push({ op: a.action, code, name: t.name });
+        break;
+      }
+      case "start_stage":
+      case "end_stage": {
+        need(PermissionFlagsBits.ManageChannels, "チャンネルの管理 (ManageChannels)");
+        need(PermissionFlagsBits.MuteMembers, "メンバーをミュート (MuteMembers)");
+        need(PermissionFlagsBits.MoveMembers, "メンバーを移動 (MoveMembers)");
+        const c = channel(a.channel, [ChannelType.GuildStageVoice], "ステージチャンネル");
+        if (c && a.action === "start_stage") steps.push({ op: "start_stage", channelId: c.id, channel: c.name, topic: a.topic });
+        if (c && a.action === "end_stage") steps.push({ op: "end_stage", channelId: c.id, channel: c.name });
+        break;
+      }
+      case "create_thread": {
+        const c = channel(a.channel, [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum], "チャンネル");
+        if (!c) break;
+        const forum = c.type === ChannelType.GuildForum;
+        need(a.private ? PermissionFlagsBits.CreatePrivateThreads : PermissionFlagsBits.CreatePublicThreads, "スレッドの作成");
+        if (forum && !a.message) ctx.error(`フォーラムの投稿「${a.name}」には message（最初のメッセージ）が必要です`);
+        if (forum && a.private) ctx.error("フォーラムでは非公開スレッドを作れません");
+        const tags = (c.raw.available_tags as { id: string; name: string }[] | undefined) ?? [];
+        const tagIds = a.tags.flatMap((name) => {
+          const tag = tags.find((t) => t.name === name);
+          if (!tag) ctx.error(`フォーラム「${c.name}」にタグ「${name}」はありません`);
+          return tag ? [tag.id] : [];
+        });
+        const body: ApiBody = forum
+          ? { name: a.name, message: { content: a.message, allowed_mentions: { parse: [] } }, applied_tags: tagIds }
+          : { name: a.name, type: a.private ? ChannelType.PrivateThread : ChannelType.PublicThread };
+        steps.push({ op: "create_thread", channelId: c.id, channel: c.name, name: a.name, body, ...(!forum && a.message ? { message: a.message } : {}) });
+        break;
+      }
+      case "update_thread":
+      case "delete_thread": {
+        need(PermissionFlagsBits.ManageThreads, "スレッドの管理 (ManageThreads)");
+        const t = thread(a.thread);
+        if (!t) break;
+        if (a.action === "delete_thread") steps.push({ op: "delete_thread", threadId: t.id, name: t.name });
+        else
+          steps.push({
+            op: "update_thread",
+            threadId: t.id,
+            name: t.name,
+            body: {
+              ...(a.name !== undefined ? { name: a.name } : {}),
+              ...(a.archived !== undefined ? { archived: a.archived } : {}),
+              ...(a.locked !== undefined ? { locked: a.locked } : {}),
+            },
+          });
+        break;
+      }
+      case "send_message": {
+        need(PermissionFlagsBits.SendMessages, "メッセージの送信 (SendMessages)");
+        const c = target(a.channel, "送信先");
+        if (c) steps.push({ op: "send_message", channelId: c.id, channel: c.name, body: messageBody(a, "メッセージ") });
+        break;
+      }
+      case "edit_message": {
+        const c = target(a.channel, "チャンネル");
+        const m = c && message(c.id, a.messageId);
+        if (m && m.authorId !== snap.bot.userId) ctx.error("Bot以外が投稿したメッセージは編集できません");
+        if (c && m) steps.push({ op: "edit_message", channelId: c.id, messageId: m.id, summary: summary(m), body: messageBody(a, "メッセージ") });
+        break;
+      }
+      case "delete_messages": {
+        const c = target(a.channel, "チャンネル");
+        if (!c) break;
+        const found = a.messageIds.flatMap((id) => message(c.id, id) ?? []);
+        if (found.some((m) => m.authorId !== snap.bot.userId)) need(PermissionFlagsBits.ManageMessages, "メッセージの管理 (ManageMessages)");
+        const bulk = found.length >= 2 && found.every((m) => Date.now() - Date.parse(m.timestamp) < FOURTEEN_DAYS_MS);
+        if (found.length)
+          steps.push({ op: "delete_messages", channelId: c.id, channel: c.name, messageIds: found.map((m) => m.id), summaries: found.map(summary), bulk });
+        break;
+      }
+      case "pin_message":
+      case "unpin_message": {
+        need(PermissionFlagsBits.PinMessages, "メッセージのピン留め (PinMessages)");
+        const c = target(a.channel, "チャンネル");
+        const m = c && message(c.id, a.messageId);
+        if (!c || !m) break;
+        if (m.pinned === (a.action === "pin_message")) ctx.warn(`メッセージ ${m.id} はすでに${m.pinned ? "ピン留めされています" : "ピン留めされていません"}`);
+        else steps.push({ op: a.action, channelId: c.id, messageId: m.id, summary: summary(m) });
         break;
       }
     }
