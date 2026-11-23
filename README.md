@@ -1,0 +1,92 @@
+# CordPilot
+
+Claude CodeやCodexから、自然言語でDiscordサーバーを構築・管理するためのBot＋MCPサーバーです。
+
+> **現在の状態：Phase 1（セルフホスト版）**
+> 自分のBot TokenとローカルのMCP（stdio）で、ロール・カテゴリ・チャンネル・権限上書きを宣言的に管理できます。
+> Remote MCP・OAuth・各種Bot機能・Dashboardは今後のPhaseで実装します。
+
+## 仕組み
+
+AIはサーバーを直接操作しません。次の3ステップで変更します。
+
+1. `get_server_structure`：現在の構成を **ServerSpec**（JSON）として取得する
+2. `plan_server_changes`：あるべき構成のSpecを渡して**差分プレビュー**を作る（Discord側は何も変わらない）
+3. `apply_server_changes`：ユーザーが承認したら適用する。プレビュー後にサーバーが変わっていた場合は中止される
+
+すべての操作は `operations` テーブルに履歴として残り、Discordの監査ログには `CordPilot operation <id>` と記録されます。
+
+### Specのルール
+- 宣言したものだけを管理します。書いていないロールやチャンネルには触りません
+- `id` を書くと、そのIDのロール・カテゴリ・チャンネルに照合します。`name` が違えば名前を変更します。`get_server_structure` の出力にはIDが含まれるので、同じ名前のチャンネルがあっても区別できます
+- `id` がない場合、ロールは名前で、チャンネルは「名前・種類・カテゴリ」で照合します。候補が複数あるときは推測せずエラーにします
+- 権限上書きの `target` には、ロール名・ロールID・`@everyone` が使えます
+- チャンネルに `overwrites` を書くと、そのチャンネルのロール向け権限上書きをすべて置き換えます（メンバー個別の上書きは残ります）
+- 削除は `delete` に明記したものだけです
+- Botより上位のロールの操作や、Bot自身が持っていない権限の付与は、プレビューの段階でエラーになります
+
+## セットアップ
+
+必要なもの：Node.js 22以上、Docker
+
+```sh
+corepack enable          # pnpm を有効化
+pnpm install
+cp .env.example .env     # DISCORD_TOKEN を設定
+docker compose up -d db
+pnpm db:migrate
+```
+
+### Botの作成
+1. [Discord Developer Portal](https://discord.com/developers/applications) でアプリを作り、Botのトークンを `.env` に設定する
+2. OAuth2 URL Generator で `bot` スコープを選び、「ロールの管理」「チャンネルの管理」「チャンネルを見る」権限を付けてサーバーに招待する
+3. サーバー設定 → ロールで、Botのロールを管理したいロールより**上**に移動する
+
+### MCPの登録
+
+Claude Code:
+```sh
+claude mcp add cordpilot -- node /path/to/CordPilot/apps/mcp/bin/cordpilot-mcp.mjs
+```
+
+Codex（`~/.codex/config.toml`）:
+```toml
+[mcp_servers.cordpilot]
+command = "node"
+args = ["/path/to/CordPilot/apps/mcp/bin/cordpilot-mcp.mjs"]
+```
+
+`.env` はリポジトリ直下から自動で読み込まれます。
+
+### Bot（常駐プロセス）
+
+```sh
+pnpm bot
+```
+現時点では、参加しているサーバーをDBに記録するだけです。チケットなどの機能は今後追加します。
+
+## 構成
+
+```
+apps/
+  bot/        discord.js（Gateway・イベント処理）
+  mcp/        MCPサーバー（stdio）
+packages/
+  core/       Spec・差分計算(plan)・適用(apply)・権限検証
+  db/         Drizzleスキーマ・マイグレーション
+```
+
+## 開発
+
+```sh
+pnpm test         # vitest
+pnpm typecheck
+pnpm db:generate  # スキーマ変更後にマイグレーションを生成
+```
+
+## ロードマップ
+- [x] Phase 1：Spec＋plan/apply、ローカルMCP
+- [ ] Phase 2：Remote MCP（Hono, Streamable HTTP）＋ Discord OAuth ＋ ユーザーごとの権限検証
+- [ ] Phase 3：Bot機能（チケット、認証、自動ロール、ログ、レベル…）
+- [ ] Phase 4：Web Dashboard（承認・操作履歴）
+- [ ] Phase 5：外部Bot支援

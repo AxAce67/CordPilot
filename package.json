@@ -1,0 +1,28 @@
+{
+  "name": "cordpilot",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "bot": "pnpm --filter @cordpilot/bot start",
+    "mcp": "node apps/mcp/bin/cordpilot-mcp.mjs",
+    "db:generate": "pnpm --filter @cordpilot/db generate",
+    "db:migrate": "pnpm --filter @cordpilot/db migrate"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.1"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

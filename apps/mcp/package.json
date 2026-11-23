@@ -1,0 +1,14 @@
+{
+  "name": "@cordpilot/mcp",
+  "private": true,
+  "type": "module",
+  "bin": { "cordpilot-mcp": "./bin/cordpilot-mcp.mjs" },
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": {
+    "@cordpilot/core": "workspace:*",
+    "@cordpilot/db": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
+  }
+}
