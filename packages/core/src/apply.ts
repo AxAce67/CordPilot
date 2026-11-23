@@ -367,6 +367,13 @@ export async function applyPlan(
         return;
       case "set_approval_mode":
         return;
+      case "prune_members": {
+        const res = (await rest.post(Routes.guildPrune(g), {
+          reason: why,
+          body: { days: step.days, ...(step.roles.length ? { include_roles: step.roles } : {}), compute_prune_count: true },
+        })) as { pruned: number | null };
+        return { output: `${res.pruned ?? step.count}人を整理しました` };
+      }
       case "reorder_channels":
         await rest.patch(Routes.guildChannels(g), {
           reason,

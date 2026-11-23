@@ -6,18 +6,31 @@ import { PlanContext } from "./context";
 import type { Plan, Step } from "./types";
 
 const UserId = z.string().regex(/^\d{17,20}$/).describe("Discord user ID (use find_members to look it up)");
+
+export const MemberSelectorSchema = z
+  .object({
+    hasRole: z.array(z.string()).optional().describe("Has any of these roles (names or IDs)"),
+    lacksRole: z.array(z.string()).optional().describe("Has none of these roles"),
+    noRoles: z.boolean().optional().describe("Has no roles at all"),
+    joinedBefore: z.string().datetime({ offset: true }).optional(),
+    joinedAfter: z.string().datetime({ offset: true }).optional(),
+    includeBots: z.boolean().default(false),
+  })
+  .describe("Select members by conditions instead of `user` (needs the Server Members Intent)");
+export type MemberSelector = z.infer<typeof MemberSelectorSchema>;
+const Target = { user: UserId.optional(), select: MemberSelectorSchema.optional() };
 const Reason = z.string().max(400).optional().describe("Shown in the audit log");
 
 export const MemberActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("add_roles"), user: UserId, roles: z.array(z.string()).min(1).describe("Role names or IDs"), reason: Reason }),
-  z.object({ action: z.literal("remove_roles"), user: UserId, roles: z.array(z.string()).min(1).describe("Role names or IDs"), reason: Reason }),
+  z.object({ action: z.literal("add_roles"), ...Target, roles: z.array(z.string()).min(1).describe("Role names or IDs"), reason: Reason }),
+  z.object({ action: z.literal("remove_roles"), ...Target, roles: z.array(z.string()).min(1).describe("Role names or IDs"), reason: Reason }),
   z.object({ action: z.literal("set_nickname"), user: UserId, nickname: z.string().max(32).nullable().describe("null = reset"), reason: Reason }),
-  z.object({ action: z.literal("timeout"), user: UserId, minutes: z.number().int().min(1).max(40320).describe("Up to 28 days"), reason: Reason }),
+  z.object({ action: z.literal("timeout"), ...Target, minutes: z.number().int().min(1).max(40320).describe("Up to 28 days"), reason: Reason }),
   z.object({ action: z.literal("remove_timeout"), user: UserId, reason: Reason }),
-  z.object({ action: z.literal("kick"), user: UserId, reason: Reason }),
+  z.object({ action: z.literal("kick"), ...Target, reason: Reason }),
   z.object({
     action: z.literal("ban"),
-    user: UserId,
+    ...Target,
     deleteMessageHours: z.number().int().min(0).max(168).default(0).describe("Delete their messages from the last N hours"),
     reason: Reason,
   }),
@@ -29,8 +42,14 @@ export const MemberActionSchema = z.discriminatedUnion("action", [
     channel: z.string().nullable().describe("Voice channel name or ID, null = disconnect"),
     reason: Reason,
   }),
+  z.object({
+    action: z.literal("prune"),
+    days: z.number().int().min(1).max(30).describe("Kick members inactive for this many days who have no roles"),
+    includeRoles: z.array(z.string()).default([]).describe("Also prune members whose only roles are these"),
+    reason: Reason,
+  }),
 ]);
-export const MemberActionsSchema = z.array(MemberActionSchema).min(1).max(50);
+export const MemberActionsSchema = z.array(MemberActionSchema).min(1).max(5000);
 export type MemberAction = z.infer<typeof MemberActionSchema>;
 
 export interface TargetMember {
@@ -40,7 +59,7 @@ export interface TargetMember {
   banned: boolean;
 }
 
-const REQUIRED: Record<MemberAction["action"], [bigint, string]> = {
+const REQUIRED: Record<Exclude<MemberAction["action"], "prune">, [bigint, string]> = {
   add_roles: [PermissionFlagsBits.ManageRoles, "ロールの管理 (ManageRoles)"],
   remove_roles: [PermissionFlagsBits.ManageRoles, "ロールの管理 (ManageRoles)"],
   set_nickname: [PermissionFlagsBits.ManageNicknames, "ニックネームの管理 (ManageNicknames)"],
@@ -53,16 +72,37 @@ const REQUIRED: Record<MemberAction["action"], [bigint, string]> = {
   move_voice: [PermissionFlagsBits.MoveMembers, "メンバーを移動 (MoveMembers)"],
 };
 
-export function buildMemberPlan(snap: Snapshot, targets: Map<string, TargetMember>, actions: MemberAction[]): Plan {
+export function buildMemberPlan(
+  snap: Snapshot,
+  targets: Map<string, TargetMember>,
+  actions: MemberAction[],
+  pruneCounts: Map<number, number> = new Map(),
+): Plan {
   const ctx = new PlanContext(snap);
   const steps: Step[] = [];
   const required = new Map<bigint, string>();
 
   for (const a of actions) {
+    if (a.action === "prune") {
+      required.set(PermissionFlagsBits.KickMembers, "メンバーをキック (KickMembers)");
+      const roles = a.includeRoles.flatMap((ref) => {
+        const role = snap.roles.find((r) => r.id === ref || r.name === ref);
+        if (!role) ctx.error(`ロール「${ref}」が見つかりません`);
+        return role ? [role.id] : [];
+      });
+      const count = pruneCounts.get(a.days) ?? 0;
+      if (count === 0) ctx.warn(`${a.days}日以上アクティブでないメンバーはいないためスキップします`);
+      else steps.push({ op: "prune_members", days: a.days, roles, count, reason: a.reason });
+      continue;
+    }
+    if (!a.user) {
+      ctx.error("user か select のどちらかを指定してください");
+      continue;
+    }
     const t = targets.get(a.user)!;
     const user = `${t.username} (${t.userId})`;
     const reason = a.reason;
-    required.set(...REQUIRED[a.action]);
+    required.set(...REQUIRED[a.action as keyof typeof REQUIRED]);
     if (a.action === "voice" && a.deafen !== undefined) required.set(PermissionFlagsBits.DeafenMembers, "メンバーのスピーカーをミュート (DeafenMembers)");
 
     if (a.action === "unban") {

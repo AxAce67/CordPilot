@@ -3,6 +3,7 @@ import { CHANNEL_ATTRS, currentValue } from "./channel-attrs";
 import { GUILD_ATTRS, guildValue, SYSTEM_MESSAGE_BITS } from "./guild-attrs";
 import { fromBits } from "./permissions";
 import type { ApiBody, ChannelRef, OverwritePlan, ParentRef, Plan, RoleRef, Step } from "./plan";
+import { isDangerous } from "./approval";
 import { changedWindow } from "./plan/order";
 import { currentOverwrites, overwritesEqual } from "./plan/overwrites";
 import { CHANNEL_TYPE_TO_KIND, compareRoles, type SnapChannel, type SnapOverwrite, type Snapshot } from "./snapshot";
@@ -18,7 +19,10 @@ const kindLabel = (type: number) =>
 const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 const perms = (bits: string) => fromBits(bits).join(", ") || "なし";
 
-export function formatPlan(plan: Plan, snap: Snapshot): string {
+const COMPACT_THRESHOLD = 30;
+const COMPACT_OTHERS = 20;
+
+export function formatPlan(plan: Plan, snap: Snapshot, opts: { compact?: boolean } = {}): string {
   const roleNames = new Map(snap.roles.map((r) => [r.id, r.name]));
   const channelNames = new Map(snap.channels.map((c) => [c.id, c.name]));
   for (const s of plan.steps) if (s.op === "create_channel") channelNames.set(`new:${s.ref}`, s.name);
@@ -136,6 +140,12 @@ export function formatPlan(plan: Plan, snap: Snapshot): string {
         ];
       case "unban_member":
         return [`+ BAN解除 ${s.user}`, ...because(s.reason)];
+      case "prune_members":
+        return [
+          `- 非アクティブメンバーの整理: ${s.days}日以上活動のない${s.count}人をキック` +
+            (s.roles.length ? `（ロール ${s.roles.map((r) => roleNames.get(r) ?? r).join(", ")} のみの人も対象）` : "（ロールなしの人のみ）"),
+          ...because(s.reason),
+        ];
       case "set_guild_image": {
         const label = { icon: "サーバーアイコン", banner: "バナー", splash: "招待の背景" }[s.field];
         return [s.url ? `~ ${label}を変更: ${s.url}` : `- ${label}を削除`];
@@ -267,7 +277,22 @@ export function formatPlan(plan: Plan, snap: Snapshot): string {
 
   const out: string[] = [`サーバー: ${snap.guild.name} (${snap.guild.id})`, ""];
   if (plan.steps.length === 0) out.push("変更はありません。");
-  else {
+  else if (opts.compact && plan.steps.length > COMPACT_THRESHOLD) {
+    const counts = new Map<string, number>();
+    for (const s of plan.steps) counts.set(s.op, (counts.get(s.op) ?? 0) + 1);
+    out.push(`変更 ${plan.steps.length}件（内訳: ${[...counts].map(([op, n]) => `${op} ${n}`).join("、")}）`);
+    const dangerous = plan.steps.filter((s) => isDangerous(s, snap));
+    if (dangerous.length) {
+      out.push("", `危険な変更 ${dangerous.length}件（すべて表示）:`);
+      for (const s of dangerous) out.push(...line(s));
+    }
+    const others = plan.steps.filter((s) => !isDangerous(s, snap));
+    if (others.length) {
+      out.push("", `その他 ${others.length}件${others.length > COMPACT_OTHERS ? `（先頭${COMPACT_OTHERS}件）` : ""}:`);
+      for (const s of others.slice(0, COMPACT_OTHERS)) out.push(line(s)[0]!);
+      if (others.length > COMPACT_OTHERS) out.push(`…ほか${others.length - COMPACT_OTHERS}件（全文は get_operation で確認できます）`);
+    }
+  } else {
     out.push(`変更 ${plan.steps.length}件:`);
     for (const s of plan.steps) out.push(...line(s));
   }

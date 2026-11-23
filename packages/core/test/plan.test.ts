@@ -7,6 +7,8 @@ import {
   formatPlan,
   hasErrors,
   ServerSpecSchema,
+  serverStructure,
+  summarize,
   toBits,
   type ServerSpecInput,
   type SnapChannel,
@@ -435,6 +437,32 @@ describe("buildPlan", () => {
     });
   });
 
+  describe("structure views for large servers", () => {
+    const big = () => {
+      const sn = snap();
+      for (let i = 0; i < 120; i++) sn.channels.push(channel(1000 + i, `ch-${i}`, ChannelType.GuildText, INFO, i + 1));
+      sn.roles[2]!.permissions = toBits(["ViewChannel", "SendMessages", "KickMembers"]).toString();
+      sn.channels[1]!.overwrites = [{ id: MOD, type: 0, allow: toBits(["ManageMessages"]).toString(), deny: "0" }];
+      return sn;
+    };
+
+    it("summarizes large servers unless a section or category is requested", () => {
+      const s = serverStructure(big()) as ReturnType<typeof summarize>;
+      expect(s.view).toBe("summary");
+      expect(s.counts.channels).toBe(122);
+      expect(s.categories).toEqual([{ id: INFO, name: "Info", channels: 121 }]);
+      expect(Object.keys(serverStructure(big(), { sections: ["roles"] }))).toEqual(["roles"]);
+      expect((serverStructure(big(), { category: "Info" }) as { categories: unknown[] }).categories).toHaveLength(1);
+    });
+
+    it("compact output plans to no changes, so omitted permissions are never removed", () => {
+      const sn = big();
+      const compact = serverStructure(sn, { view: "full", compact: true }) as { roles: { permissionSummary?: string }[] };
+      expect(compact.roles.find((r) => r.permissionSummary?.includes("KickMembers"))).toBeTruthy();
+      expect(buildPlan(sn, ServerSpecSchema.parse(compact))).toEqual({ guildId: G, steps: [], issues: [] });
+    });
+  });
+
   describe("emojis, stickers and AutoMod", () => {
     const rich = () =>
       snap({
@@ -566,6 +594,16 @@ describe("buildPlan", () => {
     it("rejects deleting something the spec also declares", () => {
       expect(hasErrors(plan({ channels: [{ name: "general" }], delete: { channels: ["general"] } }))).toBe(true);
     });
+  });
+
+  it("summarizes long previews but always lists dangerous steps", () => {
+    const sn = snap({ bot: { userId: "2", permissions: admin, topRole: { id: BOT_ROLE, position: 5 } } });
+    const p = plan({ channels: Array.from({ length: 40 }, (_, i) => ({ name: `c${i}` })), delete: { channels: ["general"] } }, sn);
+    const out = formatPlan(p, sn, { compact: true });
+    expect(out).toContain("変更 42件（内訳: create_channel 40、reorder_channels 1、delete_channel 1）");
+    expect(out).toContain("- #text削除「general」");
+    expect(out).toContain("…ほか21件");
+    expect(formatPlan(p, sn)).toContain("+ #text作成「c39」");
   });
 
   it("formats a readable preview", () => {

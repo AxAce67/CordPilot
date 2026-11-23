@@ -65,6 +65,7 @@ export type Step =
   | { op: "update_member"; userId: string; user: string; body: ApiBody; timeoutMinutes?: number | null; reason?: string }
   | { op: "kick_member" | "unban_member"; userId: string; user: string; reason?: string }
   | { op: "ban_member"; userId: string; user: string; deleteMessageSeconds: number; reason?: string }
+  | { op: "prune_members"; days: number; roles: string[]; count: number; reason?: string }
   | { op: "set_guild_image"; field: "icon" | "banner" | "splash"; url: string | null }
   | { op: "create_invite"; channelId: string; channel: string; body: ApiBody }
   | { op: "delete_invite"; code: string }

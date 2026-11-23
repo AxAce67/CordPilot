@@ -14,7 +14,14 @@ import type { Plan, Step } from "./types";
 
 export * from "./types";
 export { buildActionPlan, ServerActionsSchema, type MessageInfo, type ServerAction, type ServerResources } from "./actions";
-export { buildMemberPlan, MemberActionsSchema, type MemberAction, type TargetMember } from "./members";
+export {
+  buildMemberPlan,
+  MemberActionsSchema,
+  MemberSelectorSchema,
+  type MemberAction,
+  type MemberSelector,
+  type TargetMember,
+} from "./members";
 
 export function buildPlan(snap: Snapshot, spec: ServerSpec): Plan {
   const ctx = new PlanContext(snap);

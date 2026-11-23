@@ -23,10 +23,12 @@ import { exportSpec, formatPlan } from "./format";
 import { channelPermissions, describePermissions, guildPermissions, isAdministratorRole, whoCan, type Subject } from "./effective";
 import { has, type PermissionName } from "./permissions";
 import { normalizeChannelName } from "./plan/channels";
-import { buildActionPlan, buildMemberPlan, buildPlan, ServerActionsSchema, type MessageInfo, type ServerAction, type ServerResources, hasErrors, MemberActionsSchema, type Plan, type TargetMember } from "./plan";
+import { buildActionPlan, buildMemberPlan, buildPlan, ServerActionsSchema, type MemberSelector, type MessageInfo, type ServerAction, type ServerResources, hasErrors, MemberActionsSchema, type Plan, type TargetMember } from "./plan";
 import { fetchSnapshot, type Snapshot } from "./snapshot";
 import { approverOf, getApprovalMode, isLooser, markAwaiting, needsApproval, sendApprovalRequest, storeApprovalMode } from "./approval";
+import { expandSelectors, fetchAllBans, fetchAllMembers, selectMembers, targetsFromLists } from "./members-bulk";
 import { buildRevert } from "./revert";
+import { serverStructure, type StructureOptions } from "./structure";
 import { ServerSpecSchema } from "./spec";
 import { stableStringify } from "./util";
 
@@ -96,8 +98,8 @@ async function loadSnapshot(ctx: Ctx, actor: Actor, guildId: string): Promise<Sn
   return snap;
 }
 
-export async function getServerStructure(ctx: Ctx, actor: Actor, guildId: string) {
-  return exportSpec(await loadSnapshot(ctx, actor, guildId));
+export async function getServerStructure(ctx: Ctx, actor: Actor, guildId: string, opts: StructureOptions = {}) {
+  return serverStructure(await loadSnapshot(ctx, actor, guildId), opts);
 }
 
 interface Planner {
@@ -136,11 +138,32 @@ const PLANNERS: Record<string, Planner> = {
   },
   member_actions: {
     async build(ctx, actor, guildId, raw) {
-      const actions = MemberActionsSchema.parse(raw);
+      const parsed = MemberActionsSchema.parse(raw);
       const snap = await loadSnapshot(ctx, actor, guildId);
+      let members: APIGuildMember[] | undefined;
+      let actions = parsed;
+      let notes: string[] = [];
+      if (parsed.some((a) => "select" in a && a.select)) {
+        members = await fetchAllMembers(ctx.rest, guildId);
+        ({ actions, notes } = expandSelectors(snap, members, parsed));
+      }
+      const userIds = [...new Set(actions.flatMap((a) => ("user" in a && a.user ? [a.user] : [])))];
       const targets = new Map<string, TargetMember>();
-      for (const userId of new Set(actions.map((a) => a.user))) targets.set(userId, await fetchTarget(ctx.rest, guildId, userId));
-      return { plan: buildMemberPlan(snap, targets, actions), snap, input: actions, before: Object.fromEntries(targets) };
+      if (userIds.length > BULK_THRESHOLD) {
+        const [all, bans] = await Promise.all([members ?? fetchAllMembers(ctx.rest, guildId), fetchAllBans(ctx.rest, guildId)]);
+        for (const [id, t] of targetsFromLists(userIds, all, bans)) targets.set(id, t);
+      } else for (const id of userIds) targets.set(id, await fetchTarget(ctx.rest, guildId, id));
+      const pruneCounts = new Map<number, number>();
+      for (const a of actions)
+        if (a.action === "prune") {
+          const roleIds = a.includeRoles.flatMap((ref) => snap.roles.find((r) => r.id === ref || r.name === ref)?.id ?? []);
+          const query = new URLSearchParams({ days: String(a.days), ...(roleIds.length ? { include_roles: roleIds.join(",") } : {}) });
+          const res = (await ctx.rest.get(Routes.guildPrune(guildId), { query })) as { pruned: number };
+          pruneCounts.set(a.days, res.pruned);
+        }
+      const plan = buildMemberPlan(snap, targets, actions, pruneCounts);
+      plan.issues.push(...notes.map((message) => ({ level: "warning" as const, message })));
+      return { plan, snap, input: actions, before: Object.fromEntries(targets) };
     },
   },
 };
@@ -200,6 +223,8 @@ async function fetchResources(rest: REST, snap: Snapshot, actions: ServerAction[
   };
 }
 
+const BULK_THRESHOLD = 10;
+
 const notFound = (e: unknown, code: number) => e instanceof DiscordAPIError && e.code === code;
 
 async function fetchTarget(rest: REST, guildId: string, userId: string): Promise<TargetMember> {
@@ -242,8 +267,8 @@ async function createOperation(ctx: Ctx, actor: Actor, guildId: string, kind: st
       revertOf: revertOf ?? null,
       status: plan.steps.length === 0 || hasErrors(plan) ? "superseded" : "planned",
     })
-    .returning({ id: operations.id, preview: operations.preview });
-  return { operationId: op!.id, plan, preview: op!.preview! };
+    .returning({ id: operations.id });
+  return { operationId: op!.id, plan, preview: formatPlan(plan, built.snap, { compact: true }) };
 }
 
 export const planServerSpec = (ctx: Ctx, actor: Actor, guildId: string, spec: unknown) =>
@@ -289,7 +314,7 @@ export async function startApply(ctx: Ctx, actor: Actor, operationId: string, op
 
   const built = await PLANNERS[op.kind]!.build(ctx, actor, op.guildId, op.input);
   const fresh = built.plan;
-  const preview = formatPlan(fresh, built.snap);
+  const preview = formatPlan(fresh, built.snap, { compact: true });
   // jsonb reorders object keys, so compare key-order-independently.
   if (stableStringify(fresh.steps) !== stableStringify((op.plan as Plan).steps)) {
     await ctx.db.update(operations).set({ status: "superseded" }).where(eq(operations.id, op.id));
@@ -338,7 +363,9 @@ export async function startApply(ctx: Ctx, actor: Actor, operationId: string, op
   return { status: "started", total: fresh.steps.length, preview };
 }
 
-export async function getOperation(ctx: Ctx, actor: Actor, operationId: string) {
+const PREVIEW_PAGE_LINES = 200;
+
+export async function getOperation(ctx: Ctx, actor: Actor, operationId: string, page = 1) {
   const op = await ctx.db.query.operations.findFirst({ where: eq(operations.id, operationId) });
   if (!op || op.actorUserId !== actor.userId) throw new AccessDenied("操作が見つかりません");
   await failStaleApplies(ctx, op.guildId);
@@ -351,12 +378,19 @@ export async function getOperation(ctx: Ctx, actor: Actor, operationId: string) 
     progress: { done: result?.results.filter((r) => r.ok).length ?? 0, total: (fresh.plan as Plan).steps.length },
     outputs: result?.results.flatMap((r) => (r.output ? [r.output] : [])) ?? [],
     error: fresh.error,
-    preview: fresh.preview,
+    preview: pageOf(fresh.preview ?? "", page),
     revertOf: fresh.revertOf,
     approvalExpiresAt: fresh.approval?.expiresAt ?? null,
     createdAt: fresh.createdAt,
     appliedAt: fresh.appliedAt,
   };
+}
+
+function pageOf(text: string, page: number) {
+  const lines = text.split("\n");
+  const pages = Math.max(1, Math.ceil(lines.length / PREVIEW_PAGE_LINES));
+  const body = lines.slice((page - 1) * PREVIEW_PAGE_LINES, page * PREVIEW_PAGE_LINES).join("\n");
+  return pages === 1 ? body : `${body}\n（${page}/${pages}ページ。続きは page を指定してください）`;
 }
 
 export async function waitForOperation(ctx: Ctx, actor: Actor, operationId: string, timeoutMs: number) {
@@ -590,6 +624,23 @@ export async function inspectPermissions(ctx: Ctx, actor: Actor, guildId: string
     };
   }
   throw new AccessDenied("channel・role・member・permission のいずれかを指定してください");
+}
+
+export async function listMembers(ctx: Ctx, actor: Actor, guildId: string, select: MemberSelector, limit = 50) {
+  const snap = await loadSnapshot(ctx, actor, guildId);
+  const roleName = new Map(snap.roles.map((r) => [r.id, r.name]));
+  const matched = selectMembers(snap, await fetchAllMembers(ctx.rest, guildId), select);
+  return {
+    total: matched.length,
+    members: matched.slice(0, limit).map((m) => ({
+      id: m.user.id,
+      username: m.user.username,
+      displayName: m.nick ?? m.user.global_name ?? m.user.username,
+      bot: m.user.bot ?? false,
+      joinedAt: m.joined_at,
+      roles: m.roles.map((id) => roleName.get(id) ?? id),
+    })),
+  };
 }
 
 export async function listBans(ctx: Ctx, actor: Actor, guildId: string) {

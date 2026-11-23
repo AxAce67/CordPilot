@@ -9,3 +9,5 @@ export * from "./util";
 export * from "./effective";
 export * from "./revert";
 export * from "./approval";
+export * from "./structure";
+export * from "./members-bulk";

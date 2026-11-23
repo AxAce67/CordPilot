@@ -48,6 +48,7 @@ export function isDangerous(step: Step, snap: Snapshot): boolean {
       return typeof step.timeoutMinutes === "number";
     case "kick_member":
     case "ban_member":
+    case "prune_members":
     case "reorder_roles":
     case "update_guild":
     case "update_automod":

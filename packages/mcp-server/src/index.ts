@@ -1,6 +1,9 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   AccessDenied,
+  IntentRequired,
+  listMembers,
+  MemberSelectorSchema,
   getApprovalMode,
   getOperation,
   setApprovalMode,
@@ -26,6 +29,7 @@ import {
   ServerActionsSchema,
   planServerSpec,
   ServerSpecSchema,
+  STRUCTURE_SECTIONS,
   type Actor,
   type Ctx,
 } from "@cordpilot/core";
@@ -70,7 +74,7 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
         return await fn(args);
       } catch (e) {
         if (e instanceof z.ZodError) return text(`入力が不正です:\n${z.prettifyError(e)}`, true);
-        if (e instanceof AccessDenied) return text(`アクセスできません: ${e.message}`, true);
+        if (e instanceof AccessDenied || e instanceof IntentRequired) return text(`アクセスできません: ${e.message}`, true);
         log(e);
         return text(`エラー: ${e instanceof Error ? e.message : String(e)}`, true);
       }
@@ -99,12 +103,19 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
     {
       title: "Get server structure",
       description:
-        "Return the current roles, categories, channels and permission overwrites of a server as a ServerSpec. " +
-        "Use it as the starting point: edit the parts you want to change and pass them to plan_server_changes.",
-      inputSchema: { guild_id: guildId },
+        "Return the server as a ServerSpec to edit and pass to plan_server_changes. Large servers return a summary first; then fetch " +
+        "details with `sections` (e.g. [\"roles\"]) or `category`. `compact` omits role permissions and channel overwrites (and those " +
+        "fields are then simply not managed if you pass the spec back), adding read-only summaries instead.",
+      inputSchema: {
+        guild_id: guildId,
+        view: z.enum(["auto", "summary", "full"]).default("auto"),
+        sections: z.array(z.enum(STRUCTURE_SECTIONS)).optional(),
+        category: z.string().optional().describe("Only this category (name or ID) and its channels"),
+        compact: z.boolean().default(false),
+      },
       annotations: { readOnlyHint: true },
     },
-    tool(async ({ guild_id }) => text(json(await getServerStructure(ctx, actor, guild_id)))),
+    tool(async ({ guild_id, ...opts }) => text(json(await getServerStructure(ctx, actor, guild_id, opts)))),
   );
 
   server.registerTool(
@@ -198,6 +209,17 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
   );
 
   server.registerTool(
+    "list_members",
+    {
+      title: "List members by conditions",
+      description: "Count and list members matching conditions (role, no roles, join date, bots). Needs the Server Members Intent.",
+      inputSchema: { guild_id: guildId, select: MemberSelectorSchema, limit: z.number().int().min(1).max(200).default(50) },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ guild_id, select, limit }) => text(json(await listMembers(ctx, actor, guild_id, select, limit)))),
+  );
+
+  server.registerTool(
     "list_bans",
     {
       title: "List bans",
@@ -213,7 +235,9 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
     {
       title: "Plan member actions",
       description:
-        "Compute (but do not apply) member actions: add/remove roles, nickname, timeout, kick, ban/unban, voice mute/deafen/move. " +
+        "Compute (but do not apply) member actions: add/remove roles, nickname, timeout, kick, ban/unban, voice mute/deafen/move, " +
+        "and prune (kick inactive members without roles). add_roles/remove_roles/timeout/kick/ban accept `select` (conditions) instead of " +
+        "`user` to act on many members at once; check the count with list_members first. " +
         "Discord's hierarchy rules apply to both the bot and you. Returns a preview and an operation_id. " +
         "Show the preview to the user and get their confirmation before calling apply_changes.",
       inputSchema: { guild_id: guildId, actions: MemberActionsSchema },
@@ -299,11 +323,11 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
     {
       title: "Get operation status",
       description: "Status and progress of an operation (use it to follow an apply that is still running), with its preview and outputs.",
-      inputSchema: { operation_id: z.string().uuid() },
+      inputSchema: { operation_id: z.string().uuid(), page: z.number().int().min(1).default(1).describe("Page of the full preview (200 lines each)") },
       annotations: { readOnlyHint: true },
     },
-    tool(async ({ operation_id }) => {
-      const op = await getOperation(ctx, actor, operation_id);
+    tool(async ({ operation_id, page }) => {
+      const op = await getOperation(ctx, actor, operation_id, page);
       const [summary, isError] = describeOperation(op);
       return text(`${summary}\n\n${op.preview ?? ""}`, isError);
     }),
