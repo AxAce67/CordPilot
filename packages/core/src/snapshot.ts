@@ -1,7 +1,8 @@
-import type { REST } from "@discordjs/rest";
+import { DiscordAPIError, type REST } from "@discordjs/rest";
 import {
   ChannelType,
   PermissionFlagsBits,
+  RESTJSONErrorCodes,
   Routes,
   type APIGuild,
   type APIGuildChannel,
@@ -12,13 +13,17 @@ import {
 } from "discord-api-types/v10";
 import { ALL_PERMISSIONS, has } from "./permissions";
 
+export interface Principal {
+  userId: string;
+  permissions: string;
+  topRole: { id: string; position: number } | null;
+}
+
 export interface Snapshot {
   guild: { id: string; name: string; ownerId: string };
-  bot: {
-    userId: string;
-    permissions: string;
-    topRole: { id: string; position: number } | null;
-  };
+  bot: Principal;
+  /** undefined = no actor requested (local mode), null = actor is not a member. */
+  actor?: Principal | null;
   roles: SnapRole[];
   channels: SnapChannel[];
 }
@@ -53,14 +58,17 @@ export interface SnapChannel {
   overwrites: SnapOverwrite[];
 }
 
-export async function fetchSnapshot(rest: REST, guildId: string): Promise<Snapshot> {
+export async function fetchSnapshot(rest: REST, guildId: string, actorUserId?: string): Promise<Snapshot> {
   const [guild, roles, channels, me] = await Promise.all([
     rest.get(Routes.guild(guildId)) as Promise<APIGuild>,
     rest.get(Routes.guildRoles(guildId)) as Promise<APIRole[]>,
     rest.get(Routes.guildChannels(guildId)) as Promise<APIGuildChannel<GuildChannelType>[]>,
     rest.get(Routes.user("@me")) as Promise<APIUser>,
   ]);
-  const member = (await rest.get(Routes.guildMember(guildId, me.id))) as APIGuildMember;
+  const [botMember, actorMember] = await Promise.all([
+    rest.get(Routes.guildMember(guildId, me.id)) as Promise<APIGuildMember>,
+    actorUserId ? fetchMember(rest, guildId, actorUserId) : undefined,
+  ]);
 
   const snapRoles: SnapRole[] = roles.map((r) => ({
     id: r.id,
@@ -72,21 +80,27 @@ export async function fetchSnapshot(rest: REST, guildId: string): Promise<Snapsh
     position: r.position,
     managed: r.managed,
   }));
+  const principal = (userId: string, member: APIGuildMember) => computePrincipal(guild, snapRoles, userId, member.roles);
 
   return {
     guild: { id: guild.id, name: guild.name, ownerId: guild.owner_id },
-    bot: computeBotInfo(guild, snapRoles, me.id, member.roles),
+    bot: principal(me.id, botMember),
+    ...(actorUserId ? { actor: actorMember ? principal(actorUserId, actorMember) : null } : {}),
     roles: snapRoles,
     channels: channels.map(toSnapChannel),
   };
 }
 
-function computeBotInfo(
-  guild: APIGuild,
-  roles: SnapRole[],
-  userId: string,
-  memberRoleIds: string[],
-): Snapshot["bot"] {
+async function fetchMember(rest: REST, guildId: string, userId: string): Promise<APIGuildMember | null> {
+  try {
+    return (await rest.get(Routes.guildMember(guildId, userId))) as APIGuildMember;
+  } catch (e) {
+    if (e instanceof DiscordAPIError && e.code === RESTJSONErrorCodes.UnknownMember) return null;
+    throw e;
+  }
+}
+
+function computePrincipal(guild: APIGuild, roles: SnapRole[], userId: string, memberRoleIds: string[]): Principal {
   const everyone = roles.find((r) => r.id === guild.id);
   let perms = BigInt(everyone?.permissions ?? "0");
   let top: SnapRole | undefined;

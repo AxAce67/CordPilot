@@ -2,9 +2,9 @@
 
 Claude CodeやCodexから、自然言語でDiscordサーバーを構築・管理するためのBot＋MCPサーバーです。
 
-> **現在の状態：Phase 1（セルフホスト版）**
-> 自分のBot TokenとローカルのMCP（stdio）で、ロール・カテゴリ・チャンネル・権限上書きを宣言的に管理できます。
-> Remote MCP・OAuth・各種Bot機能・Dashboardは今後のPhaseで実装します。
+> **現在の状態：Phase 2（Remote MCP＋Discord OAuth）**
+> ロール・カテゴリ・チャンネル・権限上書きを宣言的に管理できます。ローカルMCP（stdio）と、Discordでログインして使うRemote MCP（HTTP）の両方に対応しています。
+> 各種Bot機能・Dashboardは今後のPhaseで実装します。
 
 ## 仕組み
 
@@ -58,6 +58,24 @@ args = ["/path/to/CordPilot/apps/mcp/bin/cordpilot-mcp.mjs"]
 
 `.env` はリポジトリ直下から自動で読み込まれます。
 
+### Remote MCP（Discordでログインして使う）
+
+Bot Tokenを持たないユーザーでも、Discordでログインするだけで使える形です。
+
+1. Developer Portal → **OAuth2** → Redirects に `http://localhost:4310/oauth/discord/callback` を追加する
+2. 同じ画面の **Client Secret** を `.env` の `DISCORD_CLIENT_SECRET` に設定する（`DISCORD_CLIENT_ID` と `TOKEN_ENCRYPTION_KEY` も必要です。`.env.example` を参照）
+3. `pnpm api` で起動する
+4. MCPクライアントに登録する
+   ```sh
+   claude mcp add --transport http cordpilot-remote http://localhost:4310/mcp
+   ```
+5. Claude Codeの `/mcp` から認証すると、ブラウザで同意画面 → Discordログインの順に進みます
+
+権限の扱い：
+- `list_guilds` は「Botが参加していて、かつ自分が『サーバー管理』権限を持っているサーバー」だけを返します
+- 操作のたびに、Discord上の今の権限をBot経由で確認します。自分のロールより上位のロールの操作や、自分が持っていない権限の付与はできません（Discordで手作業する場合と同じ制限です）
+- planを作ったユーザー本人しか、そのplanを適用できません
+
 ### Bot（常駐プロセス）
 
 ```sh
@@ -69,10 +87,12 @@ pnpm bot
 
 ```
 apps/
+  api/        Hono：Remote MCP（Streamable HTTP）＋ OAuth認可サーバー
   bot/        discord.js（Gateway・イベント処理）
   mcp/        MCPサーバー（stdio）
 packages/
   core/       Spec・差分計算(plan)・適用(apply)・権限検証
+  mcp-server/ MCPツール定義（stdio版とHTTP版で共通）
   db/         Drizzleスキーマ・マイグレーション
 ```
 
@@ -86,7 +106,7 @@ pnpm db:generate  # スキーマ変更後にマイグレーションを生成
 
 ## ロードマップ
 - [x] Phase 1：Spec＋plan/apply、ローカルMCP
-- [ ] Phase 2：Remote MCP（Hono, Streamable HTTP）＋ Discord OAuth ＋ ユーザーごとの権限検証
+- [x] Phase 2：Remote MCP（Hono, Streamable HTTP）＋ Discord OAuth ＋ ユーザーごとの権限検証
 - [ ] Phase 3：Bot機能（チケット、認証、自動ロール、ログ、レベル…）
 - [ ] Phase 4：Web Dashboard（承認・操作履歴）
 - [ ] Phase 5：外部Bot支援

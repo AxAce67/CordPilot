@@ -168,6 +168,26 @@ describe("buildPlan", () => {
     expect(hasErrors(plan({ roles: [{ id: "199999999999999999", name: "x" }] }))).toBe(true);
   });
 
+  describe("with an actor (remote user)", () => {
+    const admin = ALL_PERMISSIONS.toString();
+    const withActor = (actor: Snapshot["actor"]) =>
+      snap({ bot: { userId: "2", permissions: admin, topRole: { id: "100000000000000350", position: 10 } }, actor });
+
+    it("blocks what the user could not do in Discord themselves", () => {
+      const weak = withActor({ userId: "5", permissions: toBits(["ManageChannels"]).toString(), topRole: { id: "100000000000000360", position: 2 } });
+      const p = plan({ roles: [{ name: "Mod", permissions: ["BanMembers"] }], delete: { roles: ["Owner"] } }, weak);
+      const messages = p.issues.map((i) => i.message).join("\n");
+      expect(messages).toContain("あなたが持っていない権限は付与できません (BanMembers)");
+      expect(messages).toContain("あなたに「ロールの管理 (ManageRoles)」権限がありません");
+      expect(messages).toContain("あなたの最上位ロール以上の位置にある");
+    });
+
+    it("lets the guild owner manage any role", () => {
+      const owner = withActor({ userId: "1", permissions: admin, topRole: null });
+      expect(hasErrors(plan({ roles: [{ name: "Member", hoist: true }] }, owner))).toBe(false);
+    });
+  });
+
   it("formats a readable preview", () => {
     const sn = snap();
     const out = formatPlan(plan({ roles: [{ name: "Staff" }], delete: { channels: ["general"] } }, sn), sn);

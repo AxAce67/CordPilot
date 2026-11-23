@@ -1,11 +1,17 @@
-import { REST } from "@discordjs/rest";
+import { DiscordAPIError, REST } from "@discordjs/rest";
 import { operations, type Db } from "@cordpilot/db";
-import { Routes, type RESTGetAPICurrentUserGuildsResult } from "discord-api-types/v10";
+import {
+  PermissionFlagsBits,
+  RESTJSONErrorCodes,
+  Routes,
+  type RESTGetAPICurrentUserGuildsResult,
+} from "discord-api-types/v10";
 import { desc, eq } from "drizzle-orm";
 import { applyPlan, type ApplyResult } from "./apply";
-import { formatPlan } from "./format";
+import { exportSpec, formatPlan } from "./format";
+import { has } from "./permissions";
 import { buildPlan, hasErrors, type Plan } from "./plan";
-import { fetchSnapshot } from "./snapshot";
+import { fetchSnapshot, type Snapshot } from "./snapshot";
 import { ServerSpecSchema } from "./spec";
 
 export interface Ctx {
@@ -13,26 +19,76 @@ export interface Ctx {
   rest: REST;
 }
 
+export interface UserGuild {
+  id: string;
+  name: string;
+  owner: boolean;
+  permissions: string;
+}
+
 export interface Actor {
   userId: string | null;
   source: "mcp" | "dashboard" | "slash";
+  userGuilds?: () => Promise<UserGuild[]>;
 }
+
+export const LOCAL_ACTOR: Actor = { userId: null, source: "mcp" };
+
+export class AccessDenied extends Error {}
 
 export function createRest(token = process.env.DISCORD_TOKEN): REST {
   if (!token) throw new Error("DISCORD_TOKEN が設定されていません");
   return new REST({ version: "10" }).setToken(token);
 }
 
-export async function listBotGuilds(rest: REST) {
-  const guilds = (await rest.get(Routes.userGuilds())) as RESTGetAPICurrentUserGuildsResult;
-  return guilds.map((g) => ({ id: g.id, name: g.name }));
+const canManageGuild = (perms: bigint) =>
+  has(perms, PermissionFlagsBits.ManageGuild) || has(perms, PermissionFlagsBits.Administrator);
+
+async function listBotGuilds(rest: REST) {
+  const out: { id: string; name: string }[] = [];
+  for (let after: string | undefined; ; ) {
+    const query = new URLSearchParams({ limit: "200", ...(after ? { after } : {}) });
+    const page = (await rest.get(Routes.userGuilds(), { query })) as RESTGetAPICurrentUserGuildsResult;
+    out.push(...page.map((g) => ({ id: g.id, name: g.name })));
+    if (page.length < 200) return out;
+    after = page.at(-1)!.id;
+  }
+}
+
+export async function listGuilds(ctx: Ctx, actor: Actor) {
+  const botGuilds = await listBotGuilds(ctx.rest);
+  if (!actor.userGuilds) return botGuilds;
+  const manageable = new Set(
+    (await actor.userGuilds()).filter((g) => g.owner || canManageGuild(BigInt(g.permissions))).map((g) => g.id),
+  );
+  return botGuilds.filter((g) => manageable.has(g.id));
+}
+
+async function loadSnapshot(ctx: Ctx, actor: Actor, guildId: string): Promise<Snapshot> {
+  let snap: Snapshot;
+  try {
+    snap = await fetchSnapshot(ctx.rest, guildId, actor.userId ?? undefined);
+  } catch (e) {
+    const notJoined: number[] = [RESTJSONErrorCodes.UnknownGuild, RESTJSONErrorCodes.MissingAccess];
+    if (e instanceof DiscordAPIError && notJoined.includes(Number(e.code)))
+      throw new AccessDenied("Botがこのサーバーに参加していません");
+    throw e;
+  }
+  if (snap.actor === null) throw new AccessDenied("このサーバーのメンバーではありません");
+  if (snap.actor && !canManageGuild(BigInt(snap.actor.permissions)))
+    throw new AccessDenied("このサーバーの「サーバー管理」権限がありません");
+  return snap;
+}
+
+export async function getServerStructure(ctx: Ctx, actor: Actor, guildId: string) {
+  return exportSpec(await loadSnapshot(ctx, actor, guildId));
 }
 
 const SERVER_SPEC_KIND = "server_spec";
 
 export async function planServerSpec(ctx: Ctx, actor: Actor, guildId: string, specInput: unknown) {
   const spec = ServerSpecSchema.parse(specInput);
-  const snap = await fetchSnapshot(ctx.rest, guildId);
+  const snap = await loadSnapshot(ctx, actor, guildId);
   const plan = buildPlan(snap, spec);
   const [op] = await ctx.db
     .insert(operations)
@@ -56,12 +112,11 @@ export type ApplyOutcome =
 
 export async function applyOperation(ctx: Ctx, actor: Actor, operationId: string): Promise<ApplyOutcome> {
   const op = await ctx.db.query.operations.findFirst({ where: eq(operations.id, operationId) });
-  if (!op) return { status: "rejected", reason: "操作が見つかりません" };
-  if (op.actorUserId !== actor.userId) return { status: "rejected", reason: "この操作を適用する権限がありません" };
+  if (!op || op.actorUserId !== actor.userId) return { status: "rejected", reason: "操作が見つかりません" };
   if (op.status !== "planned") return { status: "rejected", reason: `この操作は適用できる状態ではありません (status: ${op.status})` };
 
   const spec = ServerSpecSchema.parse(op.input);
-  const snap = await fetchSnapshot(ctx.rest, op.guildId);
+  const snap = await loadSnapshot(ctx, actor, op.guildId);
   const fresh = buildPlan(snap, spec);
   const preview = formatPlan(fresh, snap);
 
@@ -89,12 +144,14 @@ export async function applyOperation(ctx: Ctx, actor: Actor, operationId: string
   return { status: result.ok ? "applied" : "failed", result, preview };
 }
 
-export async function listOperations(ctx: Ctx, guildId: string, limit = 20) {
+export async function listOperations(ctx: Ctx, actor: Actor, guildId: string, limit = 20) {
+  await loadSnapshot(ctx, actor, guildId);
   return ctx.db
     .select({
       id: operations.id,
       kind: operations.kind,
       source: operations.source,
+      actorUserId: operations.actorUserId,
       status: operations.status,
       error: operations.error,
       createdAt: operations.createdAt,

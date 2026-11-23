@@ -1,0 +1,19 @@
+{
+  "name": "@cordpilot/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "start": "node --env-file-if-exists=../../.env --import tsx src/index.ts"
+  },
+  "dependencies": {
+    "@cordpilot/core": "workspace:*",
+    "@cordpilot/db": "workspace:*",
+    "@cordpilot/mcp-server": "workspace:*",
+    "@hono/node-server": "^2.1.11",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.20",
+    "zod": "^4.6.7"
+  }
+}

@@ -41,10 +41,14 @@ export function planDeletes(ctx: PlanContext, del: ServerSpec["delete"]) {
     const byId = snap.roles.filter((r) => r.id === ref);
     const r = ctx.unique(byId.length ? byId : snap.roles.filter((r) => r.name === ref), label);
     if (r === null || deletingRoles.has(r?.id ?? "")) continue;
-    if (!r) ctx.warn(`${label}が見つからないためスキップします`);
-    else if (r.id === snap.guild.id) ctx.error("@everyone ロールは削除できません");
+    if (!r) {
+      ctx.warn(`${label}が見つからないためスキップします`);
+      continue;
+    }
+    const blocker = ctx.whoCannotManage(r);
+    if (r.id === snap.guild.id) ctx.error("@everyone ロールは削除できません");
     else if (r.managed) ctx.error(`ロール「${r.name}」は連携（Bot等）が管理しているため削除できません`);
-    else if (!ctx.canManageRole(r)) ctx.error(`ロール「${r.name}」はBotのロールより上位にあるため削除できません`);
+    else if (blocker) ctx.error(`ロール「${r.name}」は${blocker}の最上位ロール以上の位置にあるため削除できません`);
     else if (ctx.claimedRoles.has(r.id)) ctx.error(`ロール「${r.name}」はspecで定義されているのに削除対象にもなっています`);
     else {
       deletingRoles.add(r.id);

@@ -1,16 +1,23 @@
-import { fromBits } from "../permissions";
-import { compareRoles, type SnapRole, type Snapshot } from "../snapshot";
+import { fromBits, has } from "../permissions";
+import { compareRoles, type Principal, type SnapRole, type Snapshot } from "../snapshot";
 import type { Issue } from "./types";
+
+interface Party {
+  who: string;
+  perms: bigint;
+  principal: Principal;
+}
 
 export class PlanContext {
   readonly issues: Issue[] = [];
-  readonly botPerms: bigint;
   readonly specRoles = new Map<string, string | null>();
   readonly claimedRoles = new Set<string>();
   readonly claimedChannels = new Set<string>();
+  private readonly parties: Party[];
 
   constructor(readonly snap: Snapshot) {
-    this.botPerms = BigInt(snap.bot.permissions);
+    const party = (who: string, p: Principal) => ({ who, perms: BigInt(p.permissions), principal: p });
+    this.parties = [party("Bot", snap.bot), ...(snap.actor ? [party("あなた", snap.actor)] : [])];
   }
 
   error(message: string) {
@@ -28,14 +35,23 @@ export class PlanContext {
     return null;
   }
 
-  canManageRole(role: SnapRole): boolean {
-    const { bot, guild } = this.snap;
-    if (guild.ownerId === bot.userId) return true;
-    return bot.topRole !== null && compareRoles(role, bot.topRole) < 0;
+  whoCannotManage(role: SnapRole): string | undefined {
+    return this.parties.find(({ principal: p }) => {
+      if (this.snap.guild.ownerId === p.userId) return false;
+      return p.topRole === null || compareRoles(role, p.topRole) >= 0;
+    })?.who;
   }
 
   checkGrantable(bits: bigint, label: string) {
-    const missing = bits & ~this.botPerms;
-    if (missing !== 0n) this.error(`${label}: Bot自身が持っていない権限は付与できません (${fromBits(missing).join(", ")})`);
+    for (const { who, perms } of this.parties) {
+      const missing = bits & ~perms;
+      if (missing !== 0n) this.error(`${label}: ${who}が持っていない権限は付与できません (${fromBits(missing).join(", ")})`);
+    }
+  }
+
+  requirePermission(flag: bigint, name: string) {
+    for (const { who, perms } of this.parties) {
+      if (!has(perms, flag)) this.error(`${who}に「${name}」権限がありません`);
+    }
   }
 }

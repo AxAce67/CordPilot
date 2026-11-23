@@ -60,8 +60,9 @@ export function planRoles(ctx: PlanContext, roles: RoleSpec[]) {
     }
     if (Object.keys(changes).length === 0) continue;
 
+    const blocker = ctx.whoCannotManage(existing);
     if (existing.managed) ctx.error(`${label}は連携（Bot等）が管理しているため変更できません`);
-    else if (!ctx.canManageRole(existing)) ctx.error(`${label}はBotのロールより上位にあるため変更できません`);
+    else if (blocker) ctx.error(`${label}は${blocker}の最上位ロール以上の位置にあるため変更できません`);
     updates.push({ op: "update_role", roleId: existing.id, name: existing.name, changes });
   }
   return { creates, updates };

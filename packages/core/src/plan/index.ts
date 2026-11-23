@@ -1,5 +1,4 @@
 import { PermissionFlagsBits } from "discord-api-types/v10";
-import { has } from "../permissions";
 import type { Snapshot } from "../snapshot";
 import type { ServerSpec } from "../spec";
 import { planChannels } from "./channels";
@@ -37,8 +36,6 @@ function checkBotPermissions(ctx: PlanContext, steps: Step[]) {
       (s.op === "update_channel" && s.changes.overwrites),
   );
   const touchesChannels = steps.some((s) => s.op.endsWith("_channel"));
-  if (touchesRoles && !has(ctx.botPerms, PermissionFlagsBits.ManageRoles))
-    ctx.error("Botに「ロールの管理 (ManageRoles)」権限がありません");
-  if (touchesChannels && !has(ctx.botPerms, PermissionFlagsBits.ManageChannels))
-    ctx.error("Botに「チャンネルの管理 (ManageChannels)」権限がありません");
+  if (touchesRoles) ctx.requirePermission(PermissionFlagsBits.ManageRoles, "ロールの管理 (ManageRoles)");
+  if (touchesChannels) ctx.requirePermission(PermissionFlagsBits.ManageChannels, "チャンネルの管理 (ManageChannels)");
 }

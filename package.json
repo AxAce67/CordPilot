@@ -10,9 +10,10 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "bot": "pnpm --filter @cordpilot/bot start",
-    "mcp": "node apps/mcp/bin/cordpilot-mcp.mjs",
     "db:generate": "pnpm --filter @cordpilot/db generate",
-    "db:migrate": "pnpm --filter @cordpilot/db migrate"
+    "db:migrate": "pnpm --filter @cordpilot/db migrate",
+    "api": "pnpm --filter @cordpilot/api start",
+    "mcp": "node apps/mcp/bin/cordpilot-mcp.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
