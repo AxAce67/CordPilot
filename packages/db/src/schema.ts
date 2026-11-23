@@ -21,7 +21,7 @@ export const moduleConfigs = pgTable(
   (t) => [primaryKey({ columns: [t.guildId, t.module] })],
 );
 
-export type OperationStatus = "planned" | "applied" | "failed" | "superseded";
+export type OperationStatus = "planned" | "applying" | "applied" | "failed" | "superseded";
 
 export const operations = pgTable(
   "operations",
@@ -33,11 +33,15 @@ export const operations = pgTable(
     kind: text("kind").notNull(),
     input: jsonb("input").notNull(),
     plan: jsonb("plan").notNull(),
+    preview: text("preview"),
+    before: jsonb("before"),
+    revertOf: uuid("revert_of"),
     status: text("status").$type<OperationStatus>().notNull().default("planned"),
     result: jsonb("result"),
     error: text("error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     appliedAt: timestamp("applied_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("operations_guild_created_idx").on(t.guildId, t.createdAt)],
 );

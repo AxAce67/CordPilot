@@ -1,9 +1,14 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   AccessDenied,
-  applyOperation,
+  getOperation,
+  revertOperation,
+  startApply,
+  waitForOperation,
   findMembers,
   getServerStructure,
+  inspectPermissions,
+  PermissionNameSchema,
   listBans,
   listEvents,
   listGuilds,
@@ -29,6 +34,25 @@ type ToolResult = { content: { type: "text"; text: string }[]; isError: boolean 
 const text = (t: string, isError = false): ToolResult => ({ content: [{ type: "text", text: t }], isError });
 const json = (v: unknown) => JSON.stringify(v, null, 2);
 const guildId = z.string().regex(/^\d{17,20}$/).describe("Discord server (guild) ID");
+
+const APPLY_WAIT_MS = 25_000;
+
+function describeOperation(op: Awaited<ReturnType<typeof getOperation>>): [string, boolean] {
+  const { done, total } = op.progress;
+  switch (op.status) {
+    case "applied":
+      return [[`${total}件の変更を適用しました。`, ...op.outputs].join("\n"), false];
+    case "applying":
+      return [`適用中です（${done}/${total}件完了）。Discordのレート制限で時間がかかっています。get_operation で進み具合を確認できます。`, false];
+    case "failed":
+      return [
+        [`${done}/${total}件適用したところで失敗しました: ${op.error}`, "途中までの変更はDiscordに反映済みです。revert_operation で元に戻せます。", ...op.outputs].join("\n"),
+        true,
+      ];
+    default:
+      return [`状態: ${op.status}`, false];
+  }
+}
 
 export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => void = console.error): McpServer {
   const server = new McpServer({ name: "cordpilot", version: "0.2.0" });
@@ -137,6 +161,26 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
   );
 
   server.registerTool(
+    "inspect_permissions",
+    {
+      title: "Inspect permissions",
+      description:
+        "Compute effective permissions the way Discord does (role permissions, then channel overwrites for @everyone, roles and the member). " +
+        "member/role + channel: what they can do there. member/role only: server-wide permissions and which channels they cannot see. " +
+        "channel only: who can view/send (or connect). permission only: which roles grant it server-wide.",
+      inputSchema: {
+        guild_id: guildId,
+        channel: z.string().optional().describe("Channel name or ID"),
+        role: z.string().optional().describe('Role name or ID, or "@everyone"'),
+        member: z.string().regex(/^\d{17,20}$/).optional().describe("User ID (see find_members)"),
+        permission: PermissionNameSchema.optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ guild_id, ...q }) => text(json(await inspectPermissions(ctx, actor, guild_id, q)))),
+  );
+
+  server.registerTool(
     "find_members",
     {
       title: "Find members",
@@ -183,19 +227,44 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
       annotations: { destructiveHint: true },
     },
     tool(async ({ operation_id }) => {
-      const r = await applyOperation(ctx, actor, operation_id);
-      if (r.status === "rejected")
-        return text(`適用しませんでした: ${r.reason}${r.preview ? `\n\n現在の差分:\n${r.preview}` : ""}`, true);
-      if (r.status === "failed") {
-        const failed = r.result.results.find((x) => !x.ok)!;
-        return text(
-          `${failed.index}件適用後、${failed.index + 1}件目で失敗しました: ${failed.error}\n` +
-            "途中までの変更はDiscordに反映済みです。get_server_structure で現状を確認してください。",
-          true,
-        );
-      }
-      const outputs = r.result.results.flatMap((x) => (x.output ? [x.output] : []));
-      return text([`${r.result.results.length}件の変更を適用しました。`, ...outputs].join("\n"));
+      const started = await startApply(ctx, actor, operation_id);
+      if (started.status === "rejected")
+        return text(`適用しませんでした: ${started.reason}${started.preview ? `\n\n現在の差分:\n${started.preview}` : ""}`, true);
+      return text(...describeOperation(await waitForOperation(ctx, actor, operation_id, APPLY_WAIT_MS)));
+    }),
+  );
+
+  server.registerTool(
+    "revert_operation",
+    {
+      title: "Revert an operation",
+      description:
+        "Plan (but do not apply) undoing an applied or partially failed operation: only what that operation changed is restored, " +
+        "later changes by others are left alone. Some things cannot be undone (kicks, deleted messages or emojis) and are listed. " +
+        "Show the preview and get confirmation before calling apply_changes with the returned operation_id.",
+      inputSchema: { operation_id: z.string().uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ operation_id }) => {
+      const r = await revertOperation(ctx, actor, operation_id);
+      const notes = r.notes.length ? `\n\n元に戻せないもの:\n${r.notes.map((n) => `- ${n}`).join("\n")}` : "";
+      if (!r.operationId || !r.plan) return text(`${r.preview}${notes}`);
+      return text(`${planned(r as Parameters<typeof planned>[0]).content[0]!.text}${notes}`);
+    }),
+  );
+
+  server.registerTool(
+    "get_operation",
+    {
+      title: "Get operation status",
+      description: "Status and progress of an operation (use it to follow an apply that is still running), with its preview and outputs.",
+      inputSchema: { operation_id: z.string().uuid() },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ operation_id }) => {
+      const op = await getOperation(ctx, actor, operation_id);
+      const [summary, isError] = describeOperation(op);
+      return text(`${summary}\n\n${op.preview ?? ""}`, isError);
     }),
   );
 

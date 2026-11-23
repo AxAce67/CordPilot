@@ -16,13 +16,15 @@ import {
   type APIUser,
   type RESTGetAPICurrentUserGuildsResult,
 } from "discord-api-types/v10";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 import { applyPlan, type ApplyResult } from "./apply";
 import { exportSpec, formatPlan } from "./format";
-import { has } from "./permissions";
+import { channelPermissions, describePermissions, guildPermissions, isAdministratorRole, whoCan, type Subject } from "./effective";
+import { has, type PermissionName } from "./permissions";
 import { normalizeChannelName } from "./plan/channels";
 import { buildActionPlan, buildMemberPlan, buildPlan, ServerActionsSchema, type MessageInfo, type ServerAction, type ServerResources, hasErrors, MemberActionsSchema, type Plan, type TargetMember } from "./plan";
 import { fetchSnapshot, type Snapshot } from "./snapshot";
+import { buildRevert } from "./revert";
 import { ServerSpecSchema } from "./spec";
 import { stableStringify } from "./util";
 
@@ -97,7 +99,7 @@ export async function getServerStructure(ctx: Ctx, actor: Actor, guildId: string
 }
 
 interface Planner {
-  build(ctx: Ctx, actor: Actor, guildId: string, input: unknown): Promise<{ plan: Plan; snap: Snapshot; input: unknown }>;
+  build(ctx: Ctx, actor: Actor, guildId: string, input: unknown): Promise<{ plan: Plan; snap: Snapshot; input: unknown; before: unknown }>;
 }
 
 const PLANNERS: Record<string, Planner> = {
@@ -105,14 +107,20 @@ const PLANNERS: Record<string, Planner> = {
     async build(ctx, actor, guildId, raw) {
       const spec = ServerSpecSchema.parse(raw);
       const snap = await loadSnapshot(ctx, actor, guildId);
-      return { plan: buildPlan(snap, spec), snap, input: spec };
+      return { plan: buildPlan(snap, spec), snap, input: spec, before: exportSpec(snap) };
     },
   },
   server_actions: {
     async build(ctx, actor, guildId, raw) {
       const actions = ServerActionsSchema.parse(raw);
       const snap = await loadSnapshot(ctx, actor, guildId);
-      return { plan: buildActionPlan(snap, await fetchResources(ctx.rest, snap, actions), actions), snap, input: actions };
+      const { icon, banner, splash } = snap.guild.raw;
+      return {
+        plan: buildActionPlan(snap, await fetchResources(ctx.rest, snap, actions), actions),
+        snap,
+        input: actions,
+        before: { icon, banner, splash },
+      };
     },
   },
   member_actions: {
@@ -121,7 +129,7 @@ const PLANNERS: Record<string, Planner> = {
       const snap = await loadSnapshot(ctx, actor, guildId);
       const targets = new Map<string, TargetMember>();
       for (const userId of new Set(actions.map((a) => a.user))) targets.set(userId, await fetchTarget(ctx.rest, guildId, userId));
-      return { plan: buildMemberPlan(snap, targets, actions), snap, input: actions };
+      return { plan: buildMemberPlan(snap, targets, actions), snap, input: actions, before: Object.fromEntries(targets) };
     },
   },
 };
@@ -207,7 +215,7 @@ async function fetchTarget(rest: REST, guildId: string, userId: string): Promise
   };
 }
 
-async function createOperation(ctx: Ctx, actor: Actor, guildId: string, kind: string, input: unknown) {
+async function createOperation(ctx: Ctx, actor: Actor, guildId: string, kind: string, input: unknown, revertOf?: string) {
   const built = await PLANNERS[kind]!.build(ctx, actor, guildId, input);
   const { plan } = built;
   const [op] = await ctx.db
@@ -219,10 +227,12 @@ async function createOperation(ctx: Ctx, actor: Actor, guildId: string, kind: st
       kind,
       input: built.input,
       plan,
+      preview: formatPlan(plan, built.snap),
+      revertOf: revertOf ?? null,
       status: plan.steps.length === 0 || hasErrors(plan) ? "superseded" : "planned",
     })
-    .returning({ id: operations.id });
-  return { operationId: op!.id, plan, preview: formatPlan(plan, built.snap) };
+    .returning({ id: operations.id, preview: operations.preview });
+  return { operationId: op!.id, plan, preview: op!.preview! };
 }
 
 export const planServerSpec = (ctx: Ctx, actor: Actor, guildId: string, spec: unknown) =>
@@ -239,36 +249,114 @@ export type ApplyOutcome =
   | { status: "failed"; result: ApplyResult; preview: string }
   | { status: "rejected"; reason: string; preview?: string };
 
-export async function applyOperation(ctx: Ctx, actor: Actor, operationId: string): Promise<ApplyOutcome> {
+const HEARTBEAT_MS = 30_000;
+const STALE_MS = 3 * 60_000;
+
+async function failStaleApplies(ctx: Ctx, guildId: string) {
+  await ctx.db
+    .update(operations)
+    .set({ status: "failed", error: "適用中に処理が停止しました。get_server_structure で現状を確認してください" })
+    .where(and(eq(operations.guildId, guildId), eq(operations.status, "applying"), lt(operations.updatedAt, new Date(Date.now() - STALE_MS))));
+}
+
+export type StartOutcome = { status: "started"; total: number; preview: string } | { status: "rejected"; reason: string; preview?: string };
+
+/** Validates the plan against the live server, then applies it in the background; progress is persisted per step. */
+export async function startApply(ctx: Ctx, actor: Actor, operationId: string): Promise<StartOutcome> {
   const op = await ctx.db.query.operations.findFirst({ where: eq(operations.id, operationId) });
   if (!op || op.actorUserId !== actor.userId) return { status: "rejected", reason: "操作が見つかりません" };
   if (op.status !== "planned") return { status: "rejected", reason: `この操作は適用できる状態ではありません (status: ${op.status})` };
+  await failStaleApplies(ctx, op.guildId);
+  const busy = await ctx.db.query.operations.findFirst({
+    where: and(eq(operations.guildId, op.guildId), eq(operations.status, "applying")),
+  });
+  if (busy) return { status: "rejected", reason: `このサーバーでは別の操作 (${busy.id}) を適用中です。終わってから再実行してください` };
 
-  const { plan: fresh, snap } = await PLANNERS[op.kind]!.build(ctx, actor, op.guildId, op.input);
-  const preview = formatPlan(fresh, snap);
-
+  const built = await PLANNERS[op.kind]!.build(ctx, actor, op.guildId, op.input);
+  const fresh = built.plan;
+  const preview = formatPlan(fresh, built.snap);
   // jsonb reorders object keys, so compare key-order-independently.
   if (stableStringify(fresh.steps) !== stableStringify((op.plan as Plan).steps)) {
     await ctx.db.update(operations).set({ status: "superseded" }).where(eq(operations.id, op.id));
-    return {
-      status: "rejected",
-      reason: "プレビュー後にサーバーの状態が変わったため中止しました。もう一度planしてください",
-      preview,
-    };
+    return { status: "rejected", reason: "プレビュー後にサーバーの状態が変わったため中止しました。もう一度planしてください", preview };
   }
   if (hasErrors(fresh)) return { status: "rejected", reason: "エラーがあるため適用できません", preview };
 
-  const result = await applyPlan(ctx.rest, fresh, { reason: `CordPilot operation ${op.id}`, notifyUserId: actor.userId });
-  await ctx.db
+  const claimed = await ctx.db
     .update(operations)
-    .set({
-      status: result.ok ? "applied" : "failed",
-      result,
-      error: result.results.find((r) => !r.ok)?.error ?? null,
-      appliedAt: new Date(),
-    })
-    .where(eq(operations.id, op.id));
-  return { status: result.ok ? "applied" : "failed", result, preview };
+    .set({ status: "applying", before: built.before, result: { ok: true, results: [] }, updatedAt: new Date() })
+    .where(and(eq(operations.id, op.id), eq(operations.status, "planned")))
+    .returning({ id: operations.id });
+  if (!claimed.length) return { status: "rejected", reason: "この操作はすでに適用が始まっています" };
+
+  const touch = (set: Partial<typeof operations.$inferInsert> = {}) =>
+    ctx.db.update(operations).set({ ...set, updatedAt: new Date() }).where(eq(operations.id, op.id));
+  const heartbeat = setInterval(() => void touch().catch(() => {}), HEARTBEAT_MS);
+  void applyPlan(ctx.rest, fresh, {
+    reason: `CordPilot operation ${op.id}`,
+    notifyUserId: actor.userId,
+    onProgress: (results) => touch({ result: { ok: true, results } }).then(() => {}),
+  })
+    .then((result) =>
+      touch({
+        status: result.ok ? "applied" : "failed",
+        result,
+        error: result.results.find((r) => !r.ok)?.error ?? null,
+        appliedAt: new Date(),
+      }),
+    )
+    .catch((e: unknown) => touch({ status: "failed", error: e instanceof Error ? e.message : String(e) }))
+    .finally(() => clearInterval(heartbeat));
+  return { status: "started", total: fresh.steps.length, preview };
+}
+
+export async function getOperation(ctx: Ctx, actor: Actor, operationId: string) {
+  const op = await ctx.db.query.operations.findFirst({ where: eq(operations.id, operationId) });
+  if (!op || op.actorUserId !== actor.userId) throw new AccessDenied("操作が見つかりません");
+  await failStaleApplies(ctx, op.guildId);
+  const fresh = (await ctx.db.query.operations.findFirst({ where: eq(operations.id, operationId) }))!;
+  const result = fresh.result as ApplyResult | null;
+  return {
+    id: fresh.id,
+    kind: fresh.kind,
+    status: fresh.status,
+    progress: { done: result?.results.filter((r) => r.ok).length ?? 0, total: (fresh.plan as Plan).steps.length },
+    outputs: result?.results.flatMap((r) => (r.output ? [r.output] : [])) ?? [],
+    error: fresh.error,
+    preview: fresh.preview,
+    revertOf: fresh.revertOf,
+    createdAt: fresh.createdAt,
+    appliedAt: fresh.appliedAt,
+  };
+}
+
+export async function waitForOperation(ctx: Ctx, actor: Actor, operationId: string, timeoutMs: number) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const op = await getOperation(ctx, actor, operationId);
+    if (op.status !== "applying" || Date.now() >= deadline) return op;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
+export async function applyOperation(ctx: Ctx, actor: Actor, operationId: string): Promise<ApplyOutcome> {
+  const started = await startApply(ctx, actor, operationId);
+  if (started.status === "rejected") return started;
+  await waitForOperation(ctx, actor, operationId, Number.POSITIVE_INFINITY);
+  const op = (await ctx.db.query.operations.findFirst({ where: eq(operations.id, operationId) }))!;
+  return { status: op.status === "applied" ? "applied" : "failed", result: op.result as ApplyResult, preview: started.preview };
+}
+
+export async function revertOperation(ctx: Ctx, actor: Actor, operationId: string) {
+  const op = await ctx.db.query.operations.findFirst({ where: eq(operations.id, operationId) });
+  if (!op || op.actorUserId !== actor.userId) throw new AccessDenied("操作が見つかりません");
+  if (op.status !== "applied" && op.status !== "failed") throw new AccessDenied(`適用済みの操作だけ元に戻せます (status: ${op.status})`);
+  if (!op.before || !op.result) throw new AccessDenied("この操作には適用前の状態が記録されていないため、元に戻せません");
+  const revert = buildRevert(op.kind, op.plan as Plan, op.result as ApplyResult, op.before);
+  const hasWork = Array.isArray(revert.input) ? revert.input.length > 0 : Object.keys(revert.input as object).length > 0;
+  if (!hasWork) return { operationId: null, plan: null, preview: "元に戻せる変更はありません。", notes: revert.notes };
+  const planned = await createOperation(ctx, actor, op.guildId, revert.kind, revert.input, op.id);
+  return { ...planned, notes: revert.notes };
 }
 
 export async function findMembers(ctx: Ctx, actor: Actor, guildId: string, query: string, limit = 10) {
@@ -364,6 +452,74 @@ export async function listMessages(ctx: Ctx, actor: Actor, guildId: string, chan
     pinned: m.pinned,
     content: m.content || null,
   }));
+}
+
+export interface InspectQuery {
+  channel?: string;
+  role?: string;
+  member?: string;
+  permission?: PermissionName;
+}
+
+export async function inspectPermissions(ctx: Ctx, actor: Actor, guildId: string, q: InspectQuery) {
+  const snap = await loadSnapshot(ctx, actor, guildId);
+  const channel = q.channel
+    ? snap.channels.find((c) => c.id === q.channel || c.name === q.channel || c.name === normalizeChannelName(q.channel!, c.type))
+    : undefined;
+  if (q.channel && !channel) throw new AccessDenied(`チャンネル「${q.channel}」が見つかりません`);
+  const role = q.role ? snap.roles.find((r) => r.id === q.role || r.name === q.role || (q.role === "@everyone" && r.id === guildId)) : undefined;
+  if (q.role && !role) throw new AccessDenied(`ロール「${q.role}」が見つかりません`);
+
+  let subject: Subject | undefined;
+  let who: string | undefined;
+  if (q.member) {
+    const m = (await ctx.rest.get(Routes.guildMember(guildId, q.member)).catch(() => null)) as APIGuildMember | null;
+    if (!m) throw new AccessDenied(`メンバー ${q.member} が見つかりません`);
+    subject = { userId: q.member, roleIds: m.roles };
+    who = m.user.username;
+  } else if (role) {
+    subject = { roleIds: role.id === guildId ? [] : [role.id] };
+    who = `ロール「${role.name}」のみを持つメンバー`;
+  }
+  const flag = q.permission ? PermissionFlagsBits[q.permission] : undefined;
+
+  if (subject && channel) {
+    const perms = channelPermissions(snap, subject, channel);
+    return {
+      subject: who,
+      channel: channel.name,
+      canView: has(perms, PermissionFlagsBits.ViewChannel),
+      ...(flag !== undefined ? { [q.permission!]: has(perms, flag) } : {}),
+      permissions: describePermissions(perms),
+    };
+  }
+  if (subject) {
+    const visible = snap.channels.filter((c) => c.type !== 4 && has(channelPermissions(snap, subject, c), PermissionFlagsBits.ViewChannel));
+    return {
+      subject: who,
+      serverPermissions: describePermissions(guildPermissions(snap, subject)),
+      ...(flag !== undefined ? { [q.permission!]: has(guildPermissions(snap, subject), flag) } : {}),
+      visibleChannels: visible.length,
+      hiddenChannels: snap.channels.filter((c) => c.type !== 4 && !visible.includes(c)).map((c) => c.name),
+    };
+  }
+  if (channel) {
+    const voice = channel.type === 2 || channel.type === 13;
+    return {
+      view: whoCan(snap, channel, PermissionFlagsBits.ViewChannel),
+      [voice ? "connect" : "send"]: whoCan(snap, channel, voice ? PermissionFlagsBits.Connect : PermissionFlagsBits.SendMessages),
+      ...(flag !== undefined ? { [q.permission!]: whoCan(snap, channel, flag) } : {}),
+    };
+  }
+  if (flag !== undefined) {
+    const granted = snap.roles.filter((r) => has(guildPermissions(snap, { roleIds: r.id === guildId ? [] : [r.id] }), flag));
+    return {
+      permission: q.permission,
+      roles: granted.filter((r) => !isAdministratorRole(snap, r.id)).map((r) => r.name),
+      administratorRoles: granted.filter((r) => isAdministratorRole(snap, r.id)).map((r) => r.name),
+    };
+  }
+  throw new AccessDenied("channel・role・member・permission のいずれかを指定してください");
 }
 
 export async function listBans(ctx: Ctx, actor: Actor, guildId: string) {

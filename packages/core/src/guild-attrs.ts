@@ -33,7 +33,7 @@ export const SYSTEM_MESSAGE_BITS = {
   joinReplies: 1 << 3,
 } as const;
 
-export const GUILD_API_KEYS = [...GUILD_ATTRS.map((a) => a.api), "system_channel_flags"];
+export const GUILD_API_KEYS = [...GUILD_ATTRS.map((a) => a.api), "system_channel_flags", "icon", "banner", "splash"];
 
 export function guildValue(attr: GuildAttr, raw: Record<string, unknown>): unknown {
   const v = raw[attr.api] ?? null;

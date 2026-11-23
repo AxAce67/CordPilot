@@ -32,7 +32,7 @@ const IMAGE_RULES = {
 export async function applyPlan(
   rest: REST,
   plan: Plan,
-  opts: { reason?: string; notifyUserId?: string | null } = {},
+  opts: { reason?: string; notifyUserId?: string | null; onProgress?: (results: StepResult[]) => Promise<void> } = {},
 ): Promise<ApplyResult> {
   const g = plan.guildId;
   const reason = opts.reason;
@@ -172,7 +172,7 @@ export async function applyPlan(
       }
       case "create_invite": {
         const invite = (await rest.post(Routes.channelInvites(step.channelId), { reason, body: step.body })) as APIInvite;
-        return { output: `招待リンク: https://discord.gg/${invite.code}` };
+        return { id: invite.code, output: `招待リンク: https://discord.gg/${invite.code}` };
       }
       case "delete_invite":
         await rest.delete(Routes.invite(step.code), { reason });
@@ -322,7 +322,7 @@ export async function applyPlan(
         return;
       case "create_template": {
         const t = (await rest.post(Routes.guildTemplates(g), { reason, body: step.body })) as { code: string };
-        return { output: `テンプレート: https://discord.new/${t.code}` };
+        return { id: t.code, output: `テンプレート: https://discord.new/${t.code}` };
       }
       case "sync_template":
         await rest.put(Routes.guildTemplate(g, step.code), { reason });
@@ -377,6 +377,7 @@ export async function applyPlan(
   for (const [index, step] of plan.steps.entries()) {
     try {
       results.push({ index, ok: true, ...(await run(step)) });
+      await opts.onProgress?.(results);
     } catch (e) {
       results.push({ index, ok: false, error: e instanceof Error ? e.message : String(e) });
       return { ok: false, results };
