@@ -56,6 +56,9 @@ importers:
       '@cordpilot/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@discordjs/rest':
+        specifier: ^2.6.3
+        version: 2.6.3
       discord.js:
         specifier: ^14.28.1
         version: 14.28.1
