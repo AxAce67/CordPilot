@@ -113,7 +113,11 @@ export type Step =
       channels: { channel: ChannelRef; description: string; emoji: string | null }[];
     }
   | { op: "update_onboarding"; enabled: boolean; mode: number; defaultChannels: ChannelRef[]; prompts: OnboardingPromptPlan[] }
-  | { op: "set_approval_mode"; mode: "always" | "auto" | "off"; from: "always" | "auto" | "off" };
+  | { op: "set_approval_mode"; mode: "always" | "auto" | "off"; from: "always" | "auto" | "off" }
+  | { op: "post_panel"; panelKey: string; channelId: string; body: ApiBody }
+  | { op: "update_panel"; panelKey: string; channelId: string; messageId: string; body: ApiBody }
+  | { op: "delete_panel_message"; panelKey: string; channelId: string; messageId: string }
+  | { op: "set_module_config"; module: string; config: unknown; summary: string[] };
 
 export interface Issue {
   level: "error" | "warning";

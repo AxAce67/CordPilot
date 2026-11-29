@@ -1,4 +1,4 @@
-import { boolean, index, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 // Snowflakes are text: they exceed Number.MAX_SAFE_INTEGER.
 
@@ -104,4 +104,35 @@ export const approvalSettings = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.guildId, t.userId] })],
+);
+
+export type TicketStatus = "open" | "closed" | "deleted";
+
+export const tickets = pgTable(
+  "tickets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guildId: text("guild_id").notNull(),
+    number: integer("number").notNull(),
+    typeKey: text("type_key").notNull(),
+    mode: text("mode").$type<"channel" | "thread">().notNull(),
+    channelId: text("channel_id").notNull(),
+    openerId: text("opener_id").notNull(),
+    claimedBy: text("claimed_by"),
+    status: text("status").$type<TicketStatus>().notNull().default("open"),
+    answers: jsonb("answers").$type<{ label: string; value: string }[]>().notNull().default([]),
+    controlMessageId: text("control_message_id"),
+    closeReason: text("close_reason"),
+    closedBy: text("closed_by"),
+    closeRequest: jsonb("close_request").$type<{ by: string; at: string; deadline: string; messageId: string }>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    deleteAt: timestamp("delete_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("tickets_guild_number_idx").on(t.guildId, t.number),
+    uniqueIndex("tickets_channel_idx").on(t.channelId),
+    index("tickets_guild_status_idx").on(t.guildId, t.status),
+  ],
 );

@@ -1,5 +1,6 @@
 import type { ApplyResult } from "./apply";
 import { CHANNEL_ATTRS } from "./channel-attrs";
+import { toTicketsInput, type TicketsConfig } from "./modules/tickets";
 import { GUILD_ATTRS } from "./guild-attrs";
 import type { TargetMember } from "./plan";
 import type { Plan } from "./plan/types";
@@ -261,6 +262,10 @@ function revertServerActions(plan: Plan, results: ApplyResult["results"], before
 }
 
 export function buildRevert(kind: string, plan: Plan, result: ApplyResult, before: unknown): Revert {
+  if (kind === "module_config") {
+    const prev = before as { module: string; config: TicketsConfig | null };
+    return { kind, input: { module: prev.module, config: prev.config ? toTicketsInput(prev.config) : null }, notes: [] };
+  }
   if (kind === "server_spec") return revertServerSpec(plan, result.results, before as ServerSpecInput);
   if (kind === "member_actions") return revertMemberActions(plan, result.results, before as Record<string, TargetMember>);
   return revertServerActions(plan, result.results, before as Record<string, string | null>);

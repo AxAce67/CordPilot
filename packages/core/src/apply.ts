@@ -32,12 +32,18 @@ const IMAGE_RULES = {
 export async function applyPlan(
   rest: REST,
   plan: Plan,
-  opts: { reason?: string; notifyUserId?: string | null; onProgress?: (results: StepResult[]) => Promise<void> } = {},
+  opts: {
+    reason?: string;
+    notifyUserId?: string | null;
+    onProgress?: (results: StepResult[]) => Promise<void>;
+    writeModuleConfig?: (module: string, config: unknown) => Promise<void>;
+  } = {},
 ): Promise<ApplyResult> {
   const g = plan.guildId;
   const reason = opts.reason;
   const newRoles = new Map<string, string>();
   const newChannels = new Map<string, string>();
+  const postedPanels = new Map<string, string>();
   const results: StepResult[] = [];
 
   const roleId = (r: RoleRef) => {
@@ -373,6 +379,24 @@ export async function applyPlan(
           body: { days: step.days, ...(step.roles.length ? { include_roles: step.roles } : {}), compute_prune_count: true },
         })) as { pruned: number | null };
         return { output: `${res.pruned ?? step.count}人を整理しました` };
+      }
+      case "post_panel": {
+        const m = (await rest.post(Routes.channelMessages(step.channelId), { body: step.body })) as { id: string };
+        postedPanels.set(step.panelKey, m.id);
+        return { id: m.id };
+      }
+      case "update_panel":
+        await rest.patch(Routes.channelMessage(step.channelId, step.messageId), { body: step.body });
+        return;
+      case "delete_panel_message":
+        await rest.delete(Routes.channelMessage(step.channelId, step.messageId)).catch(() => {});
+        return;
+      case "set_module_config": {
+        if (!opts.writeModuleConfig) throw new Error("設定を保存できません");
+        const config = step.config as { panels?: { key: string; messageId?: string }[] } | null;
+        for (const p of config?.panels ?? []) p.messageId = postedPanels.get(p.key) ?? p.messageId;
+        await opts.writeModuleConfig(step.module, config);
+        return;
       }
       case "reorder_channels":
         await rest.patch(Routes.guildChannels(g), {

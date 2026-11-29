@@ -6,6 +6,10 @@ import {
   MemberSelectorSchema,
   getApprovalMode,
   getOperation,
+  getTicketsConfig,
+  listTickets,
+  planTicketsSetup,
+  TicketsConfigSchema,
   setApprovalMode,
   revertOperation,
   startApply,
@@ -195,6 +199,44 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
       annotations: { readOnlyHint: true },
     },
     tool(async ({ guild_id, ...q }) => text(json(await inspectPermissions(ctx, actor, guild_id, q)))),
+  );
+
+  server.registerTool(
+    "get_tickets_config",
+    {
+      title: "Get ticket system config",
+      description: "Current ticket system configuration (null if not set up). Edit it and pass it to plan_tickets_setup.",
+      inputSchema: { guild_id: guildId },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ guild_id }) => text(json(await getTicketsConfig(ctx, actor, guild_id)))),
+  );
+
+  server.registerTool(
+    "plan_tickets_setup",
+    {
+      title: "Plan ticket system setup",
+      description:
+        "Compute (but do not apply) the ticket system configuration: ticket types (who handles them, channel or private-thread mode, " +
+        "intake form, limits, auto-close), panels posted in channels, and the log channel. The config is a full replacement; null removes it. " +
+        "Categories, channels and roles it refers to must exist: create them first with plan_server_changes " +
+        "(e.g. a category whose @everyone ViewChannel is denied, and a staff-only log channel). " +
+        "Show the preview and get confirmation before calling apply_changes.",
+      inputSchema: { guild_id: guildId, config: TicketsConfigSchema.nullable() },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ guild_id, config }) => planned(await planTicketsSetup(ctx, actor, guild_id, config))),
+  );
+
+  server.registerTool(
+    "list_tickets",
+    {
+      title: "List tickets",
+      description: "Tickets of a server (open by default).",
+      inputSchema: { guild_id: guildId, status: z.enum(["open", "closed", "all"]).default("open") },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ guild_id, status }) => text(json(await listTickets(ctx, actor, guild_id, status)))),
   );
 
   server.registerTool(

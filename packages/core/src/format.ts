@@ -270,6 +270,14 @@ export function formatPlan(plan: Plan, snap: Snapshot, opts: { compact?: boolean
         return [`- ピン留め解除 ${s.summary}`];
       case "set_approval_mode":
         return [`~ 承認モードの変更: ${s.from} → ${s.mode}`];
+      case "post_panel":
+        return [`+ パネルを投稿「${s.panelKey}」in #${channelNames.get(s.channelId) ?? s.channelId}`];
+      case "update_panel":
+        return [`~ パネルを更新「${s.panelKey}」in #${channelNames.get(s.channelId) ?? s.channelId}`];
+      case "delete_panel_message":
+        return [`- パネルを削除「${s.panelKey}」`];
+      case "set_module_config":
+        return [`~ ${s.module} の設定`, ...s.summary.map((x) => `      ${x}`)];
       case "reorder_channels":
         return s.groups.map((grp) => `↕ ${grp.label}の並び順: ${grp.channels.map(channelName).join(", ")}`);
     }

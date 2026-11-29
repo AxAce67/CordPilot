@@ -1,5 +1,5 @@
 import { DiscordAPIError, REST } from "@discordjs/rest";
-import { operations, type ApprovalMode, type Db } from "@cordpilot/db";
+import { guilds, moduleConfigs, operations, tickets, type ApprovalMode, type Db } from "@cordpilot/db";
 import { z } from "zod";
 import {
   PermissionFlagsBits,
@@ -28,6 +28,7 @@ import { fetchSnapshot, type Snapshot } from "./snapshot";
 import { approverOf, getApprovalMode, isLooser, markAwaiting, needsApproval, sendApprovalRequest, storeApprovalMode } from "./approval";
 import { expandSelectors, fetchAllBans, fetchAllMembers, selectMembers, targetsFromLists } from "./members-bulk";
 import { buildRevert } from "./revert";
+import { buildTicketsPlan, TICKET_MODULE, toTicketsInput, type TicketsConfig } from "./modules/tickets";
 import { serverStructure, type StructureOptions } from "./structure";
 import { ServerSpecSchema } from "./spec";
 import { stableStringify } from "./util";
@@ -134,6 +135,14 @@ const PLANNERS: Record<string, Planner> = {
       const from = await getApprovalMode(ctx, actor, guildId);
       const plan: Plan = { guildId, steps: mode === from ? [] : [{ op: "set_approval_mode", mode, from }], issues: [] };
       return { plan, snap, input: { mode }, before: { mode: from } };
+    },
+  },
+  module_config: {
+    async build(ctx, actor, guildId, raw) {
+      const { module, config } = z.object({ module: z.literal(TICKET_MODULE), config: z.unknown() }).parse(raw);
+      const snap = await loadSnapshot(ctx, actor, guildId);
+      const current = (await getModuleConfig(ctx, guildId, module)) as TicketsConfig | null;
+      return { plan: buildTicketsPlan(snap, config ?? null, current), snap, input: { module, config: config ?? null }, before: { module, config: current } };
     },
   },
   member_actions: {
@@ -346,6 +355,7 @@ export async function startApply(ctx: Ctx, actor: Actor, operationId: string, op
   void applyPlan(ctx.rest, fresh, {
     reason: `CordPilot operation ${op.id}`,
     notifyUserId: actor.userId,
+    writeModuleConfig: (module, config) => saveModuleConfig(ctx, op.guildId, module, config),
     onProgress: (results) => touch({ result: { ok: true, results } }).then(() => {}),
   })
     .then(async (result) => {
@@ -449,6 +459,53 @@ export async function decideApproval(ctx: Ctx, operationId: string, userId: stri
   const started = await startApply(ctx, actor, op.id, { approved: true });
   if (started.status !== "started") return { ok: false as const, message: started.status === "rejected" ? started.reason : "適用を開始できませんでした" };
   return { ok: true as const, status: "started" as const, message: `承認しました。${started.total}件を適用しています…`, actor };
+}
+
+export async function getModuleConfig(ctx: Ctx, guildId: string, module: string): Promise<unknown> {
+  const row = await ctx.db.query.moduleConfigs.findFirst({ where: and(eq(moduleConfigs.guildId, guildId), eq(moduleConfigs.module, module)) });
+  return row?.config ?? null;
+}
+
+async function saveModuleConfig(ctx: Ctx, guildId: string, module: string, config: unknown) {
+  if (config === null) {
+    await ctx.db.delete(moduleConfigs).where(and(eq(moduleConfigs.guildId, guildId), eq(moduleConfigs.module, module)));
+    return;
+  }
+  await ctx.db.insert(guilds).values({ id: guildId, name: guildId }).onConflictDoNothing();
+  const enabled = Boolean((config as { enabled?: boolean }).enabled);
+  await ctx.db
+    .insert(moduleConfigs)
+    .values({ guildId, module, enabled, config })
+    .onConflictDoUpdate({ target: [moduleConfigs.guildId, moduleConfigs.module], set: { enabled, config, updatedAt: new Date() } });
+}
+
+export const planTicketsSetup = (ctx: Ctx, actor: Actor, guildId: string, config: unknown) =>
+  createOperation(ctx, actor, guildId, "module_config", { module: TICKET_MODULE, config });
+
+export async function getTicketsConfig(ctx: Ctx, actor: Actor, guildId: string) {
+  await loadSnapshot(ctx, actor, guildId);
+  const config = (await getModuleConfig(ctx, guildId, TICKET_MODULE)) as TicketsConfig | null;
+  return config ? toTicketsInput(config) : null;
+}
+
+export async function listTickets(ctx: Ctx, actor: Actor, guildId: string, status: "open" | "closed" | "all" = "open") {
+  await loadSnapshot(ctx, actor, guildId);
+  const rows = await ctx.db
+    .select()
+    .from(tickets)
+    .where(status === "all" ? eq(tickets.guildId, guildId) : and(eq(tickets.guildId, guildId), eq(tickets.status, status)))
+    .orderBy(desc(tickets.createdAt))
+    .limit(100);
+  return rows.map((t) => ({
+    number: t.number,
+    type: t.typeKey,
+    status: t.status,
+    channelId: t.channelId,
+    openerId: t.openerId,
+    claimedBy: t.claimedBy,
+    createdAt: t.createdAt,
+    closedAt: t.closedAt,
+  }));
 }
 
 export async function revertOperation(ctx: Ctx, actor: Actor, operationId: string) {
