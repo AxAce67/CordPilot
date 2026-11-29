@@ -20,7 +20,7 @@ export async function handleApproval(core: Ctx, interaction: ButtonInteraction):
   }
   await finish(COLORS.brand, result.message);
   const op = await waitForOperation(core, result.actor, operationId, Number.POSITIVE_INFINITY);
-  if (op.status === "applied") await finish(COLORS.success, [`✅ ${op.progress.total}件を適用しました。`, ...op.outputs].join("\n"));
-  else await finish(COLORS.danger, `❌ ${op.progress.done}/${op.progress.total}件で失敗しました: ${op.error}`);
+  if (op.status === "applied") await finish(COLORS.success, [`${op.progress.total}件を適用しました。`, ...op.outputs].join("\n"));
+  else await finish(COLORS.danger, `${op.progress.done}/${op.progress.total}件で失敗しました: ${op.error}`);
   return true;
 }
