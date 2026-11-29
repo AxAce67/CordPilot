@@ -12,3 +12,4 @@ export * from "./approval";
 export * from "./structure";
 export * from "./members-bulk";
 export * from "./modules/tickets";
+export * from "./modules/ticket-stats";

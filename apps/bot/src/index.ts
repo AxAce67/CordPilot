@@ -9,6 +9,7 @@ import { handleTicketInteraction } from "./tickets/interactions";
 import { TicketRuntime } from "./tickets/runtime";
 
 const SWEEP_MS = 60_000;
+const PANEL_STATS_MS = 10 * 60_000;
 
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error("DISCORD_TOKEN が設定されていません");
@@ -32,6 +33,9 @@ client.on(Events.MessageCreate, (message) => ticketRuntime.noteActivity(message)
 client.on(Events.GuildMemberRemove, (member) => void ticketRuntime.onMemberLeave(member.guild.id, member.id).catch((e) => console.error(e)));
 client.on(Events.ChannelDelete, (channel) => void ticketRuntime.onChannelGone(channel.id).catch((e) => console.error(e)));
 client.on(Events.ThreadDelete, (thread) => void ticketRuntime.onChannelGone(thread.id).catch((e) => console.error(e)));
+client.on(Events.ThreadUpdate, (before, after) => {
+  if (!before.archived && after.archived) void ticketRuntime.onThreadArchived(after.id).catch((e) => console.error(e));
+});
 
 async function upsertGuild(g: Guild) {
   await db
@@ -45,6 +49,11 @@ client.once(Events.ClientReady, async (c) => {
   await registerCommands(c);
   await ticketRuntime.init();
   setInterval(() => void ticketRuntime.sweep().catch((e) => console.error("ticket sweep failed", e)), SWEEP_MS);
+  const refreshAllPanels = () => {
+    for (const id of c.guilds.cache.keys()) void ticketRuntime.refreshPanels(id).catch((e) => console.error("panel refresh failed", e));
+  };
+  refreshAllPanels();
+  setInterval(refreshAllPanels, PANEL_STATS_MS);
   const missing = [!caps.members && "Server Members", !caps.messageContent && "Message Content"].filter(Boolean);
   console.log(`logged in as ${c.user.tag} (${c.guilds.cache.size} servers)${missing.length ? ` — intents off: ${missing.join(", ")}` : ""}`);
 });

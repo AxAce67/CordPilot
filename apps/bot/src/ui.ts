@@ -1,18 +1,27 @@
-import { EmbedBuilder, MessageFlags, type APIEmbedField, type InteractionReplyOptions } from "discord.js";
+import { ContainerBuilder, MessageFlags, SeparatorBuilder, SeparatorSpacingSize, TextDisplayBuilder } from "discord.js";
 
-export const COLORS = { brand: 0x5865f2, success: 0x57f287, warning: 0xfee75c, danger: 0xed4245, muted: 0x99aab5 } as const;
+export const COLORS = {
+  brand: 0x5865f2,
+  success: 0x23a55a,
+  warning: 0xf0b232,
+  danger: 0xda373c,
+  muted: 0x80848e,
+  staff: 0x4e5058,
+} as const;
 export type Tone = keyof typeof COLORS;
 
-export function embed(tone: Tone, title: string, description?: string, fields: APIEmbedField[] = []) {
-  const e = new EmbedBuilder().setColor(COLORS[tone]).setTitle(title);
-  if (description) e.setDescription(description);
-  if (fields.length) e.addFields(fields);
-  return e;
+export const V2 = MessageFlags.IsComponentsV2;
+
+export const text = (content: string) => new TextDisplayBuilder().setContent(content);
+export const divider = () => new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small);
+
+export function notice(tone: Tone, content: string) {
+  return new ContainerBuilder().setAccentColor(COLORS[tone]).addTextDisplayComponents(text(content));
 }
 
-export function ephemeral(tone: Tone, text: string): InteractionReplyOptions & { flags: MessageFlags.Ephemeral } {
-  const icon = { brand: "ℹ️", success: "✅", warning: "⚠️", danger: "❌", muted: "ℹ️" }[tone];
-  return { embeds: [new EmbedBuilder().setColor(COLORS[tone]).setDescription(`${icon} ${text}`)], flags: MessageFlags.Ephemeral };
+export function ephemeral(tone: Tone, content: string) {
+  return { components: [notice(tone, content)], flags: MessageFlags.Ephemeral | V2 } as const;
 }
 
 export const relativeTime = (date: Date) => `<t:${Math.floor(date.getTime() / 1000)}:R>`;
+export const shortTime = (date: Date) => `<t:${Math.floor(date.getTime() / 1000)}:f>`;

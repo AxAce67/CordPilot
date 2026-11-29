@@ -7,6 +7,7 @@ import {
   getApprovalMode,
   getOperation,
   getTicketsConfig,
+  getTicketStats,
   listTickets,
   planTicketsSetup,
   TicketsConfigSchema,
@@ -226,6 +227,17 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
       annotations: { readOnlyHint: true },
     },
     tool(async ({ guild_id, config }) => planned(await planTicketsSetup(ctx, actor, guild_id, config))),
+  );
+
+  server.registerTool(
+    "get_ticket_stats",
+    {
+      title: "Ticket statistics",
+      description: "Ticket counts, average first reply time, average time to resolve and average rating over the last N days.",
+      inputSchema: { guild_id: guildId, days: z.number().int().min(1).max(365).default(30) },
+      annotations: { readOnlyHint: true },
+    },
+    tool(async ({ guild_id, days }) => text(json(await getTicketStats(ctx, actor, guild_id, days)))),
   );
 
   server.registerTool(

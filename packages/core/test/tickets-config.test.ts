@@ -14,7 +14,7 @@ const snap = {
 const input = {
   logChannel: "ticket-log",
   types: [
-    { key: "support", label: "質問", emoji: "❓", category: "サポート", staffRoles: ["Staff"] },
+    { key: "support", label: "質問", category: "サポート", staffRoles: ["Staff"] },
     { key: "bug", label: "不具合報告", category: "サポート", staffRoles: ["Staff"], form: [{ label: "OS", style: "short" }] },
   ],
   panels: [{ key: "main", channel: "お問い合わせ", title: "お問い合わせ", types: ["support", "bug"] }],
@@ -33,8 +33,13 @@ describe("ticket system config", () => {
     expect(p.steps.map((s) => s.op)).toEqual(["post_panel", "set_module_config"]);
     const config = applied(p);
     expect(config).toMatchObject({ language: "ja", logChannelId: id(402), types: [{ categoryId: id(400), staffRoleIds: [id(300)] }, {}] });
-    const body = (p.steps[0] as unknown as { body: { components: { components: { custom_id: string }[] }[] } }).body;
-    expect(body.components[0]!.components.map((c) => c.custom_id)).toEqual(["tk:open:main:support", "tk:open:main:bug"]);
+    type Node = { type: number; components?: Node[]; custom_id?: string; content?: string };
+    const body = (p.steps[0] as unknown as { body: { flags: number; components: Node[] } }).body;
+    expect(body.flags).toBe(1 << 15);
+    const container = body.components[0]!;
+    const buttons = container.components!.find((c) => c.type === 1)!.components!;
+    expect(buttons.map((c) => c.custom_id)).toEqual(["tk:open:main:support", "tk:open:main:bug"]);
+    expect(JSON.stringify(container)).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
   it("plans nothing when re-applied, and updates only the panel that changed", () => {
@@ -45,6 +50,8 @@ describe("ticket system config", () => {
     expect(retitled.steps.map((s) => s.op)).toEqual(["update_panel", "set_module_config"]);
     const moved = buildTicketsPlan(snap, { ...input, panels: [{ ...input.panels[0]!, channel: "ticket-log" }] }, current);
     expect(moved.steps.map((s) => s.op)).toEqual(["delete_panel_message", "post_panel", "set_module_config"]);
+    const legacy = { ...current, panels: current.panels.map((p) => ({ ...p, format: undefined })) };
+    expect(buildTicketsPlan(snap, input, legacy).steps.map((s) => s.op)).toEqual(["delete_panel_message", "post_panel", "set_module_config"]);
   });
 
   it("validates references and Discord limits", () => {

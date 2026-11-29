@@ -39,13 +39,17 @@ export function isStaff(memberRoleIds: string[], memberPermissions: bigint, type
   return Boolean(type?.staffRoleIds.some((id) => memberRoleIds.includes(id)));
 }
 
+const ACTIONS = ["claim", "unclaim", "close", "closeRequest", "reopen", "delete", "transcript", "resolved", "notYet", "closeForm", "priority", "comment", "commentForm"] as const;
+export type TicketActionName = (typeof ACTIONS)[number];
+
 export type TicketAction =
   | { kind: "open"; panel: string; type: string }
   | { kind: "select"; panel: string }
   | { kind: "form"; panel: string; type: string }
-  | { kind: "ticket"; action: "claim" | "unclaim" | "close" | "closeRequest" | "reopen" | "delete" | "transcript" | "resolved" | "notYet" | "closeForm"; ticketId: string };
+  | { kind: "rate"; ticketId: string; rating: number }
+  | { kind: "ticket"; action: TicketActionName; ticketId: string };
 
-const TICKET_ACTIONS = new Set(["claim", "unclaim", "close", "closeRequest", "reopen", "delete", "transcript", "resolved", "notYet", "closeForm"]);
+const TICKET_ACTIONS = new Set<string>(ACTIONS);
 
 export function parseCustomId(customId: string): TicketAction | undefined {
   const [prefix, kind, a, b] = customId.split(":");
@@ -53,11 +57,12 @@ export function parseCustomId(customId: string): TicketAction | undefined {
   if (kind === "open" && a && b) return { kind, panel: a, type: b };
   if (kind === "select" && a) return { kind, panel: a };
   if (kind === "form" && a && b) return { kind, panel: a, type: b };
+  if (kind === "rate" && a && /^[1-5]$/.test(b ?? "")) return { kind, ticketId: a, rating: Number(b) };
   if (TICKET_ACTIONS.has(kind) && a) return { kind: "ticket", action: kind as never, ticketId: a };
   return undefined;
 }
 
 export const customId = {
   form: (panel: string, type: string) => `tk:form:${panel}:${type}`,
-  ticket: (action: Extract<TicketAction, { kind: "ticket" }>["action"], ticketId: string) => `tk:${action}:${ticketId}`,
+  ticket: (action: TicketActionName, ticketId: string) => `tk:${action}:${ticketId}`,
 };

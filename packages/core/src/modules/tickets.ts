@@ -1,5 +1,6 @@
 import { ChannelType, PermissionFlagsBits } from "discord-api-types/v10";
 import { z } from "zod";
+import { checkMediaUrl } from "../media";
 import { PlanContext } from "../plan/context";
 import type { ApiBody, Plan, Step } from "../plan/types";
 import type { Snapshot } from "../snapshot";
@@ -35,6 +36,7 @@ const TicketTypeSchema = z.object({
   deleteAfterHours: z.number().int().min(0).max(720).default(24).describe("Delete closed tickets after this many hours, 0 = immediately"),
   closeRequestHours: z.number().int().min(1).max(168).default(24),
   welcomeMessage: z.string().max(1000).optional().describe("Shown at the top of new tickets"),
+  rating: z.boolean().default(true).describe("Ask the opener for a 1-5 rating by DM when closed"),
 });
 
 const PanelSchema = z.object({
@@ -45,6 +47,8 @@ const PanelSchema = z.object({
   color: Color.optional(),
   style: z.enum(["buttons", "select"]).default("buttons").describe("buttons (up to 5 types) or a select menu (up to 25)"),
   types: z.array(Key).min(1).max(25),
+  image: z.string().optional().describe("https banner image URL"),
+  showStats: z.boolean().default(false).describe("Show open tickets and average first reply time on the panel"),
 });
 
 export const TicketsConfigSchema = z.object({
@@ -65,6 +69,7 @@ export interface StoredPanel extends Omit<z.infer<typeof PanelSchema>, "channel"
   channelId: string;
   messageId?: string;
   rendered?: string;
+  format?: 2;
 }
 export interface TicketsConfig {
   enabled: boolean;
@@ -76,41 +81,73 @@ export interface TicketsConfig {
 
 export const TICKET_MODULE = "tickets";
 
-export function panelMessage(panel: StoredPanel, types: StoredTicketType[]): ApiBody {
+export const COMPONENTS_V2 = 1 << 15;
+
+export function formatDuration(ms: number, lang: "ja" | "en"): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  if (minutes < 60) return lang === "ja" ? `${minutes}分` : `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours < 24) return lang === "ja" ? `${hours}時間${rest ? `${rest}分` : ""}` : `${hours}h${rest ? ` ${rest}m` : ""}`;
+  const days = Math.floor(hours / 24);
+  return lang === "ja" ? `${days}日${hours % 24 ? `${hours % 24}時間` : ""}` : `${days}d${hours % 24 ? ` ${hours % 24}h` : ""}`;
+}
+
+export interface PanelExtras {
+  lang: "ja" | "en";
+  iconUrl?: string | null;
+  stats?: { open: number; avgFirstResponseMs: number | null };
+}
+
+export function panelMessage(panel: StoredPanel, types: StoredTicketType[], extras: PanelExtras): ApiBody {
   const list = panel.types.flatMap((k) => types.find((t) => t.key === k) ?? []);
+  const ja = extras.lang === "ja";
   const emoji = (e?: string) => (e ? { emoji: { name: e } } : {});
-  const components =
+  const head = { type: 10, content: `## ${panel.title}${panel.description ? `\n${panel.description}` : ""}` };
+  const separator = { type: 14, divider: true, spacing: 1 };
+  const action =
     panel.style === "select"
-      ? [
-          {
-            type: 1,
-            components: [
-              {
-                type: 3,
-                custom_id: `tk:select:${panel.key}`,
-                placeholder: list.length ? "…" : undefined,
-                options: list.map((t) => ({ label: t.label, value: t.key, ...(t.description ? { description: t.description } : {}), ...emoji(t.emoji) })),
-              },
-            ],
-          },
-        ]
-      : [
-          {
-            type: 1,
-            components: list.map((t) => ({ type: 2, style: 1, label: t.label, custom_id: `tk:open:${panel.key}:${t.key}`, ...emoji(t.emoji) })),
-          },
-        ];
+      ? {
+          type: 1,
+          components: [
+            {
+              type: 3,
+              custom_id: `tk:select:${panel.key}`,
+              placeholder: ja ? "お問い合わせの種類を選んでください" : "Choose a topic",
+              options: list.map((t) => ({ label: t.label, value: t.key, ...(t.description ? { description: t.description } : {}), ...emoji(t.emoji) })),
+            },
+          ],
+        }
+      : { type: 1, components: list.map((t) => ({ type: 2, style: 1, label: t.label, custom_id: `tk:open:${panel.key}:${t.key}`, ...emoji(t.emoji) })) };
+  const stats = extras.stats && [
+    ja ? `対応中 ${extras.stats.open}件` : `${extras.stats.open} open`,
+    ...(extras.stats.avgFirstResponseMs !== null
+      ? [ja ? `平均の初回返信 ${formatDuration(extras.stats.avgFirstResponseMs, "ja")}` : `Avg first reply ${formatDuration(extras.stats.avgFirstResponseMs, "en")}`]
+      : []),
+  ];
   return {
-    embeds: [
+    flags: COMPONENTS_V2,
+    allowed_mentions: { parse: [] },
+    components: [
       {
-        title: panel.title,
-        ...(panel.description ? { description: panel.description } : {}),
-        color: panel.color ? Number.parseInt(panel.color.replace("#", ""), 16) : 0x5865f2,
+        type: 17,
+        accent_color: panel.color ? Number.parseInt(panel.color.replace("#", ""), 16) : 0x5865f2,
+        components: [
+          extras.iconUrl ? { type: 9, components: [head], accessory: { type: 11, media: { url: extras.iconUrl } } } : head,
+          ...(panel.image ? [{ type: 12, items: [{ media: { url: panel.image } }] }] : []),
+          separator,
+          { type: 10, content: list.map((t) => `**${t.label}**${t.description ? `\n${t.description}` : ""}`).join("\n") },
+          separator,
+          action,
+          ...(stats ? [{ type: 10, content: `-# ${stats.join(" ・ ")}` }] : []),
+        ],
       },
     ],
-    components,
   };
 }
+
+export const guildIconUrl = (guildId: string, hash: unknown) =>
+  typeof hash === "string" && hash ? `https://cdn.discordapp.com/icons/${guildId}/${hash}.${hash.startsWith("a_") ? "gif" : "png"}?size=128` : null;
 
 export function toTicketsInput(config: TicketsConfig): TicketsConfigInput {
   return {
@@ -123,7 +160,7 @@ export function toTicketsInput(config: TicketsConfig): TicketsConfigInput {
       ...(parentChannelId ? { parentChannel: parentChannelId } : {}),
       staffRoles: staffRoleIds,
     })),
-    panels: config.panels.map(({ channelId, messageId: _m, rendered: _r, ...p }) => ({ ...p, channel: channelId })),
+    panels: config.panels.map(({ channelId, messageId: _m, rendered: _r, format: _f, ...p }) => ({ ...p, channel: channelId })),
   };
 }
 
@@ -173,7 +210,9 @@ export function buildTicketsPlan(snap: Snapshot, rawInput: unknown, current: Tic
     panelKeys.add(p.key);
     for (const k of p.types) if (!keys.has(k)) ctx.error(`${label}: 種類「${k}」が定義されていません`);
     if (p.style === "buttons" && p.types.length > 5) ctx.error(`${label}: ボタンは5個までです。style を select にしてください`);
-    return { ...p, channelId: channel(ref, TEXT, `${label}のチャンネル`) ?? "" };
+    const imageProblem = p.image ? checkMediaUrl(p.image) : undefined;
+    if (imageProblem) ctx.error(`${label}: ${imageProblem}`);
+    return { ...p, channelId: channel(ref, TEXT, `${label}のチャンネル`) ?? "", format: 2 as const };
   });
 
   const config: TicketsConfig = {
@@ -186,10 +225,11 @@ export function buildTicketsPlan(snap: Snapshot, rawInput: unknown, current: Tic
   if (!config.logChannelId) ctx.warn("ログチャンネルがないため、作成・クローズの記録と会話記録はログに残りません");
 
   for (const panel of panels) {
-    const body = panelMessage(panel, types);
+    const body = panelMessage(panel, types, { lang: config.language, iconUrl: guildIconUrl(snap.guild.id, snap.guild.raw.icon) });
     panel.rendered = stableStringify(body);
     const prev = current?.panels.find((p) => p.key === panel.key);
-    if (prev?.messageId && prev.channelId === panel.channelId) {
+    // Discord cannot turn an existing message into a Components V2 message, so old panels are reposted.
+    if (prev?.messageId && prev.channelId === panel.channelId && prev.format === 2) {
       panel.messageId = prev.messageId;
       if (prev.rendered !== panel.rendered)
         steps.push({ op: "update_panel", panelKey: panel.key, channelId: panel.channelId, messageId: prev.messageId, body });

@@ -28,7 +28,8 @@ import { fetchSnapshot, type Snapshot } from "./snapshot";
 import { approverOf, getApprovalMode, isLooser, markAwaiting, needsApproval, sendApprovalRequest, storeApprovalMode } from "./approval";
 import { expandSelectors, fetchAllBans, fetchAllMembers, selectMembers, targetsFromLists } from "./members-bulk";
 import { buildRevert } from "./revert";
-import { buildTicketsPlan, TICKET_MODULE, toTicketsInput, type TicketsConfig } from "./modules/tickets";
+import { ticketStats } from "./modules/ticket-stats";
+import { buildTicketsPlan, formatDuration, TICKET_MODULE, toTicketsInput, type TicketsConfig } from "./modules/tickets";
 import { serverStructure, type StructureOptions } from "./structure";
 import { ServerSpecSchema } from "./spec";
 import { stableStringify } from "./util";
@@ -506,6 +507,13 @@ export async function listTickets(ctx: Ctx, actor: Actor, guildId: string, statu
     createdAt: t.createdAt,
     closedAt: t.closedAt,
   }));
+}
+
+export async function getTicketStats(ctx: Ctx, actor: Actor, guildId: string, days = 30) {
+  await loadSnapshot(ctx, actor, guildId);
+  const stats = await ticketStats(ctx.db, guildId, days);
+  const fmt = (ms: number | null) => (ms === null ? null : formatDuration(ms, "ja"));
+  return { ...stats, avgFirstResponse: fmt(stats.avgFirstResponseMs), avgResolution: fmt(stats.avgResolutionMs) };
 }
 
 export async function revertOperation(ctx: Ctx, actor: Actor, operationId: string) {

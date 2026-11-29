@@ -1,14 +1,12 @@
-import { TICKET_MODULE, type StoredTicketType, type TicketsConfig } from "@cordpilot/core";
+import { panelMessage, ticketStats, TICKET_MODULE, type StoredTicketType, type TicketsConfig } from "@cordpilot/core";
 import { moduleConfigs, tickets, type Db } from "@cordpilot/db";
 import {
-  ActionRowBuilder,
   AttachmentBuilder,
-  ButtonBuilder,
-  ButtonStyle,
   CategoryChannel,
   ChannelType,
   OverwriteType,
   PermissionFlagsBits,
+  Routes,
   TextChannel,
   ThreadChannel,
   type Client,
@@ -19,25 +17,39 @@ import {
 } from "discord.js";
 import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
 import { t, type Lang } from "../i18n";
-import { embed, relativeTime } from "../ui";
-import { channelName, channelOverwrites, customId, isStaff, TICKET_MEMBER_ALLOW, ticketLabel } from "./logic";
+import { text, V2 } from "../ui";
+import { channelName, channelOverwrites, isStaff, TICKET_MEMBER_ALLOW, ticketLabel } from "./logic";
 import { renderTranscript, type TranscriptMessage } from "./transcript";
+import { closedDmView, closedView, closeRequestView, logCardView, staffView, ticketView } from "./views";
 
 export type Ticket = typeof tickets.$inferSelect;
 type TicketChannel = TextChannel | ThreadChannel;
 
 export class UserFacingError extends Error {}
 
+interface OpenInfo {
+  id: string;
+  guildId: string;
+  typeKey: string;
+  openerId: string;
+  responded: boolean;
+}
+
 const CATEGORY_LIMIT = 50;
 const CONFIG_TTL_MS = 15_000;
 const ACTIVITY_THROTTLE_MS = 60_000;
 const MAX_TRANSCRIPT_MESSAGES = 5000;
+const PANEL_REFRESH_DELAY_MS = 30_000;
+
+const permissionName = (flag: bigint) => Object.entries(PermissionFlagsBits).find(([, v]) => v === flag)![0];
+export const memberAllow = () => Object.fromEntries(TICKET_MEMBER_ALLOW.map((p) => [permissionName(p), true]));
 
 export class TicketRuntime {
   private configs = new Map<string, { at: number; config: TicketsConfig | null }>();
   private creating = new Set<string>();
-  private openChannels = new Set<string>();
+  private open = new Map<string, OpenInfo>();
   private lastActivity = new Map<string, number>();
+  private panelTimers = new Map<string, NodeJS.Timeout>();
 
   constructor(
     private client: Client,
@@ -46,8 +58,18 @@ export class TicketRuntime {
   ) {}
 
   async init() {
-    const rows = await this.db.select({ channelId: tickets.channelId }).from(tickets).where(eq(tickets.status, "open"));
-    for (const r of rows) this.openChannels.add(r.channelId);
+    const rows = await this.db.select().from(tickets).where(eq(tickets.status, "open"));
+    for (const r of rows) this.track(r);
+  }
+
+  private track(ticket: Ticket) {
+    this.open.set(ticket.channelId, {
+      id: ticket.id,
+      guildId: ticket.guildId,
+      typeKey: ticket.typeKey,
+      openerId: ticket.openerId,
+      responded: Boolean(ticket.firstResponseAt),
+    });
   }
 
   async config(guildId: string): Promise<TicketsConfig | null> {
@@ -60,6 +82,9 @@ export class TicketRuntime {
     this.configs.set(guildId, { at: Date.now(), config });
     return config;
   }
+
+  typeOf = (config: TicketsConfig | null, ticket: Ticket) => config?.types.find((x) => x.key === ticket.typeKey);
+  langOf = (config: TicketsConfig | null): Lang => config?.language ?? "ja";
 
   async byId(id: string) {
     return /^[0-9a-f-]{36}$/.test(id) ? this.db.query.tickets.findFirst({ where: eq(tickets.id, id) }) : undefined;
@@ -77,8 +102,7 @@ export class TicketRuntime {
   }
 
   staff(member: GuildMember, config: TicketsConfig | null, ticket: Ticket) {
-    const type = config?.types.find((x) => x.key === ticket.typeKey);
-    return isStaff([...member.roles.cache.keys()], member.permissions.bitfield, type);
+    return isStaff([...member.roles.cache.keys()], member.permissions.bitfield, this.typeOf(config, ticket));
   }
 
   lockKey = (guildId: string, userId: string) => `${guildId}:${userId}`;
@@ -93,21 +117,20 @@ export class TicketRuntime {
     this.creating.delete(key);
   }
 
-  private missing(member: GuildMember, channel: TextChannel | CategoryChannel, perms: [bigint, string][]) {
-    const have = member.permissionsIn(channel);
-    return perms.filter(([flag]) => !have.has(flag as PermissionResolvable)).map(([, name]) => name);
+  private async update(ticket: Ticket, set: Partial<typeof tickets.$inferInsert>): Promise<Ticket> {
+    const [row] = await this.db.update(tickets).set(set).where(eq(tickets.id, ticket.id)).returning();
+    return row!;
   }
 
   async create(guild: Guild, member: GuildMember, config: TicketsConfig, type: StoredTicketType, answers: { label: string; value: string }[]) {
     const me = await guild.members.fetchMe();
     const lang = config.language;
     const place = await guild.channels.fetch(type.categoryId ?? type.parentChannelId ?? "").catch(() => null);
-    if (type.mode === "channel" && !(place instanceof CategoryChannel)) throw new UserFacingError(t(lang, "missingPlace", { place: type.categoryId ?? "?" }));
-    if (type.mode === "thread" && !(place instanceof TextChannel)) throw new UserFacingError(t(lang, "missingPlace", { place: type.parentChannelId ?? "?" }));
-    const missing = this.missing(me, place as TextChannel | CategoryChannel, [
+    const valid = type.mode === "channel" ? place instanceof CategoryChannel : place instanceof TextChannel;
+    if (!valid) throw new UserFacingError(t(lang, "missingPlace"));
+    const need: [bigint, string][] = [
       [PermissionFlagsBits.ViewChannel, "View Channel"],
       [PermissionFlagsBits.SendMessages, "Send Messages"],
-      [PermissionFlagsBits.EmbedLinks, "Embed Links"],
       ...(type.mode === "channel"
         ? ([
             [PermissionFlagsBits.ManageChannels, "Manage Channels"],
@@ -118,12 +141,15 @@ export class TicketRuntime {
             [PermissionFlagsBits.SendMessagesInThreads, "Send Messages in Threads"],
             [PermissionFlagsBits.ManageThreads, "Manage Threads"],
           ] as [bigint, string][])),
-    ]);
+    ];
+    const have = me.permissionsIn(place as TextChannel | CategoryChannel);
+    const missing = need.filter(([flag]) => !have.has(flag as PermissionResolvable)).map(([, name]) => name);
     if (missing.length) throw new UserFacingError(t(lang, "missingPerms", { perms: missing.join(", ") }));
 
-    const ticket = await this.reserve(guild.id, member.id, type, answers);
+    let ticket = await this.reserve(guild.id, member.id, type, answers);
     try {
       const name = channelName(type, ticket.number, member.user.username);
+      const reason = `CordPilot ticket ${ticketLabel(ticket.number)}`;
       const channel: TicketChannel =
         type.mode === "channel"
           ? await guild.channels.create({
@@ -132,21 +158,28 @@ export class TicketRuntime {
               parent: await this.roomIn(place as CategoryChannel),
               permissionOverwrites: channelOverwrites(guild.id, me.id, member.id, type),
               topic: `${ticketLabel(ticket.number)} ${type.label}`,
-              reason: `CordPilot ticket ${ticketLabel(ticket.number)}`,
+              reason,
             })
-          : await (place as TextChannel).threads.create({ name, type: ChannelType.PrivateThread, invitable: false, reason: `CordPilot ticket ${ticketLabel(ticket.number)}` });
+          : await (place as TextChannel).threads.create({ name, type: ChannelType.PrivateThread, invitable: false, reason });
       if (channel instanceof ThreadChannel) await channel.members.add(member.id);
-      const opened = { ...ticket, channelId: channel.id };
+      ticket = await this.update(ticket, { channelId: channel.id });
+
+      const pings = [...(type.pingStaff ? type.staffRoleIds.map((r) => `<@&${r}>`) : []), `<@${member.id}>`].join(" ");
       const control = await channel.send({
-        content: [type.pingStaff ? type.staffRoleIds.map((r) => `<@&${r}>`).join(" ") : "", `<@${member.id}>`].filter(Boolean).join(" "),
+        flags: V2,
+        components: [text(pings), ticketView(ticket, type, lang, member.displayAvatarURL({ size: 128 }))],
         allowedMentions: { roles: type.pingStaff ? type.staffRoleIds : [], users: [member.id] },
-        ...this.controlMessage(opened, type, lang),
       });
-      await this.db.update(tickets).set({ channelId: channel.id, controlMessageId: control.id }).where(eq(tickets.id, ticket.id));
-      this.openChannels.add(channel.id);
-      await this.log(guild, config, t(lang, "logCreated", { ticket: `<#${channel.id}>`, user: `<@${member.id}>`, type: type.label }), "brand");
+      const staffPanel = await channel.send({ flags: V2, components: [staffView(ticket, lang)], allowedMentions: { parse: [] } });
+      ticket = await this.update(ticket, { controlMessageId: control.id, staffMessageId: staffPanel.id });
+      const card = await this.postCard(guild, config, ticket);
+      if (card) ticket = await this.update(ticket, { logMessageId: card });
+      this.track(ticket);
+      this.schedulePanelRefresh(guild.id);
       return channel;
     } catch (e) {
+      const channel = await this.channelOf(ticket);
+      await channel?.delete("CordPilot ticket creation failed").catch(() => {});
       await this.db.delete(tickets).where(eq(tickets.id, ticket.id));
       throw e;
     }
@@ -165,7 +198,8 @@ export class TicketRuntime {
           .returning();
         return row!;
       } catch (e) {
-        if (attempt >= 3 || !String((e as { code?: string }).code ?? (e as { cause?: { code?: string } }).cause?.code).includes("23505")) throw e;
+        const code = (e as { code?: string; cause?: { code?: string } }).code ?? (e as { cause?: { code?: string } }).cause?.code;
+        if (attempt >= 3 || code !== "23505") throw e;
       }
     }
   }
@@ -190,117 +224,116 @@ export class TicketRuntime {
     return category;
   }
 
-  controlMessage(ticket: Ticket, type: StoredTicketType | undefined, lang: Lang) {
-    const e = embed(
-      "brand",
-      `${ticketLabel(ticket.number)}  ${type?.emoji ? `${type.emoji} ` : ""}${type?.label ?? ticket.typeKey}`,
-      type?.welcomeMessage ?? t(lang, "welcomeDefault"),
-      [
-        { name: t(lang, "openedBy"), value: `<@${ticket.openerId}>`, inline: true },
-        { name: t(lang, "claimedBy"), value: ticket.claimedBy ? `<@${ticket.claimedBy}>` : t(lang, "unclaimed"), inline: true },
-        ...ticket.answers.map((a) => ({ name: a.label, value: a.value.slice(0, 1024) || "—" })),
-      ],
-    );
-    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      ticket.claimedBy
-        ? new ButtonBuilder().setCustomId(customId.ticket("unclaim", ticket.id)).setLabel(t(lang, "unclaim")).setEmoji("↩️").setStyle(ButtonStyle.Secondary)
-        : new ButtonBuilder().setCustomId(customId.ticket("claim", ticket.id)).setLabel(t(lang, "claim")).setEmoji("🙋").setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setCustomId(customId.ticket("closeRequest", ticket.id)).setLabel(t(lang, "closeRequest")).setEmoji("✅").setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(customId.ticket("close", ticket.id)).setLabel(t(lang, "close")).setEmoji("🔒").setStyle(ButtonStyle.Danger),
-    );
-    return { embeds: [e], components: [row] };
-  }
-
   async channelOf(ticket: Ticket): Promise<TicketChannel | null> {
+    if (ticket.channelId.startsWith("pending:")) return null;
     const c = await this.client.channels.fetch(ticket.channelId).catch(() => null);
     return c instanceof TextChannel || c instanceof ThreadChannel ? c : null;
   }
 
-  async refreshControl(ticket: Ticket, config: TicketsConfig | null) {
+  private async logChannel(guild: Guild, config: TicketsConfig | null) {
+    if (!config?.logChannelId) return null;
+    const c = await guild.channels.fetch(config.logChannelId).catch(() => null);
+    return c instanceof TextChannel ? c : null;
+  }
+
+  private async postCard(guild: Guild, config: TicketsConfig, ticket: Ticket) {
+    const log = await this.logChannel(guild, config);
+    const card = await log
+      ?.send({ flags: V2, components: [logCardView(ticket, this.typeOf(config, ticket), config.language)], allowedMentions: { parse: [] } })
+      .catch(() => null);
+    return card?.id ?? null;
+  }
+
+  async refresh(ticket: Ticket, config: TicketsConfig | null) {
+    const lang = this.langOf(config);
+    const type = this.typeOf(config, ticket);
     const channel = await this.channelOf(ticket);
-    if (!channel || !ticket.controlMessageId) return;
-    const message = await channel.messages.fetch(ticket.controlMessageId).catch(() => null);
-    const type = config?.types.find((x) => x.key === ticket.typeKey);
-    await message?.edit(this.controlMessage(ticket, type, config?.language ?? "ja"));
+    if (channel && ticket.controlMessageId) {
+      const opener = await this.client.users.fetch(ticket.openerId).catch(() => null);
+      const pings = [...(type?.pingStaff ? type.staffRoleIds.map((r) => `<@&${r}>`) : []), `<@${ticket.openerId}>`].join(" ");
+      await channel.messages
+        .edit(ticket.controlMessageId, { components: [text(pings), ticketView(ticket, type, lang, opener?.displayAvatarURL({ size: 128 }) ?? "")] })
+        .catch(() => {});
+    }
+    if (channel && ticket.staffMessageId) await channel.messages.edit(ticket.staffMessageId, { components: [staffView(ticket, lang)] }).catch(() => {});
+    if (ticket.logMessageId && config?.logChannelId)
+      await this.client.rest
+        .patch(Routes.channelMessage(config.logChannelId, ticket.logMessageId), {
+          body: { components: [logCardView(ticket, type, lang).toJSON()] },
+        })
+        .catch(() => {});
   }
 
   async claim(ticket: Ticket, userId: string | null, config: TicketsConfig | null) {
-    const [updated] = await this.db.update(tickets).set({ claimedBy: userId }).where(eq(tickets.id, ticket.id)).returning();
-    await this.refreshControl(updated!, config);
-    const guild = await this.client.guilds.fetch(ticket.guildId);
-    if (userId) await this.log(guild, config, t(config?.language ?? "ja", "logClaimed", { ticket: `<#${ticket.channelId}>`, user: `<@${userId}>` }), "brand");
-    return updated!;
+    const updated = await this.update(ticket, { claimedBy: userId });
+    await this.refresh(updated, config);
+    const channel = await this.channelOf(ticket);
+    const lang = this.langOf(config);
+    await channel
+      ?.send({ content: t(lang, userId ? "claimedNotice" : "unclaimedNotice", { user: `<@${userId ?? ticket.claimedBy}>` }), allowedMentions: { parse: [] } })
+      .catch(() => {});
+    return updated;
+  }
+
+  async setPriority(ticket: Ticket, priority: Ticket["priority"], config: TicketsConfig | null) {
+    await this.refresh(await this.update(ticket, { priority }), config);
   }
 
   async requestClose(ticket: Ticket, byId: string, config: TicketsConfig | null) {
-    const lang = config?.language ?? "ja";
-    const type = config?.types.find((x) => x.key === ticket.typeKey);
-    const deadline = new Date(Date.now() + (type?.closeRequestHours ?? 24) * 3_600_000);
+    const lang = this.langOf(config);
+    const deadline = new Date(Date.now() + (this.typeOf(config, ticket)?.closeRequestHours ?? 24) * 3_600_000);
     const channel = await this.channelOf(ticket);
     if (!channel) return;
     const message = await channel.send({
-      content: t(lang, "closeRequestText", { opener: `<@${ticket.openerId}>`, time: relativeTime(deadline) }),
+      flags: V2,
+      components: [closeRequestView(ticket, lang, deadline)],
       allowedMentions: { users: [ticket.openerId] },
-      components: [
-        new ActionRowBuilder<ButtonBuilder>().addComponents(
-          new ButtonBuilder().setCustomId(customId.ticket("resolved", ticket.id)).setLabel(t(lang, "resolved")).setEmoji("✅").setStyle(ButtonStyle.Success),
-          new ButtonBuilder().setCustomId(customId.ticket("notYet", ticket.id)).setLabel(t(lang, "notYet")).setEmoji("💬").setStyle(ButtonStyle.Secondary),
-        ),
-      ],
     });
-    await this.db
-      .update(tickets)
-      .set({ closeRequest: { by: byId, at: new Date().toISOString(), deadline: deadline.toISOString(), messageId: message.id } })
-      .where(eq(tickets.id, ticket.id));
+    const updated = await this.update(ticket, {
+      closeRequest: { by: byId, at: new Date().toISOString(), deadline: deadline.toISOString(), messageId: message.id },
+    });
+    await this.refresh(updated, config);
   }
 
-  async clearCloseRequest(ticket: Ticket) {
-    await this.db.update(tickets).set({ closeRequest: null }).where(eq(tickets.id, ticket.id));
+  async answerCloseRequest(ticket: Ticket, answer: "resolved" | "notYet", config: TicketsConfig | null) {
+    const lang = this.langOf(config);
+    const channel = await this.channelOf(ticket);
+    if (ticket.closeRequest && channel)
+      await channel.messages
+        .edit(ticket.closeRequest.messageId, { components: [closeRequestView(ticket, lang, new Date(ticket.closeRequest.deadline), answer)] })
+        .catch(() => {});
+    if (answer === "resolved") return this.close(ticket, ticket.openerId, t(lang, "reasonResolved"), config);
+    await this.refresh(await this.update(ticket, { closeRequest: null }), config);
   }
 
   async close(ticket: Ticket, actorId: string | null, reason: string | null, config: TicketsConfig | null) {
     const claimed = await this.db
       .update(tickets)
-      .set({ status: "closed" })
+      .set({ status: "closed", closedAt: new Date(), closedBy: actorId, closeReason: reason, closeRequest: null })
       .where(and(eq(tickets.id, ticket.id), eq(tickets.status, "open")))
       .returning();
     if (!claimed.length) return;
-    this.openChannels.delete(ticket.channelId);
-    const lang = config?.language ?? "ja";
-    const type = config?.types.find((x) => x.key === ticket.typeKey);
+    let closed = claimed[0]!;
+    this.open.delete(ticket.channelId);
+    const lang = this.langOf(config);
+    const type = this.typeOf(config, ticket);
     const guild = await this.client.guilds.fetch(ticket.guildId);
     const channel = await this.channelOf(ticket);
+    if (!channel) return this.markGone(closed, config);
+
+    const file = await this.transcriptFile(closed, channel, guild, type).catch((e) => (console.error("transcript failed", e), null));
+    const saved = Boolean(file) && (await this.postTranscript(guild, config, closed, file!));
     const deleteAfter = type?.deleteAfterHours ?? 24;
-    const deleteAt = new Date(Date.now() + deleteAfter * 3_600_000);
-    await this.db
-      .update(tickets)
-      .set({ closedAt: new Date(), closedBy: actorId, closeReason: reason, closeRequest: null, deleteAt })
-      .where(eq(tickets.id, ticket.id));
-    if (!channel) return this.markGone(ticket, guild, config);
+    const deleteAt = saved ? new Date(Date.now() + deleteAfter * 3_600_000) : null;
+    closed = await this.update(closed, { deleteAt });
 
+    if (type?.transcriptToOpener !== false || type?.rating !== false) await this.sendClosedDm(closed, type, lang, guild.name, type?.transcriptToOpener !== false ? file : null);
+
+    if (ticket.closeRequest?.messageId && !reason?.startsWith(t(lang, "reasonResolved")))
+      await channel.messages.edit(ticket.closeRequest.messageId, { components: [closeRequestView(ticket, lang, new Date(), "resolved")] }).catch(() => {});
     const who = actorId ? `<@${actorId}>` : t(lang, "system");
-    const file = await this.transcriptFile(ticket, channel, guild, type).catch(() => null);
-    await this.log(guild, config, t(lang, "logClosed", { ticket: ticketLabel(ticket.number), user: who, reason: reason ?? t(lang, "noReason") }), "muted", file);
-    if (file && type?.transcriptToOpener !== false) {
-      const opener = await this.client.users.fetch(ticket.openerId).catch(() => null);
-      await opener?.send({ content: t(lang, "transcriptDm", { guild: guild.name, number: ticketLabel(ticket.number), type: type?.label ?? ticket.typeKey }), files: [file] }).catch(() => {});
-    }
-
-    if (ticket.closeRequest?.messageId) await channel.messages.edit(ticket.closeRequest.messageId, { components: [] }).catch(() => {});
-    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId(customId.ticket("reopen", ticket.id)).setLabel(t(lang, "reopen")).setEmoji("🔓").setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(customId.ticket("transcript", ticket.id)).setLabel(t(lang, "transcript")).setEmoji("📄").setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(customId.ticket("delete", ticket.id)).setLabel(t(lang, "delete")).setEmoji("🗑️").setStyle(ButtonStyle.Danger),
-    );
-    await channel.send({
-      embeds: [
-        embed("muted", t(lang, "closedTitle"), deleteAfter > 0 ? t(lang, "deleteAt", { time: relativeTime(deleteAt) }) : undefined, [
-          { name: t(lang, "closedBy"), value: who, inline: true },
-          { name: t(lang, "reason"), value: reason || t(lang, "noReason"), inline: true },
-        ]),
-      ],
-      components: deleteAfter > 0 ? [row] : [],
-    });
+    await channel.send({ flags: V2, components: [closedView(closed, lang, { who, deleteAt: deleteAfter > 0 ? deleteAt : null, transcriptSaved: saved })], allowedMentions: { parse: [] } });
+    await this.refresh(closed, config);
 
     if (channel instanceof ThreadChannel) {
       await channel.members.remove(ticket.openerId).catch(() => {});
@@ -311,7 +344,29 @@ export class TicketRuntime {
         if (o.type === OverwriteType.Member && o.id !== this.client.user!.id) await o.delete("CordPilot ticket closed").catch(() => {});
       void channel.setName(`closed-${channel.name}`.slice(0, 100)).catch(() => {});
     }
-    if (deleteAfter === 0) await this.remove({ ...ticket, status: "closed" }, config);
+    this.schedulePanelRefresh(ticket.guildId);
+    if (saved && deleteAfter === 0) await this.remove(closed, config);
+  }
+
+  private async postTranscript(guild: Guild, config: TicketsConfig | null, ticket: Ticket, file: AttachmentBuilder) {
+    const log = await this.logChannel(guild, config);
+    if (!log) return true;
+    const sent = await log
+      .send({
+        content: t(this.langOf(config), "transcriptOf", { ticket: ticketLabel(ticket.number) }),
+        files: [file],
+        allowedMentions: { parse: [] },
+        ...(ticket.logMessageId ? { reply: { messageReference: ticket.logMessageId, failIfNotExists: false } } : {}),
+      })
+      .catch(() => null);
+    return Boolean(sent);
+  }
+
+  private async sendClosedDm(ticket: Ticket, type: StoredTicketType | undefined, lang: Lang, guildName: string, file: AttachmentBuilder | null) {
+    const user = await this.client.users.fetch(ticket.openerId).catch(() => null);
+    await user
+      ?.send({ flags: V2, components: [closedDmView(ticket, type, lang, guildName, file?.name ?? null)], files: file ? [file] : [] })
+      .catch(() => {});
   }
 
   async reopen(ticket: Ticket, actorId: string, config: TicketsConfig | null) {
@@ -321,23 +376,20 @@ export class TicketRuntime {
       .where(and(eq(tickets.id, ticket.id), eq(tickets.status, "closed")))
       .returning();
     if (!updated.length) return;
-    const lang = config?.language ?? "ja";
+    const reopened = updated[0]!;
     const channel = await this.channelOf(ticket);
-    const guild = await this.client.guilds.fetch(ticket.guildId);
-    if (!channel) return this.markGone(ticket, guild, config);
+    if (!channel) return this.markGone(reopened, config);
     if (channel instanceof ThreadChannel) {
       await channel.setArchived(false);
       await channel.setLocked(false);
       await channel.members.add(ticket.openerId).catch(() => {});
     } else {
-      await channel.permissionOverwrites.edit(ticket.openerId, Object.fromEntries(TICKET_MEMBER_ALLOW.map((p) => [permissionName(p), true])), {
-        reason: "CordPilot ticket reopened",
-      });
+      await channel.permissionOverwrites.edit(ticket.openerId, memberAllow(), { reason: "CordPilot ticket reopened" });
       void channel.setName(channel.name.replace(/^closed-/, "")).catch(() => {});
     }
-    this.openChannels.add(channel.id);
-    await channel.send({ content: t(lang, "reopenedNow", { user: `<@${actorId}>` }), allowedMentions: { parse: [] } });
-    await this.log(guild, config, t(lang, "logReopened", { ticket: `<#${ticket.channelId}>`, user: `<@${actorId}>` }), "brand");
+    this.track(reopened);
+    await this.refresh(reopened, config);
+    this.schedulePanelRefresh(ticket.guildId);
   }
 
   async remove(ticket: Ticket, config: TicketsConfig | null) {
@@ -347,17 +399,26 @@ export class TicketRuntime {
       .where(and(eq(tickets.id, ticket.id), eq(tickets.status, ticket.status)))
       .returning();
     if (!updated.length) return;
-    this.openChannels.delete(ticket.channelId);
+    this.open.delete(ticket.channelId);
     const channel = await this.channelOf(ticket);
     await channel?.delete("CordPilot ticket deleted").catch(() => {});
-    const guild = await this.client.guilds.fetch(ticket.guildId);
-    await this.log(guild, config, t(config?.language ?? "ja", "logDeleted", { ticket: ticketLabel(ticket.number) }), "muted");
+    await this.refresh(updated[0]!, config);
   }
 
-  private async markGone(ticket: Ticket, guild: Guild, config: TicketsConfig | null) {
-    await this.db.update(tickets).set({ status: "deleted", deleteAt: null }).where(eq(tickets.id, ticket.id));
-    this.openChannels.delete(ticket.channelId);
-    await this.log(guild, config, t(config?.language ?? "ja", "logChannelGone", { ticket: ticketLabel(ticket.number) }), "warning");
+  private async markGone(ticket: Ticket, config: TicketsConfig | null) {
+    const updated = await this.update(ticket, { status: "deleted", deleteAt: null });
+    this.open.delete(ticket.channelId);
+    await this.refresh(updated, config);
+  }
+
+  async rate(ticket: Ticket, rating: number | null, feedback: string | null, config: TicketsConfig | null) {
+    const updated = await this.update(ticket, { ...(rating !== null ? { rating } : {}), ...(feedback !== null ? { feedback } : {}) });
+    await this.refresh(updated, config);
+    return updated;
+  }
+
+  dmView(ticket: Ticket, config: TicketsConfig | null, guildName: string, fileName: string | null) {
+    return closedDmView(ticket, this.typeOf(config, ticket), this.langOf(config), guildName, fileName);
   }
 
   async transcriptFile(ticket: Ticket, channel: TicketChannel, guild: Guild, type: StoredTicketType | undefined) {
@@ -373,7 +434,7 @@ export class TicketRuntime {
       avatarUrl: m.author.displayAvatarURL({ size: 64 }),
       bot: m.author.bot,
       at: m.createdAt,
-      content: m.content,
+      content: [m.content, ...componentText(m)].filter(Boolean).join("\n"),
       attachments: [...m.attachments.values()].map((a) => ({ name: a.name, url: a.url })),
       embeds: m.embeds.map((e) => ({ title: e.title ?? undefined, description: e.description ?? undefined })),
     }));
@@ -391,37 +452,76 @@ export class TicketRuntime {
     return new AttachmentBuilder(Buffer.from(html, "utf8"), { name: `transcript-${String(ticket.number).padStart(4, "0")}.html` });
   }
 
-  async log(guild: Guild, config: TicketsConfig | null, text: string, tone: "brand" | "muted" | "warning", file?: AttachmentBuilder | null) {
-    if (!config?.logChannelId) return;
-    const channel = await guild.channels.fetch(config.logChannelId).catch(() => null);
-    if (channel instanceof TextChannel)
-      await channel.send({ embeds: [embed(tone, text).setTimestamp()], files: file ? [file] : [], allowedMentions: { parse: [] } }).catch(() => {});
-  }
-
   noteActivity(message: Message) {
-    if (message.author.bot || !this.openChannels.has(message.channelId)) return;
-    const last = this.lastActivity.get(message.channelId) ?? 0;
-    if (Date.now() - last < ACTIVITY_THROTTLE_MS) return;
+    const info = this.open.get(message.channelId);
+    if (!info || message.author.bot) return;
+    if (!info.responded && message.author.id !== info.openerId && message.member) {
+      void this.config(info.guildId).then(async (config) => {
+        const type = config?.types.find((x) => x.key === info.typeKey);
+        if (!isStaff([...message.member!.roles.cache.keys()], message.member!.permissions.bitfield, type)) return;
+        info.responded = true;
+        const [updated] = await this.db
+          .update(tickets)
+          .set({ firstResponseAt: message.createdAt })
+          .where(and(eq(tickets.id, info.id), sql`${tickets.firstResponseAt} is null`))
+          .returning();
+        if (updated) await this.refresh(updated, config);
+      });
+    }
+    if (Date.now() - (this.lastActivity.get(message.channelId) ?? 0) < ACTIVITY_THROTTLE_MS) return;
     this.lastActivity.set(message.channelId, Date.now());
     void this.db.update(tickets).set({ lastActivityAt: new Date() }).where(eq(tickets.channelId, message.channelId)).catch(() => {});
   }
 
   async onMemberLeave(guildId: string, userId: string) {
     const config = await this.config(guildId);
-    const lang = config?.language ?? "ja";
     const open = await this.db
       .select()
       .from(tickets)
       .where(and(eq(tickets.guildId, guildId), eq(tickets.openerId, userId), eq(tickets.status, "open")));
     for (const ticket of open)
-      if (config?.types.find((x) => x.key === ticket.typeKey)?.closeOnLeave !== false) await this.close(ticket, null, t(lang, "reasonLeft"), config);
+      if (this.typeOf(config, ticket)?.closeOnLeave !== false) await this.close(ticket, null, t(this.langOf(config), "reasonLeft"), config);
+  }
+
+  async onThreadArchived(threadId: string) {
+    if (!this.open.has(threadId)) return;
+    const ticket = await this.byChannel(threadId);
+    const config = ticket ? await this.config(ticket.guildId) : null;
+    if (ticket?.status === "open") await this.close(ticket, null, t(this.langOf(config), "reasonInactive"), config);
   }
 
   async onChannelGone(channelId: string) {
     const ticket = await this.byChannel(channelId);
-    if (!ticket || ticket.status === "deleted") return;
-    const guild = await this.client.guilds.fetch(ticket.guildId).catch(() => null);
-    if (guild) await this.markGone(ticket, guild, await this.config(ticket.guildId));
+    if (ticket && ticket.status !== "deleted") await this.markGone(ticket, await this.config(ticket.guildId));
+  }
+
+  schedulePanelRefresh(guildId: string) {
+    if (this.panelTimers.has(guildId)) return;
+    this.panelTimers.set(
+      guildId,
+      setTimeout(() => {
+        this.panelTimers.delete(guildId);
+        void this.refreshPanels(guildId).catch((e) => console.error("panel refresh failed", e));
+      }, PANEL_REFRESH_DELAY_MS),
+    );
+  }
+
+  async refreshPanels(guildId: string) {
+    const config = await this.config(guildId);
+    const panels = config?.panels.filter((p) => p.showStats && p.messageId) ?? [];
+    if (!config || !panels.length) return;
+    const guild = await this.client.guilds.fetch(guildId);
+    const stats = await ticketStats(this.db, guildId, 30);
+    for (const panel of panels)
+      await this.client.rest
+        .patch(Routes.channelMessage(panel.channelId, panel.messageId!), {
+          body: panelMessage(panel, config.types, {
+            lang: config.language,
+            iconUrl: guild.iconURL({ size: 128 }),
+            stats: { open: stats.open, avgFirstResponseMs: stats.avgFirstResponseMs },
+          }),
+        })
+        .catch(() => {});
   }
 
   async sweep() {
@@ -436,8 +536,8 @@ export class TicketRuntime {
     for (const ticket of open) {
       if (!this.client.guilds.cache.has(ticket.guildId)) continue;
       const config = await this.config(ticket.guildId);
-      const lang = config?.language ?? "ja";
-      const type = config?.types.find((x) => x.key === ticket.typeKey);
+      const lang = this.langOf(config);
+      const type = this.typeOf(config, ticket);
       if (ticket.closeRequest && Date.parse(ticket.closeRequest.deadline) < now.getTime())
         await this.close(ticket, null, t(lang, "reasonNoResponse"), config);
       else if (type?.inactiveHours && now.getTime() - ticket.lastActivityAt.getTime() > type.inactiveHours * 3_600_000)
@@ -446,6 +546,16 @@ export class TicketRuntime {
   }
 }
 
-function permissionName(flag: bigint) {
-  return Object.entries(PermissionFlagsBits).find(([, v]) => v === flag)![0];
+// Components V2 messages carry no content/embeds, so their text lives in the component tree.
+export function componentText(message: Pick<Message, "components">): string[] {
+  const out: string[] = [];
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    const n = node as { type?: number; content?: string; components?: unknown[]; accessory?: unknown };
+    if (n.type === 10 && n.content) out.push(n.content);
+    n.components?.forEach(walk);
+    walk(n.accessory);
+  };
+  for (const c of message.components) walk("toJSON" in c ? (c as { toJSON(): unknown }).toJSON() : c);
+  return out;
 }
