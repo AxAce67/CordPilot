@@ -1,4 +1,4 @@
-import type { Automation, Ctx } from "@cordpilot/core";
+import { translate, type Automation, type Ctx } from "@cordpilot/core";
 import {
   GuildScheduledEventStatus as Status,
   PermissionFlagsBits as P,
@@ -37,7 +37,6 @@ function isPublic(g: Guild, event: GuildScheduledEvent) {
 export async function notifyEvents(ctx: Ctx, g: Guild, c: Automation, now: Date) {
   const settings = c.events;
   if (!settings) return;
-  const ja = c.profile.language === "ja";
   for (const event of g.scheduledEvents.cache.values()) {
     const start = event.scheduledStartTimestamp;
     if (event.status !== Status.Scheduled || !start || !isPublic(g, event)) continue;
@@ -47,13 +46,11 @@ export async function notifyEvents(ctx: Ctx, g: Guild, c: Automation, now: Date)
         if (!channel?.isSendable()) throw Error("Unavailable destination");
         const time = Math.floor(start / 1000);
         const name = escapeMarkdown(event.name);
-        const line = minutes
-          ? ja
-            ? `**${name}** は <t:${time}:R> に始まります。`
-            : `**${name}** starts <t:${time}:R>.`
-          : ja
-            ? `新しいイベント：**${name}**（<t:${time}:F>）`
-            : `New event: **${name}** (<t:${time}:F>)`;
+        const line = translate(
+          c.profile.language,
+          minutes ? "**{name}** starts <t:{time}:R>." : "New event: **{name}** (<t:{time}:F>)",
+          { name, time },
+        );
         await channel.send({
           content: [settings.role && `<@&${settings.role}>`, line, event.url].filter(Boolean).join("\n"),
           allowedMentions: { roles: settings.role ? [settings.role] : [] },

@@ -7,6 +7,7 @@ import {
   setApprovalMode,
   startApply,
   waitForOperation,
+  t,
 } from "@cordpilot/core";
 import { z } from "zod";
 import { guildId, json, text, type Kit } from "./kit";
@@ -17,27 +18,30 @@ function describeOperation(op: Awaited<ReturnType<typeof getOperation>>): [strin
   const { done, total } = op.progress;
   switch (op.status) {
     case "applied":
-      return [[`${total}件の変更を適用しました。`, ...op.outputs].join("\n"), false];
+      return [[t("Changes applied: {total}", { total }), ...op.outputs].join("\n"), false];
     case "awaiting_approval":
-      return [`DMで承認待ちです（期限: ${op.approvalExpiresAt}）。`, false];
+      return [t("Waiting for approval by DM (expires: {time}).", { time: op.approvalExpiresAt }), false];
     case "declined":
-      return ["DMで却下されました。適用していません。", true];
+      return [t("It was declined in the DM. Nothing was applied."), true];
     case "applying":
       return [
-        `適用中です（${done}/${total}件完了）。Discordのレート制限で時間がかかっています。get_operation で進み具合を確認できます。`,
+        t(
+          "Still applying ({done} of {total} done). Discord's rate limits make this slow. Check the progress with get_operation.",
+          { done, total },
+        ),
         false,
       ];
     case "failed":
       return [
         [
-          `${done}/${total}件適用したところで失敗しました: ${op.error}`,
-          "途中までの変更はDiscordに反映済みです。revert_operation で元に戻せます。",
+          t("Failed after {done} of {total} changes: {error}", { done, total, error: op.error }),
+          t("The changes made so far are on Discord. Undo them with revert_operation."),
           ...op.outputs,
         ].join("\n"),
         true,
       ];
     default:
-      return [`状態: ${op.status}`, false];
+      return [t("Status: {status}", { status: op.status }), false];
   }
 }
 
@@ -57,13 +61,20 @@ export function registerOperationTools({ server, ctx, actor, tool, planned }: Ki
       const started = await startApply(ctx, actor, operation_id);
       if (started.status === "rejected")
         return text(
-          `適用しませんでした: ${started.reason}${started.preview ? `\n\n現在の差分:\n${started.preview}` : ""}`,
+          t("Not applied: {reason}{diff}", {
+            reason: started.reason,
+            diff: started.preview ? `\n\n${t("Current differences:\n{preview}", { preview: started.preview })}` : "",
+          }),
           true,
         );
       if (started.status === "awaiting_approval")
         return text(
-          `DMで承認待ちです。ユーザーがDiscordのDMで「承認して適用」を押すと適用されます（期限: ${started.expiresAt}）。` +
-            "結果は get_operation で確認できます。",
+          t(
+            'Waiting for approval by DM. It is applied when the user presses "Approve and apply" in the Discord DM (expires: {time}).',
+            { time: started.expiresAt },
+          ) +
+            " " +
+            t("Check the result with get_operation."),
         );
       return text(...describeOperation(await waitForOperation(ctx, actor, operation_id, APPLY_WAIT_MS)));
     }),
@@ -82,7 +93,9 @@ export function registerOperationTools({ server, ctx, actor, tool, planned }: Ki
     },
     tool(async ({ operation_id }) => {
       const r = await revertOperation(ctx, actor, operation_id);
-      const notes = r.notes.length ? `\n\n元に戻せないもの:\n${r.notes.map((n) => `- ${n}`).join("\n")}` : "";
+      const notes = r.notes.length
+        ? `\n\n${t("Can't be undone:\n{notes}", { notes: r.notes.map((n) => `- ${n}`).join("\n") })}`
+        : "";
       if (!r.operationId || !r.plan) return text(`${r.preview}${notes}`);
       return text(`${planned(r as Parameters<typeof planned>[0]).content[0]!.text}${notes}`);
     }),
@@ -129,7 +142,9 @@ export function registerOperationTools({ server, ctx, actor, tool, planned }: Ki
       inputSchema: { guild_id: guildId },
       annotations: { readOnlyHint: true },
     },
-    tool(async ({ guild_id }) => text(`承認モード: ${await getApprovalMode(ctx, actor, guild_id)}`)),
+    tool(async ({ guild_id }) =>
+      text(t("Approval mode: {mode}", { mode: await getApprovalMode(ctx, actor, guild_id) })),
+    ),
   );
 
   server.registerTool(
@@ -143,9 +158,12 @@ export function registerOperationTools({ server, ctx, actor, tool, planned }: Ki
     },
     tool(async ({ guild_id, mode }) => {
       const r = await setApprovalMode(ctx, actor, guild_id, mode);
-      if (r.applied) return text(`承認モードを ${r.from} → ${r.mode} に変更しました。`);
+      if (r.applied) return text(t("Changed the approval mode from {from} to {to}.", { from: r.from, to: r.mode }));
       return text(
-        `承認モードをゆるくする変更（${r.from} → ${r.mode}）にはDMでの承認が必要です。\noperation_id: ${r.operationId}\napply_changes を呼ぶと承認用のDMが届きます。`,
+        t(
+          "Loosening the approval mode ({from} → {to}) needs approval by DM.\noperation_id: {operationId}\nCall apply_changes to send the approval DM.",
+          { from: r.from, to: r.mode, operationId: r.operationId },
+        ),
       );
     }),
   );

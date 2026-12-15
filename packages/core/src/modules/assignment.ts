@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { tickets, type Db } from "@cordpilot/db";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -18,16 +19,18 @@ export async function assign(db: Omit<Db, "$client">, guild: string, step: Assig
       ),
     )
     .returning();
-  if (!ticket) throw new AccessDenied("チケットの状態が変わりました");
+  if (!ticket) throw new AccessDenied(t("The state of the ticket changed"));
   return ticket;
 }
 export async function assignmentPlan(ctx: Ctx, actor: Actor, guildId: string, raw: unknown) {
   const input = z.object({ number: z.number().int().positive(), claim: z.boolean() }).parse(raw);
-  if (!actor.userId) throw new AccessDenied("担当者にするDiscordユーザーがわかりません。リモート接続で使ってください");
+  if (!actor.userId)
+    throw new AccessDenied(t("It is not known which Discord user should handle this. Use the remote connection"));
   const row = await ctx.db.query.tickets.findFirst({
     where: and(eq(tickets.guildId, guildId), eq(tickets.number, input.number), eq(tickets.status, "open")),
   });
-  if (!row || row.claimedBy !== (input.claim ? null : actor.userId)) throw new AccessDenied("担当者を確認してください");
+  if (!row || row.claimedBy !== (input.claim ? null : actor.userId))
+    throw new AccessDenied(t("Check who should handle the ticket"));
   const plan: Plan = {
     guildId,
     issues: [],

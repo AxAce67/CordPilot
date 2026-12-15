@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { DANGEROUS_PERMISSIONS, fromBits, toBits } from "../permissions";
 import type { SnapChannel } from "../snapshot";
 import type { OverwriteSpec } from "../spec";
@@ -23,18 +24,24 @@ export function buildOverwrites(
     if (!target) continue;
     const key = target.kind === "newRole" ? `new:${target.name}` : target.id;
     if (seen.has(key)) {
-      ctx.error(`${label}: 「${o.target}」の権限上書きが重複しています`);
+      ctx.error(t('{label}: "{target}" has more than one permission overwrite', { label, target: o.target }));
       continue;
     }
     seen.add(key);
 
     const allow = toBits(o.allow);
     const deny = toBits(o.deny);
-    if ((allow & deny) !== 0n) ctx.error(`${label}: 「${o.target}」で同じ権限が許可と拒否の両方にあります`);
+    if ((allow & deny) !== 0n)
+      ctx.error(
+        t('{label}: the same permission is both allowed and denied for "{target}"', { label, target: o.target }),
+      );
     ctx.checkGrantable(allow | deny, label);
     if (key === ctx.snap.guild.id && (allow & DANGEROUS_PERMISSIONS) !== 0n)
       ctx.warn(
-        `${label}: @everyone に強い権限を許可しています (${fromBits(allow & DANGEROUS_PERMISSIONS).join(", ")})`,
+        t("{label}: gives @everyone powerful permissions ({permissions})", {
+          label,
+          permissions: fromBits(allow & DANGEROUS_PERMISSIONS).join(", "),
+        }),
       );
     if (allow !== 0n || deny !== 0n) out.push({ target, allow: allow.toString(), deny: deny.toString() });
   }

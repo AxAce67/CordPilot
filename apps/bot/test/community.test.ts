@@ -38,7 +38,7 @@ it("rejects clicks from a replaced role panel before contacting Discord", async 
   } as unknown as Interaction;
   expect(await roleInteraction({ ...ctx, rest: { get } as unknown as Ctx["rest"] }, interaction)).toBe(true);
   expect(get).not.toHaveBeenCalled();
-  expect(editReply).toHaveBeenCalledWith("Role unavailable");
+  expect(editReply).toHaveBeenCalledWith("ロールを変更できませんでした");
 });
 
 const role = "100000000000000002";
@@ -96,7 +96,7 @@ it.each([
   const click = publication(customId, type, choice, channel);
   expect(await click.run()).toBe(true);
   expect(click.get).not.toHaveBeenCalled();
-  expect(click.editReply).toHaveBeenCalledWith("Role unavailable");
+  expect(click.editReply).toHaveBeenCalledWith("ロールを変更できませんでした");
 });
 
 it.each(["agree", "role", "menu"])("applies %s according to the current publication", async (type) => {

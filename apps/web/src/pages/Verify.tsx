@@ -10,7 +10,7 @@ type Turnstile = {
 };
 export function Verify() {
   const { guild = "", id = "" } = useParams();
-  const ja = useI18n().lang === "ja";
+  const { t } = useI18n();
   const node = useRef<HTMLDivElement>(null);
   const [state, set] = useState("loading");
   useEffect(() => {
@@ -65,19 +65,13 @@ export function Verify() {
   }, [guild, id]);
   return (
     <AuthShell>
-      <h1 className="text-xl font-semibold">{ja ? "参加認証" : "Member verification"}</h1>
+      <h1 className="text-xl font-semibold">{t("Member verification")}</h1>
       <p role="status" className="my-4">
         {state === "done"
-          ? ja
-            ? "認証しました。Discordに戻ってください。"
-            : "Verified. Return to Discord."
+          ? t("Verified. Return to Discord.")
           : state === "error"
-            ? ja
-              ? "認証できません。Discordアカウントと期限を確認して再度お試しください。"
-              : "Check your Discord account and deadline, then retry."
-            : ja
-              ? "Discordで同意したアカウントで認証します。"
-              : "Verifying the Discord account that accepted the rules."}
+            ? t("Check your Discord account and deadline, then retry.")
+            : t("Verifying the Discord account that accepted the rules.")}
       </p>
       <div ref={node} hidden={state !== "loading"} />
     </AuthShell>

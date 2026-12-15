@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { ChannelType } from "discord-api-types/v10";
 import { CHANNEL_ATTRS, sameValue } from "../channel-attrs";
 import { CHANNEL_KIND_TO_TYPE, type SnapChannel } from "../snapshot";
@@ -33,7 +34,7 @@ const refKey = (r: ChannelRef | null) => (r === null ? "root" : r.kind === "exis
 function toPending(spec: ChannelSpec, parent: ParentRef, category: string | null): PendingChannel {
   const type = CHANNEL_KIND_TO_TYPE[spec.type];
   const name = normalizeChannelName(spec.name, type);
-  const label = `チャンネル「${category ? `${category} / ` : ""}${name}」`;
+  const label = t('Channel "{prefix}{name}"', { prefix: category ? `${category} / ` : "", name });
   return { spec, type, name, parent, category, label, ref: `${refKey(parent)}/${type}/${name}` };
 }
 
@@ -47,7 +48,7 @@ export function planChannels(ctx: PlanContext, categories: CategorySpec[], chann
   const declaredCategories: ChannelRef[] = [];
 
   for (const cat of categories) {
-    const label = `カテゴリ「${cat.name}」`;
+    const label = t('Category "{name}"', { name: cat.name });
     const existing = ctx.unique(
       ctx.snap.channels.filter(
         (c) => c.type === ChannelType.GuildCategory && (cat.id ? c.id === cat.id : c.name === cat.name),
@@ -56,14 +57,14 @@ export function planChannels(ctx: PlanContext, categories: CategorySpec[], chann
     );
     if (existing === null) continue;
     if (cat.id && !existing) {
-      ctx.error(`${label}（ID ${cat.id}）が見つかりません`);
+      ctx.error(t("{label} (ID {id}) was not found", { label, id: cat.id }));
       continue;
     }
     const parent: ChannelRef = existing
       ? { kind: "existing", id: existing.id }
       : { kind: "new", ref: `category:${cat.name}` };
     if (categoryOverwrites.has(refKey(parent))) {
-      ctx.error(`${label}が重複して定義されています`);
+      ctx.error(t("{label} is defined more than once", { label }));
       continue;
     }
     const ow = cat.overwrites && buildOverwrites(ctx, cat.overwrites, existing, label);
@@ -106,7 +107,12 @@ export function planChannels(ctx: PlanContext, categories: CategorySpec[], chann
       const value = p.spec[attr.key as keyof ChannelSpec];
       if (value === undefined) continue;
       if (!attr.types.includes(p.type)) {
-        ctx.warn(`${p.label}: この種類のチャンネルには「${attr.label}」を設定できないため無視します`);
+        ctx.warn(
+          t('{label}: "{setting}" can\'t be set on this type of channel, so it is ignored', {
+            label: p.label,
+            setting: t(attr.label),
+          }),
+        );
         continue;
       }
       if (cur && sameValue(attr, value, cur.raw)) continue;
@@ -115,8 +121,10 @@ export function planChannels(ctx: PlanContext, categories: CategorySpec[], chann
 
     let ow: OverwritePlan[] | undefined;
     if (p.spec.syncPermissions) {
-      if (p.spec.overwrites) ctx.error(`${p.label}: syncPermissions と overwrites は同時に指定できません`);
-      if (p.parent === null) ctx.error(`${p.label}: カテゴリに属していないため権限を同期できません`);
+      if (p.spec.overwrites)
+        ctx.error(t("{label}: syncPermissions and overwrites can't be used together", { label: p.label }));
+      if (p.parent === null)
+        ctx.error(t("{label}: it is not in a category, so permissions can't be synced", { label: p.label }));
       else ow = categoryOverwrites.get(refKey(p.parent));
     } else if (p.spec.overwrites) ow = buildOverwrites(ctx, p.spec.overwrites, cur, p.label);
 
@@ -136,7 +144,7 @@ export function planChannels(ctx: PlanContext, categories: CategorySpec[], chann
     if (cur.type !== p.type) {
       body.type = p.type;
       if (p.type === ChannelType.GuildAnnouncement && !ctx.snap.guild.features.includes("NEWS"))
-        ctx.error(`${p.label}: アナウンスチャンネルはコミュニティサーバーでのみ使えます`);
+        ctx.error(t("{label}: announcement channels need a Community server", { label: p.label }));
     }
     const parentChanged = refKey(p.parent) !== (cur.parentId ?? "root");
     const owChanged = ow && !overwritesEqual(ow, cur);
@@ -164,18 +172,22 @@ function matchChannels(ctx: PlanContext, pending: PendingChannel[]): PendingChan
   for (const p of pending) {
     const key = p.spec.id ?? p.ref;
     if (seen.has(key)) {
-      ctx.error(`${p.label}が重複して定義されています`);
+      ctx.error(t("{label} is defined more than once", { label: p.label }));
       continue;
     }
     seen.add(key);
     if (p.spec.id) {
       const found = snap.channels.find((c) => c.id === p.spec.id);
       if (!found) {
-        ctx.error(`${p.label}（ID ${p.spec.id}）が見つかりません`);
+        ctx.error(t("{label} (ID {id}) was not found", { label: p.label, id: p.spec.id }));
         continue;
       }
       if (found.type !== p.type && !(CONVERTIBLE.has(found.type) && CONVERTIBLE.has(p.type))) {
-        ctx.error(`${p.label}: 既存チャンネルの種類は変更できません（テキストとアナウンスの相互変換のみ可能）`);
+        ctx.error(
+          t("{label}: the type of an existing channel can't be changed (only between text and announcement)", {
+            label: p.label,
+          }),
+        );
         continue;
       }
       p.match = found;
@@ -231,7 +243,7 @@ function planChannelOrder(
   };
 
   consider(
-    "カテゴリ",
+    t("category"),
     sorted.filter((c) => c.type === ChannelType.GuildCategory).map((c) => c.id),
     declaredCategories.map(refKey),
     declaredCategories.filter((r) => r.kind === "new").map(refKey),
@@ -254,10 +266,10 @@ function planChannelOrder(
       const keyOf = (p: PendingChannel) => (p.match ? p.match.id : `new:${p.ref}`);
       const movedIn = members.filter((p) => p.match && (p.match.parentId ?? "root") !== parentKey).map(keyOf);
       const created = members.filter((p) => !p.match).map(keyOf);
-      const where = members[0]!.category ? `カテゴリ「${members[0]!.category}」` : "カテゴリなし";
+      const where = members[0]!.category ? t('category "{name}"', { name: members[0]!.category }) : t("no category");
       const arrivals = [...movedIn, ...created];
       consider(
-        `${where}の${voice ? "ボイス" : "テキスト"}チャンネル`,
+        t("{type} channels in {where}", { where, type: voice ? t("voice") : t("text") }),
         current,
         members.map(keyOf),
         arrivals,

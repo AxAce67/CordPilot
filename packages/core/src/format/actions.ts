@@ -1,21 +1,28 @@
+import { t } from "../i18n";
 import type { Step } from "../plan";
 import type { Formatters, Namer } from "./context";
 
 const messageLines = (_: Namer, s: Step & { op: "send_message" | "edit_message" }) => {
   const embed = (s.body.embeds as { title?: string; description?: string }[] | undefined)?.[0];
   return [
-    (s.op === "send_message" ? `+ メッセージ送信 #${s.channel}` : `~ メッセージ編集 ${s.summary}`) +
-      ((s.body.allowed_mentions as { parse: string[] }).parse.length ? "（メンション通知あり）" : ""),
+    (s.op === "send_message"
+      ? `+ ${t("Send message #{channel}", { channel: s.channel })}`
+      : `~ ${t("Edit message {summary}", { summary: s.summary })}`) +
+      ((s.body.allowed_mentions as { parse: string[] }).parse.length ? t(" (sends mentions)") : ""),
     ...(s.body.content ? [`      ${String(s.body.content).slice(0, 450)}`] : []),
-    ...(embed ? [`      [埋め込み] ${embed.title ?? ""} ${embed.description?.slice(0, 120) ?? ""}`] : []),
+    ...(embed
+      ? [
+          `      ${t("[embed] {title} {text}", { title: embed.title ?? "", text: embed.description?.slice(0, 120) ?? "" })}`,
+        ]
+      : []),
   ];
 };
 
 const repeatLabel = (rule: unknown) => {
   const r = rule as { frequency: number; interval: number } | null;
-  if (!r) return "なし";
-  if (r.frequency === 2) return r.interval === 2 ? "隔週" : "毎週";
-  return r.frequency === 3 ? "毎日" : "毎月";
+  if (!r) return t("none");
+  if (r.frequency === 2) return r.interval === 2 ? t("every 2 weeks") : t("weekly");
+  return r.frequency === 3 ? t("daily") : t("monthly");
 };
 
 export const actionLines: Formatters<
@@ -44,52 +51,60 @@ export const actionLines: Formatters<
     const age = Number(s.body.max_age);
     const uses = Number(s.body.max_uses);
     return [
-      `+ 招待リンク作成 #${s.channel}（期限: ${age ? `${age / 3600}時間` : "無期限"}、回数: ${uses || "無制限"}${s.body.temporary ? "、一時メンバー" : ""}）`,
+      `+ ${t("Create invite #{channel} (expires: {age}, uses: {uses}{temporary})", { channel: s.channel, age: age ? t("{hours} h", { hours: age / 3600 }) : t("never"), uses: uses || t("unlimited"), temporary: s.body.temporary ? t(", temporary membership") : "" })}`,
     ];
   },
-  delete_invite: (_, s) => [`- 招待リンク削除 ${s.code}`],
-  create_webhook: (_, s) => [`+ ウェブフック作成「${s.name}」#${s.channel}`],
-  delete_webhook: (_, s) => [`- ウェブフック削除「${s.name}」`],
+  delete_invite: (_, s) => [`- ${t("Delete invite {code}", { code: s.code })}`],
+  create_webhook: (_, s) => [`+ ${t('Create webhook "{name}" #{channel}', { name: s.name, channel: s.channel })}`],
+  delete_webhook: (_, s) => [`- ${t('Delete webhook "{name}"', { name: s.name })}`],
   create_event: ({ channelNames }, s) => [
-    `+ イベント作成「${s.name}」${s.body.scheduled_start_time}` +
+    `+ ${t('Create event "{name}" {time}', { name: s.name, time: s.body.scheduled_start_time })}` +
       (s.body.scheduled_end_time ? ` 〜 ${s.body.scheduled_end_time}` : ""),
     ...(s.body.channel_id
-      ? [`      場所: #${channelNames.get(s.body.channel_id as string) ?? s.body.channel_id}`]
+      ? [
+          `      ${t("Location: #{channel}", { channel: channelNames.get(s.body.channel_id as string) ?? s.body.channel_id })}`,
+        ]
       : []),
-    ...(s.body.recurrence_rule ? [`      繰り返し: ${repeatLabel(s.body.recurrence_rule)}`] : []),
-    ...(s.body.entity_metadata ? [`      場所: ${(s.body.entity_metadata as { location: string }).location}`] : []),
-    ...(s.image ? [`      画像: ${s.image}`] : []),
+    ...(s.body.recurrence_rule
+      ? [`      ${t("Repeats: {repeat}", { repeat: repeatLabel(s.body.recurrence_rule) })}`]
+      : []),
+    ...(s.body.entity_metadata
+      ? [`      ${t("Location: {location}", { location: (s.body.entity_metadata as { location: string }).location })}`]
+      : []),
+    ...(s.image ? [`      ${t("Image: {image}", { image: s.image })}`] : []),
   ],
   update_event: (_, s) => [
-    `~ イベント変更「${s.name}」`,
+    `~ ${t('Change event "{name}"', { name: s.name })}`,
     ...Object.entries(s.body).map(([k, v]) =>
-      k === "recurrence_rule" ? `      繰り返し: ${repeatLabel(v)}` : `      ${k}: ${v}`,
+      k === "recurrence_rule" ? `      ${t("Repeats: {repeat}", { repeat: repeatLabel(v) })}` : `      ${k}: ${v}`,
     ),
-    ...(s.image !== undefined ? [`      画像: ${s.image ?? "削除"}`] : []),
+    ...(s.image !== undefined ? [`      ${t("Image: {image}", { image: s.image ?? t("removed") })}`] : []),
   ],
-  delete_event: (_, s) => [`- イベント削除「${s.name}」`],
-  create_template: (_, s) => [`+ テンプレート作成「${s.name}」`],
-  sync_template: (_, s) => [`~ テンプレートを現在のサーバーに同期「${s.name}」`],
-  delete_template: (_, s) => [`- テンプレート削除「${s.name}」`],
-  start_stage: (_, s) => [`+ ステージ開始 #${s.channel}: ${s.topic}`],
-  end_stage: (_, s) => [`- ステージ終了 #${s.channel}`],
+  delete_event: (_, s) => [`- ${t('Delete event "{name}"', { name: s.name })}`],
+  create_template: (_, s) => [`+ ${t('Create template "{name}"', { name: s.name })}`],
+  sync_template: (_, s) => [`~ ${t('Sync template "{name}" with the current server', { name: s.name })}`],
+  delete_template: (_, s) => [`- ${t('Delete template "{name}"', { name: s.name })}`],
+  start_stage: (_, s) => [`+ ${t("Start stage #{channel}: {topic}", { channel: s.channel, topic: s.topic })}`],
+  end_stage: (_, s) => [`- ${t("End stage #{channel}", { channel: s.channel })}`],
   create_thread: (_, s) => [
-    `+ スレッド作成「${s.name}」in #${s.channel}`,
+    `+ ${t('Create thread "{name}" in #{channel}', { name: s.name, channel: s.channel })}`,
     ...(s.message || (s.body.message as { content?: string } | undefined)?.content
-      ? [`      最初のメッセージ: ${s.message ?? (s.body.message as { content: string }).content}`]
+      ? [
+          `      ${t("First message: {message}", { message: s.message ?? (s.body.message as { content: string }).content })}`,
+        ]
       : []),
   ],
   update_thread: (_, s) => [
-    `~ スレッド変更「${s.name}」`,
+    `~ ${t('Change thread "{name}"', { name: s.name })}`,
     ...Object.entries(s.body).map(([k, v]) => `      ${k}: ${v}`),
   ],
-  delete_thread: (_, s) => [`- スレッド削除「${s.name}」`],
+  delete_thread: (_, s) => [`- ${t('Delete thread "{name}"', { name: s.name })}`],
   send_message: messageLines,
   edit_message: messageLines,
   delete_messages: (_, s) => [
-    `- メッセージ削除 ${s.messageIds.length}件 in #${s.channel}`,
+    `- ${t("Delete messages in #{channel}: {count}", { count: s.messageIds.length, channel: s.channel })}`,
     ...s.summaries.map((x) => `      ${x}`),
   ],
-  pin_message: (_, s) => [`+ ピン留め ${s.summary}`],
-  unpin_message: (_, s) => [`- ピン留め解除 ${s.summary}`],
+  pin_message: (_, s) => [`+ ${t("Pin {summary}", { summary: s.summary })}`],
+  unpin_message: (_, s) => [`- ${t("Unpin {summary}", { summary: s.summary })}`],
 };

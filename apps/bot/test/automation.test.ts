@@ -12,7 +12,7 @@ it("does not miss a Sunday slot when the scheduler crosses midnight JST", () => 
   expect(weekSlot(new Date("2026-12-13T14:58:00Z"), 0, "23:59")).toBeNull();
 });
 it("renders arguments once without pinging members", () => {
-  const message = payload(initial, { body: "{arg} · {user}" }, { arg: "@everyone {user}", user: "staff" });
+  const message = payload(initial(), { body: "{arg} · {user}" }, { arg: "@everyone {user}", user: "staff" });
   expect(message.embeds[0]?.description).toBe("@everyone {user} · staff");
   expect(message.allowedMentions.parse).toEqual([]);
 });
@@ -33,5 +33,5 @@ it("refuses a room control request from another member", async () => {
     reply,
   } as unknown as Interaction;
   expect(await roomInteraction(ctx, i)).toBe(true);
-  expect(reply).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("owner") }));
+  expect(reply).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("オーナー専用") }));
 });

@@ -122,7 +122,7 @@ export function ApprovalDm({ dm, demo }: { dm: HomeContent["safety"]["dm"]; demo
 }
 
 export function DashboardMock({ mock }: { mock: HomeContent["dashboard"]["mock"] }) {
-  const ja = useI18n().lang === "ja";
+  const { t } = useI18n();
   const letter = Array.from(mock.server)[0];
   return (
     <div className="lp-app" aria-hidden>
@@ -134,7 +134,7 @@ export function DashboardMock({ mock }: { mock: HomeContent["dashboard"]["mock"]
         <span className="lp-app-server">
           <i>{letter}</i>
           <span className="min-w-0 flex-1">
-            <small>{ja ? navGroups[0][0] : navGroups[0][1]}</small>
+            <small>{t(navGroups[0][0])}</small>
             {mock.server}
           </span>
           <ChevronsUpDown size={14} className="text-muted" />
@@ -144,15 +144,15 @@ export function DashboardMock({ mock }: { mock: HomeContent["dashboard"]["mock"]
           <span className="flex-1 truncate">{mock.search}</span>
           <kbd>⌘K</kbd>
         </span>
-        {navGroups.slice(0, 3).map(([j, e, keys]) => (
-          <div key={e} className="lp-app-nav">
-            <p>{ja ? j : e}</p>
+        {navGroups.slice(0, 3).map(([group, keys]) => (
+          <div key={group} className="lp-app-nav">
+            <p>{t(group)}</p>
             {keys.map((key) => {
-              const [, name, en, Icon] = sections.find((s) => s[0] === key)!;
+              const [, name, Icon] = sections.find((s) => s[0] === key)!;
               return (
                 <span key={key} data-active={key === "" || undefined}>
                   <Icon size={15} />
-                  {ja ? name : en}
+                  {t(name)}
                 </span>
               );
             })}
@@ -180,21 +180,17 @@ export function DashboardMock({ mock }: { mock: HomeContent["dashboard"]["mock"]
         </dl>
         <section className="lp-app-start">
           <div className="px-5 pt-4 pb-3">
-            <h4>{ja ? "はじめの設定" : "Getting started"}</h4>
-            <p>
-              {ja
-                ? `おすすめの順番です。${startSteps.length}個中1個が完了しています。`
-                : `Recommended order. 1 of ${startSteps.length} done.`}
-            </p>
+            <h4>{t("Getting started")}</h4>
+            <p>{t("Recommended order. 1 of {startSteps} done.", { startSteps: startSteps.length })}</p>
           </div>
           <div className="lp-app-progress" style={{ ["--done" as string]: 1 / startSteps.length }} />
           <ol>
-            {startSteps.map(([k, name, en, about, aboutEn], i) => (
+            {startSteps.map(([k, name, about], i) => (
               <li key={k} data-done={i === 0 || undefined} data-next={i === 1 || undefined}>
                 <span className="lp-app-mark">{i === 0 && <Check size={13} strokeWidth={3} />}</span>
                 <span className="min-w-0">
-                  <strong>{ja ? name : en}</strong>
-                  <small>{ja ? about : aboutEn}</small>
+                  <strong>{t(name)}</strong>
+                  <small>{t(about)}</small>
                 </span>
                 {i > 0 && <span className={i === 1 ? "lp-app-go" : "link"}>{mock.set}</span>}
               </li>

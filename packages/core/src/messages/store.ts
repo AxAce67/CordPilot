@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { deliveries, posts, operations } from "@cordpilot/db";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { AccessDenied, loadAccess, type Ctx, type Actor } from "../access";
@@ -13,7 +14,7 @@ async function post(ctx: Ctx, guild: string, id: string, actor?: Actor) {
     .innerJoin(deliveries, eq(deliveries.id, posts.deliveryId))
     .innerJoin(operations, eq(operations.id, deliveries.id))
     .where(and(eq(posts.id, id), actor ? owner(actor, guild) : eq(deliveries.guildId, guild)));
-  if (!row) throw new AccessDenied("投稿が見つかりません");
+  if (!row) throw new AccessDenied(t("The post was not found"));
   return row;
 }
 
@@ -62,6 +63,6 @@ export async function stopPublication(ctx: Ctx, actor: Actor, guild: string, id:
     .set({ state: "cancelled", updatedAt: new Date() })
     .where(and(owner(actor, guild), eq(deliveries.id, id), eq(deliveries.state, "queued")))
     .returning();
-  if (!row) throw new AccessDenied("停止可能な予約がありません");
+  if (!row) throw new AccessDenied(t("There is no scheduled post to stop"));
   return { status: "cancelled" };
 }

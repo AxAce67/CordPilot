@@ -1,7 +1,7 @@
 import { lazy, StrictMode, Suspense, useEffect, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router";
-import { I18nProvider } from "./i18n";
+import { I18nProvider, initialLang, loadLang } from "./i18n";
 import { NotFound } from "./pages/NotFound";
 
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType<any>>>, name: K) =>
@@ -43,9 +43,13 @@ function ScrollOnNavigate() {
   return null;
 }
 
+const lang = initialLang();
+// A catalog that fails to load must not keep the page from opening; its keys are readable English.
+await loadLang(lang).catch(() => {});
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <I18nProvider>
+    <I18nProvider initial={lang}>
       <BrowserRouter>
         <ScrollOnNavigate />
         <Suspense>

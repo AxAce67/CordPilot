@@ -1637,3 +1637,29 @@ body:has(.confirm[open]) {
   border-radius: 2px;
   background: var(--color-brand);
 }
+
+.lang-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.lang-compact {
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--color-muted);
+}
+.lang-compact:hover,
+.lang-compact:focus-within {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.lang-compact select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}

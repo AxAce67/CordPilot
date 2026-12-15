@@ -1,4 +1,5 @@
-import { MODULE_LABELS } from "../plan/describe";
+import { t } from "../i18n";
+import { labelOf, MODULE_LABELS } from "../plan/describe";
 import type { Formatters } from "./context";
 
 export const moduleLines: Formatters<
@@ -14,35 +15,54 @@ export const moduleLines: Formatters<
   | "delete_panel_message"
   | "set_module_config"
 > = {
-  set_approval_mode: (_, s) => [`~ 承認モードの変更: ${s.from} → ${s.mode}`],
+  set_approval_mode: (_, s) => [`~ ${t("Change approval mode: {from} → {to}", { from: s.from, to: s.mode })}`],
   lockdown: ({ channelNames }, s) => [
-    `${s.unlock ? "ロック解除" : "投稿制限 @everyone"} #${channelNames.get(s.channelId) ?? s.channelId}`,
+    (s.unlock ? "+ " : "- ") +
+      t(s.unlock ? "Unlock #{channel}" : "Block posting for @everyone #{channel}", {
+        channel: channelNames.get(s.channelId) ?? s.channelId,
+      }),
   ],
-  trap_notice: ({ channelNames }, s) => [`投稿禁止の警告を投稿 #${channelNames.get(s.channelId) ?? s.channelId}`],
-  publish: ({ channelNames }, s) => [`投稿 #${channelNames.get(s.channelId) ?? s.channelId}`, ...s.summary.split("\n")],
+  trap_notice: ({ channelNames }, s) => [
+    t("Post the do-not-post notice #{channel}", { channel: channelNames.get(s.channelId) ?? s.channelId }),
+  ],
+  publish: ({ channelNames }, s) => [
+    t("Post #{channel}", { channel: channelNames.get(s.channelId) ?? s.channelId }),
+    ...s.summary.split("\n"),
+  ],
   staff_case: (_, s) => {
     const e = s.entry;
-    if (e.action === "revoke") return [`記録を取り消し ${e.user} / ${e.caseId} · ${s.total}点`];
-    if (e.action === "note") return [`スタッフメモを追加 ${e.user}`];
+    if (e.action === "revoke")
+      return [
+        t("Revoke record {user} / {caseId} · {total} points", { user: e.user, caseId: e.caseId, total: s.total }),
+      ];
+    if (e.action === "note") return [t("Add staff note {user}", { user: e.user })];
     return [
-      `警告 ${e.user} +${e.points} → ${s.total}点`,
+      t("Warn {user} +{points} → {total} points", { user: e.user, points: e.points, total: s.total }),
       e.reason,
-      s.days ? `${s.days}日間` : "無期限",
-      ...(s.dm ? ["本人へDM"] : []),
-      ...(s.review ? ["BAN審査（自動BANなし）"] : []),
+      s.days ? t("Valid for {days} days", { days: s.days }) : t("never"),
+      ...(s.dm ? [t("DM to the member")] : []),
+      ...(s.review ? [t("Ban review (never bans automatically)")] : []),
     ];
   },
-  assign_ticket: (_, s) => [`#${s.number} 担当: ${s.from ?? "未割当"} → ${s.to ?? "未割当"}`],
-  review_member: (_, s) => [`参加の確認 ${s.user}: ${s.approve ? "許可する" : "断る"}`],
+  assign_ticket: (_, s) => [
+    t("#{number} handled by: {from} → {to}", {
+      number: s.number,
+      from: s.from ?? t("nobody"),
+      to: s.to ?? t("nobody"),
+    }),
+  ],
+  review_member: (_, s) => [
+    t("Join review {user}: {decision}", { user: s.user, decision: s.approve ? t("allow") : t("refuse") }),
+  ],
   post_panel: ({ channelNames }, s) => [
-    `+ パネルを投稿「${s.panelKey}」in #${channelNames.get(s.channelId) ?? s.channelId}`,
+    `+ ${t('Post panel "{panel}" in #{channel}', { panel: s.panelKey, channel: channelNames.get(s.channelId) ?? s.channelId })}`,
   ],
   update_panel: ({ channelNames }, s) => [
-    `~ パネルを更新「${s.panelKey}」in #${channelNames.get(s.channelId) ?? s.channelId}`,
+    `~ ${t('Update panel "{panel}" in #{channel}', { panel: s.panelKey, channel: channelNames.get(s.channelId) ?? s.channelId })}`,
   ],
-  delete_panel_message: (_, s) => [`- パネルを削除「${s.panelKey}」`],
+  delete_panel_message: (_, s) => [`- ${t('Delete panel "{panel}"', { panel: s.panelKey })}`],
   set_module_config: (_, s) => [
-    `~ ${MODULE_LABELS[s.module] ?? s.module}の設定を変更`,
+    `~ ${t("Change settings: {module}", { module: labelOf(MODULE_LABELS, s.module) })}`,
     ...s.summary.map((x) => `      ${x}`),
   ],
 };

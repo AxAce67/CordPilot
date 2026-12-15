@@ -2,6 +2,7 @@ import { Menu, Moon, Sun, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { api, inviteUrl, type Me, type PublicConfig } from "../api";
+import { LanguageSelect } from "./LanguageSelect";
 import { useI18n } from "../i18n";
 import { BrandMark } from "./brands";
 import { buttonClass, DiscordIcon, Logo } from "./ui";
@@ -20,15 +21,6 @@ function useMe() {
     api.me().then(setMe, () => setMe(null));
   }, []);
   return me;
-}
-
-export function LangSwitch() {
-  const { lang, setLang } = useI18n();
-  return (
-    <button onClick={() => setLang(lang === "ja" ? "en" : "ja")} className={buttonClass("ghost", "sm")}>
-      {lang === "ja" ? "EN" : "JA"}
-    </button>
-  );
 }
 
 export type Theme = "light" | "dark" | "system";
@@ -72,14 +64,14 @@ function Header() {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
   const links = [
-    { href: "/#features", label: t("nav.features") },
-    { href: "/#tickets", label: t("nav.tickets") },
-    { href: "/#setup", label: t("nav.setup") },
+    { href: "/#features", label: t("Features") },
+    { href: "/#tickets", label: t("Tickets") },
+    { href: "/#setup", label: t("Get started") },
   ];
   const invite = config && (
     <a href={inviteUrl(config.discordClientId)} className={buttonClass("primary", "sm")}>
       <DiscordIcon className="size-4" />
-      {t("nav.invite")}
+      {t("Add to Discord")}
     </a>
   );
   return (
@@ -92,23 +84,23 @@ function Header() {
               {l.label}
             </Link>
           ))}
-          <NavLink to="/docs">{t("nav.docs")}</NavLink>
+          <NavLink to="/docs">{t("Docs")}</NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-1">
           <a href={GITHUB} className={`${buttonClass("ghost", "sm")} max-sm:hidden`} aria-label="GitHub">
             <BrandMark name="github" className="size-4" />
           </a>
-          <LangSwitch />
+          <LanguageSelect compact />
           <ThemeSwitch />
           <span className="mx-1.5 h-5 w-px bg-border max-sm:hidden" />
           {me ? (
             <Link to="/dashboard" className={buttonClass("secondary", "sm")}>
               {me.image && <img src={me.image} alt="" className="size-4 rounded-full" />}
-              {t("nav.dashboard")}
+              {t("Dashboard")}
             </Link>
           ) : (
             <Link to="/login?next=/dashboard" className={buttonClass("ghost", "sm") + " text-text"}>
-              {t("nav.login")}
+              {t("Sign in")}
             </Link>
           )}
           <span className="ml-1 max-md:hidden">{invite}</span>
@@ -129,7 +121,7 @@ function Header() {
               {l.label}
             </Link>
           ))}
-          <NavLink to="/docs">{t("nav.docs")}</NavLink>
+          <NavLink to="/docs">{t("Docs")}</NavLink>
           <a href={GITHUB}>GitHub</a>
           {invite && <div className="pt-3 md:hidden">{invite}</div>}
         </nav>
@@ -143,31 +135,31 @@ function Footer() {
   const config = useConfig();
   const columns = [
     [
-      t("footer.product"),
+      t("Product"),
       [
-        [t("nav.features"), "/#features"],
-        [t("nav.setup"), "/#setup"],
-        [t("nav.dashboard"), "/dashboard"],
-        ...(config?.status ? [[t("status.title"), "/status"]] : []),
-        ...(config ? [[t("nav.invite"), inviteUrl(config.discordClientId)]] : []),
+        [t("Features"), "/#features"],
+        [t("Get started"), "/#setup"],
+        [t("Dashboard"), "/dashboard"],
+        ...(config?.status ? [[t("Service status"), "/status"]] : []),
+        ...(config ? [[t("Add to Discord"), inviteUrl(config.discordClientId)]] : []),
       ],
     ],
     [
-      t("footer.resources"),
+      t("Resources"),
       [
-        [t("nav.docs"), "/docs"],
-        [t("footer.tools"), "/docs/tools"],
-        [t("footer.selfHost"), "/docs/self-hosting"],
-        [t("footer.source"), GITHUB],
-        [t("footer.issues"), `${GITHUB}/issues`],
+        [t("Docs"), "/docs"],
+        [t("MCP tools"), "/docs/tools"],
+        [t("Self-hosting"), "/docs/self-hosting"],
+        [t("Source code"), GITHUB],
+        [t("Report an issue"), `${GITHUB}/issues`],
       ],
     ],
     [
-      t("footer.legal"),
+      t("Legal"),
       [
-        [t("nav.terms"), "/terms"],
-        [t("nav.privacy"), "/privacy"],
-        [t("footer.license"), `${GITHUB}/blob/main/LICENSE`],
+        [t("Terms"), "/terms"],
+        [t("Privacy"), "/privacy"],
+        [t("License"), `${GITHUB}/blob/main/LICENSE`],
       ],
     ],
   ] as const;
@@ -176,7 +168,9 @@ function Footer() {
       <div className="mx-auto grid max-w-6xl gap-10 px-5 pt-16 sm:px-8 md:grid-cols-[1fr_auto]">
         <div>
           <Logo />
-          <p className="mt-3 max-w-xs text-[13.5px] leading-6 text-muted">{t("footer.tagline")}</p>
+          <p className="mt-3 max-w-xs text-[13.5px] leading-6 text-muted">
+            {t("Build and run Discord servers with AI")}
+          </p>
         </div>
         <div className="grid grid-cols-2 gap-10 sm:grid-cols-3 sm:gap-16">
           {columns.map(([title, links]) => (
@@ -195,7 +189,7 @@ function Footer() {
       </div>
       <div className="mx-auto mt-14 flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 text-[12px] text-muted sm:px-8">
         <span>© {new Date().getFullYear()} Aki · MIT License</span>
-        <span>{t("footer.notAffiliated")}</span>
+        <span>{t("CordPilot is an unofficial project, not affiliated with Discord Inc.")}</span>
       </div>
       <div aria-hidden className="pointer-events-none mx-auto mt-8 max-w-6xl px-5 select-none sm:px-8">
         <img src="/brand/logo.svg" alt="" className="brand-light site-footer-mark" draggable={false} />

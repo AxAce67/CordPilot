@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { redactSecrets } from "../util";
 import { insights } from "../modules/admissions";
 import { moduleConfigs, operations, tickets } from "@cordpilot/db";
@@ -22,7 +23,7 @@ function ownedBy(actor: Actor, ref: OperationRef) {
 export async function ownedOperation(ctx: Ctx, actor: Actor, ref: OperationRef) {
   const op = await ctx.db.query.operations.findFirst({ where: ownedBy(actor, ref) });
   if (!op || op.actorUserId !== actor.userId || (typeof ref !== "string" && ref.guildId !== op.guildId))
-    throw new AccessDenied("操作が見つかりません");
+    throw new AccessDenied(t("The operation was not found"));
   return op;
 }
 
@@ -31,7 +32,10 @@ const STALE_MS = 3 * 60_000;
 export async function failStaleApplies(ctx: Ctx, guildId: string) {
   await ctx.db
     .update(operations)
-    .set({ status: "failed", error: "適用中に処理が停止しました。get_server_structure で現状を確認してください" })
+    .set({
+      status: "failed",
+      error: t("The process stopped while applying. Check the current state with get_server_structure"),
+    })
     .where(
       and(
         eq(operations.guildId, guildId),
@@ -80,7 +84,7 @@ function pageOf(text: string, page: number) {
   const body = lines.slice((page - 1) * PREVIEW_PAGE_LINES, page * PREVIEW_PAGE_LINES).join("\n");
   return {
     previewPages: pages,
-    preview: pages === 1 ? body : `${body}\n（${page}/${pages}ページ。続きは page を指定してください）`,
+    preview: pages === 1 ? body : t("{body}\n(page {page} of {pages}. Set page to read on)", { body, page, pages }),
   };
 }
 
@@ -142,7 +146,7 @@ function features(m: Record<string, Record<string, any> | undefined>) {
 }
 
 export async function operationOverview(ctx: Ctx, actor: Actor, guildId: string, page: number, summary = true) {
-  if (!actor.userId || actor.source !== "dashboard") throw new AccessDenied("ログインが必要です");
+  if (!actor.userId || actor.source !== "dashboard") throw new AccessDenied(t("Sign in first"));
   const limit = 20;
   const snap = await readAccess(ctx, actor, guildId);
   const [rows, mode, [open], stats, pending, modules] = await Promise.all([

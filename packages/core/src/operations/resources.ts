@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { canUseChannel } from "../effective";
 import { DiscordAPIError, type REST } from "@discordjs/rest";
 import {
@@ -110,7 +111,8 @@ export async function fetchTarget(
   const user =
     member?.user ??
     ((await rest.get(Routes.user(userId)).catch((e) => {
-      if (notFound(e, RESTJSONErrorCodes.UnknownUser)) throw new AccessDenied(`ユーザー ${userId} が見つかりません`);
+      if (notFound(e, RESTJSONErrorCodes.UnknownUser))
+        throw new AccessDenied(t("The user {userId} was not found", { userId }));
       throw e;
     })) as APIUser);
   const banned =

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 export function stableStringify(value: unknown): string {
   return JSON.stringify(value, (_key, v) =>
     v && typeof v === "object" && !Array.isArray(v)
@@ -15,7 +16,7 @@ export function redactSecrets(text: string) {
 
 export function safeFailure(error: unknown) {
   const code = error && typeof error === "object" && "code" in error ? error.code : null;
-  return typeof code === "number" ? `Discord API error (${code})` : "操作に失敗しました";
+  return typeof code === "number" ? `Discord API error (${code})` : t("Something went wrong");
 }
 
 type Cached<V> = { at: number; value: Promise<V>; ready: boolean; refreshing: boolean };

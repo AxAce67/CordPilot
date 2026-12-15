@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { has } from "../permissions";
 import { PermissionFlagsBits, type APIGuildOnboarding, type APIGuildWelcomeScreen } from "discord-api-types/v10";
 import type { OnboardingSpec, WelcomeScreenSpec } from "../spec";
@@ -64,7 +65,7 @@ export function planCommunity(
 ): Step[] {
   if (!welcome && !onboarding) return [];
   if (!willBeCommunity) {
-    ctx.error("ウェルカム画面とオンボーディングはコミュニティサーバーでのみ設定できます");
+    ctx.error(t("The welcome screen and onboarding need a Community server"));
     return [];
   }
   const { snap } = ctx;
@@ -72,13 +73,17 @@ export function planCommunity(
 
   if (welcome) {
     const channels = welcome.channels.map((c) => ({
-      channel: resolveChannel(ctx, c.channel, undefined, created, "ウェルカム画面"),
+      channel: resolveChannel(ctx, c.channel, undefined, created, t("Welcome screen")),
       description: c.description,
       emoji: c.emoji ?? null,
     }));
     for (const [i, c] of channels.entries())
       if (!everyoneCanView(ctx, c.channel))
-        ctx.error(`ウェルカム画面: 「${welcome.channels[i]!.channel}」は@everyoneが閲覧できないため使えません`);
+        ctx.error(
+          t("Welcome screen: \"{channel}\" can't be used because @everyone can't see it", {
+            channel: welcome.channels[i]!.channel,
+          }),
+        );
     const current = snap.welcomeScreen;
     const enabled = welcome.enabled ?? snap.guild.features.includes("WELCOME_SCREEN_ENABLED");
     const description = welcome.description !== undefined ? welcome.description : (current?.description ?? null);
@@ -109,17 +114,26 @@ export function planCommunity(
   }
 
   if (onboarding) {
-    const label = "オンボーディング";
+    const label = t("Onboarding");
     const defaults = onboarding.defaultChannels.flatMap((c) => resolveChannel(ctx, c, undefined, created, label) ?? []);
     for (const [i, c] of defaults.entries())
       if (!everyoneCanView(ctx, c))
         ctx.error(
-          `${label}: 既定のチャンネル「${onboarding.defaultChannels[i]}」は@everyoneが閲覧できないため使えません`,
+          t("{label}: the default channel \"{channel}\" can't be used because @everyone can't see it", {
+            label,
+            channel: onboarding.defaultChannels[i]!,
+          }),
         );
     for (const p of onboarding.prompts)
       for (const o of p.options)
         if (!o.roles.length && !o.channels.length)
-          ctx.error(`${label}「${p.title}」の選択肢「${o.title}」にはロールかチャンネルが最低1つ必要です`);
+          ctx.error(
+            t('{label} "{title}": the option "{option}" needs at least one role or channel', {
+              label,
+              title: p.title,
+              option: o.title,
+            }),
+          );
     const prompts: OnboardingPromptPlan[] = onboarding.prompts.map((p) => ({
       id: snap.onboarding?.prompts.find((x) => x.title === p.title)?.id,
       title: p.title,
@@ -131,8 +145,10 @@ export function planCommunity(
         title: o.title,
         description: o.description ?? null,
         emoji: o.emoji ?? null,
-        roles: o.roles.flatMap((r) => resolveRole(ctx, r, `${label}「${p.title}」`) ?? []),
-        channels: o.channels.flatMap((c) => resolveChannel(ctx, c, undefined, created, `${label}「${p.title}」`) ?? []),
+        roles: o.roles.flatMap((r) => resolveRole(ctx, r, t('{label} "{title}"', { label, title: p.title })) ?? []),
+        channels: o.channels.flatMap(
+          (c) => resolveChannel(ctx, c, undefined, created, t('{label} "{title}"', { label, title: p.title })) ?? [],
+        ),
       })),
     }));
     const mode = onboarding.mode === "advanced" ? 1 : 0;
@@ -168,6 +184,6 @@ export function planCommunity(
       steps.push({ op: "update_onboarding", enabled: onboarding.enabled, mode, defaultChannels: defaults, prompts });
   }
 
-  if (steps.length) ctx.requirePermission(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");
+  if (steps.length) ctx.requirePermission(PermissionFlagsBits.ManageGuild, "Manage Server (ManageGuild)");
   return steps;
 }

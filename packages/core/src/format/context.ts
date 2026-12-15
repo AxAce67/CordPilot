@@ -1,3 +1,4 @@
+import { t, type Key } from "../i18n";
 import { ChannelType } from "discord-api-types/v10";
 import { CHANNEL_ATTRS, currentValue } from "../channel-attrs";
 import { fromBits } from "../permissions";
@@ -6,16 +7,16 @@ import { CHANNEL_TYPE_TO_KIND, type SnapChannel, type Snapshot } from "../snapsh
 import { hex } from "../util";
 
 export const kindLabel = (type: number) =>
-  type === ChannelType.GuildCategory ? "カテゴリ" : `#${CHANNEL_TYPE_TO_KIND[type] ?? type}`;
-export const perms = (bits: string) => fromBits(bits).join(", ") || "なし";
+  type === ChannelType.GuildCategory ? t("category") : `#${CHANNEL_TYPE_TO_KIND[type] ?? type}`;
+export const perms = (bits: string) => fromBits(bits).join(", ") || t("none");
 
-export const SYSTEM_MESSAGE_LABELS: Record<string, string> = {
-  join: "参加",
-  boost: "ブースト",
-  setupTips: "セットアップのヒント",
-  joinReplies: "参加へのスタンプ返信",
+export const SYSTEM_MESSAGE_LABELS: Record<string, Key> = {
+  join: "Joins",
+  boost: "Boosts",
+  setupTips: "Setup tips",
+  joinReplies: "Sticker replies to joins",
 };
-export const FEATURE_LABELS: Record<string, string> = { COMMUNITY: "コミュニティ", INVITES_DISABLED: "招待の一時停止" };
+export const FEATURE_LABELS: Record<string, Key> = { COMMUNITY: "Community", INVITES_DISABLED: "Pause invites" };
 
 export function createNamer(plan: Plan, snap: Snapshot) {
   const roleNames = new Map(snap.roles.map((r) => [r.id, r.name]));
@@ -24,56 +25,64 @@ export function createNamer(plan: Plan, snap: Snapshot) {
 
   const roleName = (r: RoleRef) => (r.kind === "newRole" ? r.name : (roleNames.get(r.id) ?? r.id));
   const channelName = (c: ChannelRef) => channelNames.get(c.kind === "existing" ? c.id : `new:${c.ref}`) ?? "?";
-  const parentName = (p: ParentRef) => (p === null ? "（カテゴリなし）" : channelName(p));
+  const parentName = (p: ParentRef) => (p === null ? t("(no category)") : channelName(p));
 
   const overwriteLines = (list: OverwritePlan[]) =>
     list.length === 0
-      ? ["      （なし）"]
+      ? [`      ${t("(none)")}`]
       : list.map((o) => {
           const who = o.target.kind === "member" ? `member:${o.target.id}` : roleName(o.target);
           const parts = [];
-          if (o.allow !== "0") parts.push(`許可: ${perms(o.allow)}`);
-          if (o.deny !== "0") parts.push(`拒否: ${perms(o.deny)}`);
+          if (o.allow !== "0") parts.push(t("allow: {permissions}", { permissions: perms(o.allow) }));
+          if (o.deny !== "0") parts.push(t("deny: {permissions}", { permissions: perms(o.deny) }));
           return `      ${who} → ${parts.join(" / ")}`;
         });
 
-  const because = (reason?: string) => (reason ? [`      理由: ${reason}`] : []);
+  const because = (reason?: string) => (reason ? [`      ${t("Reason: {reason}", { reason })}`] : []);
 
   const roleBodyLines = (body: ApiBody, old?: Snapshot["roles"][number]) => {
     const out: string[] = [];
-    if (body.name !== undefined) out.push(`      名前: ${old ? `${old.name} → ` : ""}${body.name}`);
+    if (body.name !== undefined)
+      out.push(`      ${t("Name: {before}{name}", { before: old ? `${old.name} → ` : "", name: body.name })}`);
     if (body.color !== undefined)
-      out.push(`      色: ${old ? `${hex(old.color)} → ` : ""}${hex(body.color as number)}`);
-    if (body.hoist !== undefined) out.push(`      別表示: ${body.hoist}`);
-    if (body.mentionable !== undefined) out.push(`      メンション可: ${body.mentionable}`);
-    if (body.unicode_emoji !== undefined) out.push(`      アイコン: ${body.unicode_emoji ?? "なし"}`);
+      out.push(
+        `      ${t("Color: {before}{color}", { before: old ? `${hex(old.color)} → ` : "", color: hex(body.color as number) })}`,
+      );
+    if (body.hoist !== undefined) out.push(`      ${t("Shown separately: {value}", { value: body.hoist })}`);
+    if (body.mentionable !== undefined) out.push(`      ${t("Mentionable: {value}", { value: body.mentionable })}`);
+    if (body.unicode_emoji !== undefined)
+      out.push(`      ${t("Icon: {icon}", { icon: body.unicode_emoji ?? t("none") })}`);
     if (body.permissions === undefined) return out;
     if (!old) {
-      out.push(`      権限: ${perms(body.permissions as string)}`);
+      out.push(`      ${t("Permissions: {permissions}", { permissions: perms(body.permissions as string) })}`);
       return out;
     }
     const before = BigInt(old.permissions);
     const after = BigInt(String(body.permissions));
-    if (after & ~before) out.push(`+ 権限 ${perms(String(after & ~before))}`);
-    if (before & ~after) out.push(`- 権限 ${perms(String(before & ~after))}`);
+    if (after & ~before)
+      out.push(`      + ${t("Add permissions {permissions}", { permissions: perms(String(after & ~before)) })}`);
+    if (before & ~after)
+      out.push(`      - ${t("Remove permissions {permissions}", { permissions: perms(String(before & ~after)) })}`);
     return out;
   };
 
   const channelBodyLines = (body: ApiBody, old?: SnapChannel) => {
     const out: string[] = [];
-    if (body.name !== undefined) out.push(`      名前: ${old ? `${old.name} → ` : ""}${body.name}`);
-    if (body.type !== undefined) out.push(`      種類: ${CHANNEL_TYPE_TO_KIND[body.type as number]}`);
+    if (body.name !== undefined)
+      out.push(`      ${t("Name: {before}{name}", { before: old ? `${old.name} → ` : "", name: body.name })}`);
+    if (body.type !== undefined)
+      out.push(`      ${t("Type: {type}", { type: CHANNEL_TYPE_TO_KIND[body.type as number] })}`);
     for (const attr of CHANNEL_ATTRS) {
       if (!(attr.api in body)) continue;
       const v = currentValue(attr, { [attr.api]: body[attr.api] });
       const shown = Array.isArray(v)
-        ? v.map((t: { name: string }) => t.name).join(", ") || "なし"
+        ? v.map((tag: { name: string }) => tag.name).join(", ") || t("none")
         : v === null
-          ? "なし"
+          ? t("none")
           : String(v);
       const before = old ? currentValue(attr, old.raw) : undefined;
-      const prefix = before === undefined || Array.isArray(before) ? "" : `${String(before ?? "なし")} → `;
-      out.push(`      ${attr.label}: ${prefix}${shown}`);
+      const prefix = before === undefined || Array.isArray(before) ? "" : `${String(before ?? t("none"))} → `;
+      out.push(`      ${t(attr.label)}: ${prefix}${shown}`);
     }
     return out;
   };

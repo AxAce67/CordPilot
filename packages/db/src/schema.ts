@@ -323,3 +323,8 @@ export const heartbeats = pgTable("heartbeats", {
   service: text("service").primaryKey(),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const userLanguages = pgTable("user_languages", {
+  userId: text("user_id").primaryKey(),
+  lang: text("lang").notNull(),
+});

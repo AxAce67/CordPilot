@@ -11,7 +11,7 @@ let open: ((r: Request) => void) | undefined;
 export const ask = (a: Ask) => new Promise<boolean>((done) => (open ? open({ ...a, done }) : done(false)));
 
 export function ConfirmHost() {
-  const { lang } = useI18n();
+  const { t } = useI18n();
   const [current, set] = useState<Request>();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -63,7 +63,7 @@ export function ConfirmHost() {
           </div>
           <div className="confirm-actions">
             <Button type="button" variant="secondary" onClick={() => close(false)}>
-              {lang === "ja" ? "キャンセル" : "Cancel"}
+              {t("Cancel")}
             </Button>
             <Button variant={current.danger ? "danger" : "primary"}>{current.action}</Button>
           </div>

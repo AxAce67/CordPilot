@@ -1,5 +1,5 @@
 {
-  "id": "5af2cfbc-3e6c-4677-a39d-296b5980f083",
+  "id": "5b4c5a13-082b-40b3-8cf4-d04369698c1a",
   "prevId": "4316ce0f-2f3a-4b0f-8a22-f1e55333cb3c",
   "version": "7",
   "dialect": "postgresql",
@@ -1700,6 +1700,31 @@
           "with": {}
         }
       },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.user_languages": {
+      "name": "user_languages",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "lang": {
+          "name": "lang",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

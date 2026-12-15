@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { PermissionFlagsBits, type APIAutoModerationRule } from "discord-api-types/v10";
 import type { AutoModSpec, ServerSpec } from "../spec";
 import { stableStringify } from "../util";
@@ -82,7 +83,7 @@ export function planAutoMod(
   const { snap } = ctx;
   if (!rules.length && !del.automod.length) return [];
   if (snap.automod === null) {
-    ctx.error("AutoModルールを読み取れません。Botに「サーバーの管理」権限が必要です");
+    ctx.error(t("Can't read the AutoMod rules. The bot needs the Manage Server permission"));
     return [];
   }
   const current = snap.automod;
@@ -90,25 +91,27 @@ export function planAutoMod(
   const seen = new Set<string>();
 
   for (const r of rules) {
-    const label = `AutoMod「${r.name}」`;
+    const label = t('AutoMod "{name}"', { name: r.name });
     const existing = ctx.unique(
       current.filter((x) => (r.id ? x.id === r.id : x.name === r.name)),
       label,
     );
     if (existing === null) continue;
     if (r.id && !existing) {
-      ctx.error(`${label}（ID ${r.id}）が見つかりません`);
+      ctx.error(t("{label} (ID {id}) was not found", { label, id: r.id }));
       continue;
     }
     if (seen.has(existing?.id ?? r.name)) {
-      ctx.error(`${label}が重複して定義されています`);
+      ctx.error(t("{label} is defined more than once", { label }));
       continue;
     }
     seen.add(existing?.id ?? r.name);
 
     const triggerType = TRIGGER_TYPES[r.trigger.type];
     if (existing && existing.trigger_type !== triggerType) {
-      ctx.error(`${label}: 既存ルールの種類（trigger）は変更できません。削除して作り直してください`);
+      ctx.error(
+        t("{label}: the trigger of an existing rule can't be changed. Delete it and create a new one", { label }),
+      );
       continue;
     }
     const actions: AutoModActionPlan[] = r.actions.map((a) => {
@@ -177,11 +180,11 @@ export function planAutoMod(
   for (const ref of del.automod) {
     const rule = ctx.unique(
       current.filter((x) => x.id === ref || x.name === ref),
-      `削除対象のAutoMod「${ref}」`,
+      t('AutoMod to delete "{ref}"', { ref }),
     );
-    if (rule === undefined) ctx.warn(`削除対象のAutoMod「${ref}」が見つからないためスキップします`);
+    if (rule === undefined) ctx.warn(t('The AutoMod to delete "{ref}" was not found, so it is skipped', { ref }));
     else if (rule) steps.push({ op: "delete_automod", ruleId: rule.id, name: rule.name });
   }
-  if (steps.length) ctx.requirePermission(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");
+  if (steps.length) ctx.requirePermission(PermissionFlagsBits.ManageGuild, "Manage Server (ManageGuild)");
   return steps;
 }

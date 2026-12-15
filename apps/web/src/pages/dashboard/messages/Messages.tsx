@@ -1,3 +1,4 @@
+import { lookup, type Key, type T } from "../../../i18n";
 import { channelGroups, ChannelIcon } from "../Channels";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -9,38 +10,32 @@ import { Preview } from "./Preview";
 import { Compose } from "./Compose";
 import { MessageSchema, type Editor, type Publication } from "./types";
 
-type Props = Pick<Editor, "id" | "ja" | "data"> & { go: (id: string) => void };
+type Props = Pick<Editor, "id" | "t" | "data"> & { go: (id: string) => void };
 
-function problem(ja: boolean, message: string, path: PropertyKey[]) {
-  const hints: Record<string, [string, string]> = {
-    "Empty message": [
-      "本文、Embed、ファイル、ボタンのいずれかを追加してください。",
-      "Add text, an embed, a file or a button.",
-    ],
-    "Empty embed": [
-      "空のEmbedがあります。タイトルや説明を追加してください。",
-      "Add a title or description to the empty embed.",
-    ],
-    "6000": ["Embedの合計は6,000文字までです。", "Embeds can contain up to 6,000 characters in total."],
-    V2: ["テキストブロックの合計は4,000文字までです。", "Text blocks can contain up to 4,000 characters in total."],
-    Webhook: ["WebhookのURLは投稿できません。", "Remove webhook URLs before posting."],
-  };
-  const field = String(path[0]);
-  const label: Record<string, string> = {
-    controls: "ボタン・メニュー",
-    embeds: "Embed",
-    sender: "送信者",
-    files: "添付ファイル",
-    sections: "テキストブロック",
-    content: "本文",
-  };
-  return (
-    hints[message]?.[ja ? 0 : 1] ??
-    (ja ? (label[field] ?? field) + "の入力を確認してください。" : "Check input · " + path.join("."))
-  );
+const TABS = ["Compose", "Saved", "Delivery", "JSON"] as const;
+const HINTS: Record<string, Key> = {
+  "Empty message": "Add text, an embed, a file or a button.",
+  "Empty embed": "Add a title or description to the empty embed.",
+  "6000": "Embeds can contain up to 6,000 characters in total.",
+  V2: "Text blocks can contain up to 4,000 characters in total.",
+  Webhook: "Remove webhook URLs before posting.",
+};
+const FIELDS: Record<string, Key> = {
+  controls: "Buttons and menus",
+  embeds: "Embed",
+  sender: "Sender",
+  files: "Attachments",
+  sections: "Text blocks",
+  content: "Message",
+};
+
+function problem(t: T, message: string, path: PropertyKey[]) {
+  return HINTS[message]
+    ? t(HINTS[message])
+    : t("Check the input: {field}", { field: lookup(t, FIELDS, String(path[0])) });
 }
 
-export function Messages({ id, ja, data, go }: Props) {
+export function Messages({ id, t, data, go }: Props) {
   const [params] = useSearchParams();
   const from = params.get("from");
   const { data: me } = useAccount();
@@ -99,23 +94,18 @@ export function Messages({ id, ja, data, go }: Props) {
   const parsed = MessageSchema.safeParse(value);
   const invalid = parsed.error?.issues[0];
   const expired = value.at && Date.parse(value.at) <= Date.now();
-  const tabs = ja
-    ? ["作成", "下書き・テンプレート", "送信履歴・予約", "JSON"]
-    : ["Compose", "Saved", "Delivery", "JSON"];
   return (
     <fieldset className="manage min-w-0" disabled={busy}>
       <div className="switcher mb-6 flex-wrap">
-        {tabs.map((label, i) => (
-          <button key={i} aria-pressed={tab === i} onClick={() => select(i)}>
-            {label}
+        {TABS.map((label, i) => (
+          <button key={label} aria-pressed={tab === i} onClick={() => select(i)}>
+            {t(label)}
           </button>
         ))}
       </div>
       {error && (
         <p role="alert" className="notice danger mb-4">
-          {ja
-            ? "送信先のチャンネルと、Botの送信権限を確認してください。"
-            : "Check the destination channel and the bot's permissions."}
+          {t("Check the destination channel and the bot's permissions.")}
         </p>
       )}
       {tab === 0 && (
@@ -126,70 +116,60 @@ export function Messages({ id, ja, data, go }: Props) {
               className="link min-[741px]:hidden"
               onClick={() => document.getElementById("post-preview")?.scrollIntoView({ block: "center" })}
             >
-              {ja ? "プレビューへ移動" : "Jump to preview"}
+              {t("Jump to preview")}
             </button>
             {value.edit && (
               <p className="notice">
-                {ja
-                  ? "送信済みのメッセージを編集しています。送信先と形式は変えられません。"
-                  : "Editing a sent message. Destination and format are locked."}{" "}
+                {t("Editing a sent message. Destination and format are locked.")}{" "}
                 <button className="link" onClick={() => set({ ...value, edit: undefined })}>
-                  {ja ? "新しいメッセージとして送る" : "Send as a new message"}
+                  {t("Send as a new message")}
                 </button>
               </p>
             )}
             <Compose
               remember={(m) => remember((old) => new Map(old).set("@" + m.id, "@" + m.username))}
-              {...{ id, ja, data, value }}
+              {...{ id, t, data, value }}
               patch={(v) => set((old) => ({ ...old, ...v }))}
             />
           </div>
           <aside id="post-preview" className="space-y-4 min-w-0 min-[741px]:sticky min-[741px]:top-24">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <strong>{ja ? "プレビュー" : "Preview"}</strong>
+              <strong>{t("Preview")}</strong>
               <label className="check text-xs text-muted">
                 <input type="checkbox" checked={images} onChange={(e) => show(e.target.checked)} />
-                {ja ? "外部画像を表示" : "Load external images"}
+                {t("Load external images")}
               </label>
             </div>
             <div className="rounded-lg overflow-hidden bg-[#313338]">
               <div className="flex items-center gap-2 border-b border-black/30 px-4 py-3 text-white font-medium">
                 <ChannelIcon type={target?.type} />
-                <span className="truncate">{target?.name ?? (ja ? "送信先未選択" : "No destination")}</span>
+                <span className="truncate">{target?.name ?? t("No destination")}</span>
               </div>
               <div className="max-h-[52vh] overflow-auto">
-                <Preview {...{ value, ja, images, data, members }} />
+                <Preview {...{ value, t, images, data, members }} />
               </div>
             </div>
             {invalid && value.channel && (
               <p className="notice warn" role="status">
-                {problem(ja, invalid.message, invalid.path)}
+                {problem(t, invalid.message, invalid.path)}
               </p>
             )}
-            {!value.channel && (
-              <p className="text-muted text-sm">
-                {ja ? "送信先チャンネルを選ぶと送信できます。" : "Choose a channel to continue."}
-              </p>
-            )}
-            {expired && (
-              <p className="notice warn">{ja ? "送信日時は未来の日時にしてください。" : "Choose a future date."}</p>
-            )}
+            {!value.channel && <p className="text-muted text-sm">{t("Choose a channel to continue.")}</p>}
+            {expired && <p className="notice warn">{t("Choose a future date.")}</p>}
             <div className="flex flex-wrap gap-2">
               <Button disabled={!parsed.success || !!expired} onClick={review}>
-                {value.at ? (ja ? "予約の内容を確認" : "Review schedule") : ja ? "送信内容を確認" : "Review message"}
+                {value.at ? t("Review schedule") : t("Review message")}
               </Button>
               <Button variant="secondary" onClick={() => select(1)}>
-                {ja ? "下書きとして保存" : "Save as draft"}
+                {t("Save as draft")}
               </Button>
             </div>
           </aside>
         </div>
       )}
-      {tab === 1 && me && (
-        <Library {...{ ja, open, value }} storage={"cordpilot.messages." + me.discordId + "." + id} />
-      )}
-      {tab === 2 && <History {...{ id, ja, go, open }} />}
-      {tab === 3 && <JsonEditor {...{ ja, open, value }} />}
+      {tab === 1 && me && <Library {...{ t, open, value }} storage={"cordpilot.messages." + me.discordId + "." + id} />}
+      {tab === 2 && <History {...{ id, t, go, open }} />}
+      {tab === 3 && <JsonEditor {...{ t, open, value }} />}
     </fieldset>
   );
 }

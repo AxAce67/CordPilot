@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { backgroundSettled, runDeliveries, createRest } from "@cordpilot/core";
+import { backgroundSettled, runDeliveries, createRest, t } from "@cordpilot/core";
 import { createDb, runMigrations } from "@cordpilot/db";
 import { getMigrations } from "better-auth/db/migration";
 import { setTimeout } from "node:timers/promises";
@@ -29,7 +29,7 @@ server.once("listening", () => runDeliveries({ db, rest }, console.error));
 server.on("error", (e: NodeJS.ErrnoException) => {
   if (e.code !== "EADDRINUSE") throw e;
   console.error(
-    `ポート${port}は別のプログラムが使用中です。.env の PORT と PUBLIC_URL を空いているポートに変えてください`,
+    t("Port {port} is in use by another program. Change PORT and PUBLIC_URL in .env to a free port", { port }),
   );
   process.exit(1);
 });

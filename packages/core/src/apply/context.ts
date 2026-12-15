@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { REST } from "@discordjs/rest";
 import { Routes, type APIChannel, type APIRole } from "discord-api-types/v10";
 import { changedWindow } from "../plan/order";
@@ -39,13 +40,13 @@ export function createApplier(rest: REST, plan: Plan, opts: ApplyOptions) {
   const roleId = (r: RoleRef) => {
     if (r.kind === "role") return r.id;
     const id = newRoles.get(r.name);
-    if (!id) throw new Error(`ロール「${r.name}」が作成されていません`);
+    if (!id) throw new Error(t('The role "{name}" was not created', { name: r.name }));
     return id;
   };
   const channelId = (c: ChannelRef) => {
     if (c.kind === "existing") return c.id;
     const id = newChannels.get(c.ref);
-    if (!id) throw new Error(`チャンネル ${c.ref} が作成されていません`);
+    if (!id) throw new Error(t("The channel {ref} was not created", { ref: c.ref }));
     return id;
   };
   const parentId = (p: ParentRef) => (p === null ? null : channelId(p));
@@ -71,7 +72,7 @@ export function createApplier(rest: REST, plan: Plan, opts: ApplyOptions) {
         .sort()
         .join() !== [...desired].sort().join()
     )
-      throw new Error("ロールの構成が変わったため並び替えを中止しました");
+      throw new Error(t("The roles changed, so reordering was stopped"));
     if (roles.some((r, i) => r.position !== roles.length - i)) {
       const lowest = roles.at(-1)!;
       await rest.patch(Routes.guildRoles(g), { reason, body: [{ id: lowest.id, position: lowest.position }] });

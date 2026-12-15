@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Formatters } from "./context";
 
 export const memberLines: Formatters<
@@ -9,38 +10,50 @@ export const memberLines: Formatters<
   | "unban_member"
   | "prune_members"
 > = {
-  add_member_role: ({ because }, s) => [`+ ロール付与「${s.role}」→ ${s.user}`, ...because(s.reason)],
-  remove_member_role: ({ because }, s) => [`- ロール解除「${s.role}」← ${s.user}`, ...because(s.reason)],
+  add_member_role: ({ because }, s) => [
+    `+ ${t('Give role "{role}" → {user}', { role: s.role, user: s.user })}`,
+    ...because(s.reason),
+  ],
+  remove_member_role: ({ because }, s) => [
+    `- ${t('Remove role "{role}" ← {user}', { role: s.role, user: s.user })}`,
+    ...because(s.reason),
+  ],
   update_member: ({ channelNames, because }, s) => {
     const b = s.body;
     return [
-      `~ メンバー変更 ${s.user}`,
-      ...("nick" in b ? [`      ニックネーム: ${b.nick ?? "（リセット）"}`] : []),
+      `~ ${t("Change member {user}", { user: s.user })}`,
+      ...("nick" in b ? [`      ${t("Nickname: {name}", { name: b.nick ?? t("(reset)") })}`] : []),
       ...(s.timeoutMinutes !== undefined
-        ? [`      タイムアウト: ${s.timeoutMinutes === null ? "解除" : `${s.timeoutMinutes}分`}`]
+        ? [
+            `      ${t("Timeout: {duration}", { duration: s.timeoutMinutes === null ? t("lifted") : t("{minutes} min", { minutes: s.timeoutMinutes }) })}`,
+          ]
         : []),
-      ...("mute" in b ? [`      サーバーミュート: ${b.mute}`] : []),
-      ...("deaf" in b ? [`      スピーカーミュート: ${b.deaf}`] : []),
+      ...("mute" in b ? [`      ${t("Server mute: {value}", { value: b.mute })}`] : []),
+      ...("deaf" in b ? [`      ${t("Server deafen: {value}", { value: b.deaf })}`] : []),
       ...("channel_id" in b
         ? [
-            `      ボイス: ${b.channel_id ? `「${channelNames.get(b.channel_id as string) ?? b.channel_id}」へ移動` : "切断"}`,
+            `      ${t("Voice: {value}", { value: b.channel_id ? t('move to "{channel}"', { channel: channelNames.get(b.channel_id as string) ?? b.channel_id }) : t("disconnect") })}`,
           ]
         : []),
       ...because(s.reason),
     ];
   },
-  kick_member: ({ because }, s) => [`- キック ${s.user}`, ...because(s.reason)],
+  kick_member: ({ because }, s) => [`- ${t("Kick {user}", { user: s.user })}`, ...because(s.reason)],
   ban_member: ({ because }, s) => [
     `- BAN ${s.user}` +
-      (s.deleteMessageSeconds ? `（直近${s.deleteMessageSeconds / 3600}時間のメッセージを削除）` : ""),
+      (s.deleteMessageSeconds
+        ? t(" (deletes messages from the last {hours} h)", { hours: s.deleteMessageSeconds / 3600 })
+        : ""),
     ...because(s.reason),
   ],
-  unban_member: ({ because }, s) => [`+ BAN解除 ${s.user}`, ...because(s.reason)],
+  unban_member: ({ because }, s) => [`+ ${t("Unban {user}", { user: s.user })}`, ...because(s.reason)],
   prune_members: ({ roleNames, because }, s) => [
-    `- 非アクティブメンバーの整理: ${s.days}日以上活動のない${s.count}人をキック` +
+    `- ${t("Prune inactive members: kick {count} people with no activity for {days} days or more", { days: s.days, count: s.count })}` +
       (s.roles.length
-        ? `（ロール ${s.roles.map((r) => roleNames.get(r) ?? r).join(", ")} のみの人も対象）`
-        : "（ロールなしの人のみ）"),
+        ? t(" (also people who only have the roles {roles})", {
+            roles: s.roles.map((r) => roleNames.get(r) ?? r).join(", "),
+          })
+        : t(" (only people without roles)")),
     ...because(s.reason),
   ],
 };

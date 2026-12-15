@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Routes } from "discord-api-types/v10";
 import type { Handlers } from "./context";
 
@@ -16,7 +17,7 @@ export const moduleSteps: Handlers<
 > = {
   set_approval_mode: async () => {},
   lockdown: async ({ opts }, step) => {
-    if (!opts.lockdown) throw new Error("ロック操作が利用できません");
+    if (!opts.lockdown) throw new Error(t("Locking is not available"));
     await opts.lockdown(step);
   },
   trap_notice: async ({ rest, channelId }, step) => {
@@ -25,9 +26,8 @@ export const moduleSteps: Handlers<
       body: {
         embeds: [
           {
-            title: "投稿禁止 / Do not post here",
-            description:
-              "スパム対策用のチャンネルです。投稿すると利用が制限される場合があります。\nPosting here may restrict your access.",
+            title: t("Do not post here"),
+            description: t("This channel is a trap for spam. Posting here may restrict your access."),
           },
         ],
         allowed_mentions: { parse: [] },
@@ -35,26 +35,33 @@ export const moduleSteps: Handlers<
     });
   },
   publish: async ({ opts }) => {
-    if (!opts.publish) throw new Error("配信機能を利用できません");
+    if (!opts.publish) throw new Error(t("Publishing is not available"));
     return opts.publish();
   },
   staff_case: async ({ g, opts, sendDm }, step) => {
-    if (!opts.saveCase) throw new Error("記録できません");
+    if (!opts.saveCase) throw new Error(t("Could not record this"));
     await opts.saveCase(step);
     if (!step.dm || step.entry.action !== "warn") return;
     try {
-      await sendDm(step.entry.user, `CordPilot · ${g} · 警告 / Warning (+${step.entry.points})\n${step.entry.reason}`);
+      await sendDm(
+        step.entry.user,
+        t("CordPilot · {guild} · Warning (+{points})\n{reason}", {
+          guild: g,
+          points: step.entry.points,
+          reason: step.entry.reason,
+        }),
+      );
     } catch {
-      return { output: "警告は記録されましたが、DMを送信できませんでした" };
+      return { output: t("The warning was recorded, but the DM could not be sent") };
     }
-    return { output: "DMを送信しました" };
+    return { output: t("The DM was sent") };
   },
   assign_ticket: async ({ opts }, step) => {
-    if (!opts.assignTicket) throw new Error("担当を変更できません");
+    if (!opts.assignTicket) throw new Error(t("Could not change who handles the ticket"));
     await opts.assignTicket(step);
   },
   review_member: async ({ opts }, step) => {
-    if (!opts.reviewMember) throw new Error("参加を確認できません");
+    if (!opts.reviewMember) throw new Error(t("Could not review the member"));
     await opts.reviewMember(step);
   },
   post_panel: async ({ rest, postedPanels }, step) => {
@@ -69,7 +76,7 @@ export const moduleSteps: Handlers<
     await rest.delete(Routes.channelMessage(step.channelId, step.messageId)).catch(() => {});
   },
   set_module_config: async ({ opts, channelId, postedPanels }, step) => {
-    if (!opts.writeModuleConfig) throw new Error("設定を保存できません");
+    if (!opts.writeModuleConfig) throw new Error(t("Could not save the settings"));
     const config = step.config as {
       verification?: { messageId?: string };
       panels?: { key: string; messageId?: string }[];

@@ -1,4 +1,4 @@
-import { readAutomation, type Ctx } from "@cordpilot/core";
+import { readAutomation, t, translate, type Ctx, type Key, type Lang } from "@cordpilot/core";
 import { voiceRooms as rooms } from "@cordpilot/db";
 import { and, eq } from "drizzle-orm";
 import {
@@ -36,23 +36,23 @@ export async function cleanRooms(ctx: Ctx, g: Guild) {
 
 // Button ids are stored in messages of open rooms, so existing numbers keep their meaning.
 const BUTTONS = [
-  ["0", "名前・人数", "Name & limit"],
-  ["1", "入室制限を切替", "Toggle lock"],
-  ["3", "表示を切替", "Toggle visibility"],
-  ["4", "招待", "Invite"],
-  ["5", "退出させる", "Remove"],
-  ["2", "オーナー移譲", "Transfer"],
+  ["0", "Name and limit"],
+  ["1", "Lock or unlock"],
+  ["3", "Hide or show"],
+  ["4", "Invite"],
+  ["5", "Remove"],
+  ["2", "Transfer"],
 ] as const;
 
-function panel(ja: boolean) {
-  const buttons = BUTTONS.map(([id, label, en]) => ({
+function panel(lang: Lang) {
+  const buttons = BUTTONS.map(([id, label]) => ({
     type: 2 as const,
     style: 2 as const,
-    label: ja ? label : en,
+    label: translate(lang, label),
     custom_id: "room:" + id,
   }));
   return {
-    content: ja ? "部屋のオーナーが操作できます。" : "Room owner controls",
+    content: translate(lang, "The owner of the room can use these controls."),
     components: [buttons.slice(0, 3), buttons.slice(3)].map((components) => ({ type: 1 as const, components })),
   };
 }
@@ -63,7 +63,7 @@ const claim = (ctx: Ctx, room: Room, owner: string) =>
     .set({ owner })
     .where(and(eq(rooms.channel, room.channel), eq(rooms.owner, room.owner)));
 
-async function leave(ctx: Ctx, g: Guild, room: Room, member: string, ja: boolean) {
+async function leave(ctx: Ctx, g: Guild, room: Room, member: string, lang: Lang) {
   const channel = g.channels.cache.get(room.channel);
   if (channel?.type !== ChannelType.GuildVoice || !channel.members.size) return remove(ctx, g, room.channel);
   if (room.owner !== member || channel.members.has(member)) return;
@@ -75,7 +75,7 @@ async function leave(ctx: Ctx, g: Guild, room: Room, member: string, ja: boolean
     if (busy) continue;
     await claim(ctx, room, next.id);
     await channel.send({
-      content: ja ? `<@${next.id}> が新しいオーナーになりました。` : `<@${next.id}> now owns this room.`,
+      content: translate(lang, "<@{id}> is the new owner.", { id: next.id }),
       allowedMentions: { parse: [] },
     });
     return;
@@ -87,9 +87,9 @@ export async function voiceChange(ctx: Ctx, a: VoiceState, b: VoiceState) {
     m = b.member;
   if (a.channelId === b.channelId) return;
   const c = await readAutomation(ctx, g.id);
-  const ja = c.profile.language === "ja";
+  const lang = c.profile.language;
   const left = a.channelId && (await find(ctx, g.id, a.channelId));
-  if (left) await leave(ctx, g, left, b.id, ja);
+  if (left) await leave(ctx, g, left, b.id, lang);
   const lobby = c.voiceOn && c.lobbies.find((l) => l.lobby === b.channelId);
   if (!lobby || !b.channel || !m || m.user.bot) return;
   const prior = await ctx.db.query.voiceRooms.findFirst({ where: and(eq(rooms.guild, g.id), eq(rooms.owner, m.id)) });
@@ -112,7 +112,7 @@ export async function voiceChange(ctx: Ctx, a: VoiceState, b: VoiceState) {
   try {
     await ctx.db.insert(rooms).values({ guild: g.id, channel: room.id, owner: m.id, lobby: lobby.lobby });
     if (m.voice.channelId !== lobby.lobby) throw Error();
-    await room.send(panel(ja));
+    await room.send(panel(lang));
     await m.voice.setChannel(room);
   } catch {
     if (!room.members.size) {
@@ -161,18 +161,14 @@ async function select(ctx: Ctx, i: UserSelectMenuInteraction<"cached">, room: Vo
   await claim(ctx, row, member.id);
 }
 
-const PICKERS: Record<string, [string, string, string]> = {
-  "room:2": ["room:owner", "新しいオーナーにする、入室中の人を選択", "Select the new owner, someone in this room"],
-  "room:4": ["room:invite", "入室できるようにする人を選択", "Select who may enter"],
-  "room:5": [
-    "room:remove",
-    "退出させる人を選択（この部屋に入り直せなくなります）",
-    "Select who to remove. They cannot come back to this room.",
-  ],
+const PICKERS: Record<string, [id: string, text: Key]> = {
+  "room:2": ["room:owner", "Choose the new owner from the people in the room"],
+  "room:4": ["room:invite", "Choose who can join"],
+  "room:5": ["room:remove", "Choose who to remove (they can't rejoin this room)"],
 };
 
-const editor = (room: VoiceChannel, ja: boolean) => ({
-  title: ja ? "部屋の設定" : "Room settings",
+const editor = (room: VoiceChannel) => ({
+  title: t("Room settings"),
   custom_id: "room:edit",
   components: [room.name, String(room.userLimit)].map((value, k) => ({
     type: 1 as const,
@@ -181,7 +177,7 @@ const editor = (room: VoiceChannel, ja: boolean) => ({
         type: 4 as const,
         custom_id: String(k),
         style: 1 as const,
-        label: k ? "0–99" : ja ? "部屋名" : "Name",
+        label: k ? "0–99" : t("Room name"),
         max_length: k ? 2 : 100,
         value,
         required: true,
@@ -210,26 +206,25 @@ export async function roomInteraction(ctx: Ctx, i: Interaction) {
   )
     return false;
   const room = i.channel;
-  const ja = i.locale === "ja",
-    flags = MessageFlags.Ephemeral;
+  const flags = MessageFlags.Ephemeral;
   const row = room ? await find(ctx, i.guildId, room.id) : undefined;
   if (!row || room?.type !== ChannelType.GuildVoice || row.owner !== i.user.id || !room.members.has(i.user.id)) {
     await i.reply({
       flags,
-      content: ja ? "入室中のオーナー専用です。" : "Only the current owner in this room can do this.",
+      content: t("Only the owner can use this, while in the room."),
     });
     return true;
   }
   if (i.isButton() && i.customId === "room:0") {
-    await i.showModal(editor(room, ja));
+    await i.showModal(editor(room));
     return true;
   }
   const picker = i.isButton() && PICKERS[i.customId];
   if (picker) {
-    const [custom_id, content, en] = picker;
+    const [custom_id, content] = picker;
     await i.reply({
       flags,
-      content: ja ? content : en,
+      content: t(content),
       components: [{ type: 1, components: [{ type: 5, custom_id }] }],
     });
     return true;
@@ -237,11 +232,9 @@ export async function roomInteraction(ctx: Ctx, i: Interaction) {
   await i.deferReply({ flags });
   try {
     await change(ctx, i, room, row);
-    await i.editReply(ja ? "更新しました。" : "Updated.");
+    await i.editReply(t("Updated."));
   } catch {
-    await i.editReply(
-      ja ? "変更できません。入力と既存の権限を確認してください。" : "Check inputs and existing permissions.",
-    );
+    await i.editReply(t("Could not change this. Check what you entered and the current permissions."));
   }
   return true;
 }

@@ -1,3 +1,4 @@
+import { type T } from "../../i18n";
 import { Search, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { guildApi, type Directory } from "../../api";
@@ -7,14 +8,14 @@ const isId = (v: string) => /^\d{17,20}$/.test(v);
 
 export function MemberPicker({
   id,
-  ja,
+  t,
   value,
   change,
   label,
   found,
 }: {
   id: string;
-  ja: boolean;
+  t: T;
   value: string;
   change: (user: string) => void;
   label: string;
@@ -62,7 +63,7 @@ export function MemberPicker({
         </span>
         <button
           type="button"
-          aria-label={ja ? "選択を解除" : "Clear"}
+          aria-label={t("Clear")}
           onClick={() => {
             pick(undefined);
             change("");
@@ -81,7 +82,7 @@ export function MemberPicker({
           aria-label={label}
           aria-expanded={open && rows.length > 0}
           aria-controls={list}
-          placeholder={ja ? "名前で検索、またはDiscord IDを入力" : "Search by name or paste a Discord ID"}
+          placeholder={t("Search by name or paste a Discord ID")}
           value={query}
           onFocus={() => toggle(true)}
           onBlur={() => toggle(false)}
@@ -127,13 +128,13 @@ type Known = { name: string; avatar?: string };
 
 export function MemberList({
   id,
-  ja,
+  t,
   value,
   change,
   label,
 }: {
   id: string;
-  ja: boolean;
+  t: T;
   value: string[];
   change: (users: string[]) => void;
   label: string;
@@ -169,7 +170,7 @@ export function MemberList({
                 {k ? <span>{k.name}</span> : <span className="font-mono">{u}</span>}
                 <button
                   type="button"
-                  aria-label={(ja ? "外す: " : "Remove: ") + (k?.name ?? u)}
+                  aria-label={t("Remove {name}", { name: k?.name ?? u })}
                   onClick={() => change(value.filter((x) => x !== u))}
                 >
                   <X size={13} />
@@ -182,7 +183,7 @@ export function MemberList({
       <MemberPicker
         key={value.length}
         id={id}
-        ja={ja}
+        t={t}
         value=""
         label={label}
         found={(r) => learn((old) => ({ ...old, [r.id]: { name: r.name, avatar: r.avatar } }))}

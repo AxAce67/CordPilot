@@ -1,79 +1,38 @@
-import { SlashCommandBuilder, type Client } from "discord.js";
+import { localizations, type Key } from "@cordpilot/core";
+import { SlashCommandBuilder, type Client, type LocalizationMap } from "discord.js";
 
-const ja = (s: string) => ({ ja: s });
+interface Describable<B> {
+  setName(name: string): B;
+  setDescription(text: string): B;
+  setDescriptionLocalizations(texts: LocalizationMap): B;
+}
 
-const ticket = new SlashCommandBuilder()
-  .setName("ticket")
-  .setDescription("Manage this ticket")
-  .setDescriptionLocalizations(ja("このチケットを操作します"))
+const named = <B extends Describable<B>>(builder: B, name: string, description: Key) =>
+  builder.setName(name).setDescription(description).setDescriptionLocalizations(localizations(description));
+
+const ticket = named(new SlashCommandBuilder(), "ticket", "Manage this ticket")
   .setDMPermission(false)
+  .addSubcommand((s) => named(s, "claim", "Claim this ticket"))
+  .addSubcommand((s) => named(s, "unclaim", "Stop handling this ticket"))
   .addSubcommand((s) =>
-    s.setName("claim").setDescription("Take this ticket").setDescriptionLocalizations(ja("このチケットを担当します")),
+    named(s, "close", "Close this ticket").addStringOption((o) => named(o, "reason", "Reason").setMaxLength(500)),
+  )
+  .addSubcommand((s) => named(s, "closerequest", "Ask the opener if it is resolved"))
+  .addSubcommand((s) => named(s, "reopen", "Reopen this ticket"))
+  .addSubcommand((s) => named(s, "delete", "Delete this ticket"))
+  .addSubcommand((s) => named(s, "transcript", "Get the transcript"))
+  .addSubcommand((s) =>
+    named(s, "add", "Add a member to this ticket").addUserOption((o) => named(o, "user", "Member").setRequired(true)),
   )
   .addSubcommand((s) =>
-    s.setName("unclaim").setDescription("Stop handling this ticket").setDescriptionLocalizations(ja("担当をやめます")),
+    named(s, "remove", "Remove a member from this ticket").addUserOption((o) =>
+      named(o, "user", "Member").setRequired(true),
+    ),
   )
   .addSubcommand((s) =>
-    s
-      .setName("close")
-      .setDescription("Close this ticket")
-      .setDescriptionLocalizations(ja("チケットをクローズします"))
-      .addStringOption((o) =>
-        o.setName("reason").setDescription("Reason").setDescriptionLocalizations(ja("理由")).setMaxLength(500),
-      ),
-  )
-  .addSubcommand((s) =>
-    s
-      .setName("closerequest")
-      .setDescription("Ask the opener whether it is resolved")
-      .setDescriptionLocalizations(ja("解決したか作成者に確認します")),
-  )
-  .addSubcommand((s) =>
-    s
-      .setName("reopen")
-      .setDescription("Reopen this ticket")
-      .setDescriptionLocalizations(ja("チケットを再オープンします")),
-  )
-  .addSubcommand((s) =>
-    s.setName("delete").setDescription("Delete this ticket").setDescriptionLocalizations(ja("チケットを削除します")),
-  )
-  .addSubcommand((s) =>
-    s
-      .setName("transcript")
-      .setDescription("Get the transcript")
-      .setDescriptionLocalizations(ja("会話記録を取得します")),
-  )
-  .addSubcommand((s) =>
-    s
-      .setName("add")
-      .setDescription("Add someone to this ticket")
-      .setDescriptionLocalizations(ja("メンバーをチケットに追加します"))
-      .addUserOption((o) =>
-        o.setName("user").setDescription("Member").setDescriptionLocalizations(ja("メンバー")).setRequired(true),
-      ),
-  )
-  .addSubcommand((s) =>
-    s
-      .setName("remove")
-      .setDescription("Remove someone from this ticket")
-      .setDescriptionLocalizations(ja("メンバーをチケットから外します"))
-      .addUserOption((o) =>
-        o.setName("user").setDescription("Member").setDescriptionLocalizations(ja("メンバー")).setRequired(true),
-      ),
-  )
-  .addSubcommand((s) =>
-    s
-      .setName("rename")
-      .setDescription("Rename this ticket")
-      .setDescriptionLocalizations(ja("チケットの名前を変えます"))
-      .addStringOption((o) =>
-        o
-          .setName("name")
-          .setDescription("New name")
-          .setDescriptionLocalizations(ja("新しい名前"))
-          .setRequired(true)
-          .setMaxLength(100),
-      ),
+    named(s, "rename", "Rename this ticket").addStringOption((o) =>
+      named(o, "name", "New name").setRequired(true).setMaxLength(100),
+    ),
   );
 
 export async function registerCommands(client: Client<true>) {

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { DANGEROUS_PERMISSIONS, fromBits, toBits } from "../permissions";
 import type { RoleSpec } from "../spec";
 import type { PlanContext } from "./context";
@@ -10,9 +11,9 @@ export function planRoles(ctx: PlanContext, roles: RoleSpec[]) {
   const { snap } = ctx;
 
   for (const r of roles) {
-    const label = `ロール「${r.name}」`;
+    const label = t('Role "{name}"', { name: r.name });
     if (ctx.specRoles.has(r.name)) {
-      ctx.error(`${label}が重複して定義されています`);
+      ctx.error(t("{label} is defined more than once", { label }));
       continue;
     }
     const existing = ctx.unique(
@@ -21,11 +22,11 @@ export function planRoles(ctx: PlanContext, roles: RoleSpec[]) {
     );
     if (existing === null) continue;
     if (r.id && !existing) {
-      ctx.error(`${label}（ID ${r.id}）が見つかりません`);
+      ctx.error(t("{label} (ID {id}) was not found", { label, id: r.id }));
       continue;
     }
     if (existing && ctx.claimedRoles.has(existing.id)) {
-      ctx.error(`${label}が重複して定義されています`);
+      ctx.error(t("{label} is defined more than once", { label }));
       continue;
     }
 
@@ -37,14 +38,19 @@ export function planRoles(ctx: PlanContext, roles: RoleSpec[]) {
     if (r.icon !== undefined) {
       want.unicode_emoji = r.icon;
       if (r.icon && !snap.guild.features.includes("ROLE_ICONS"))
-        ctx.error(`${label}: ロールアイコンはサーバーブーストのレベル2以上で使えます`);
+        ctx.error(t("{label}: role icons need server boost level 2 or higher", { label }));
     }
     const perms = r.permissions && toBits(r.permissions);
     if (perms !== undefined) want.permissions = perms.toString();
     const grant = (added: bigint) => {
       ctx.checkGrantable(added, label);
       if ((added & DANGEROUS_PERMISSIONS) !== 0n)
-        ctx.warn(`${label}に強い権限を付与します (${fromBits(added & DANGEROUS_PERMISSIONS).join(", ")})`);
+        ctx.warn(
+          t("{label} gets powerful permissions ({permissions})", {
+            label,
+            permissions: fromBits(added & DANGEROUS_PERMISSIONS).join(", "),
+          }),
+        );
     };
 
     if (!existing) {
@@ -67,15 +73,17 @@ export function planRoles(ctx: PlanContext, roles: RoleSpec[]) {
     };
     const body: ApiBody = Object.fromEntries(Object.entries(want).filter(([k, v]) => current[k] !== v));
     if (existing.name !== r.name) {
-      if (existing.id === snap.guild.id) ctx.error("@everyone ロールの名前は変更できません");
+      if (existing.id === snap.guild.id) ctx.error(t("The @everyone role can't be renamed"));
       else body.name = r.name;
     }
     if (body.permissions !== undefined) grant(perms! & ~BigInt(existing.permissions));
     if (Object.keys(body).length === 0) continue;
 
     const blocker = ctx.whoCannotManage(existing);
-    if (existing.managed) ctx.error(`${label}は連携（Bot等）が管理しているため変更できません`);
-    else if (blocker) ctx.error(`${label}は${blocker}の最上位ロール以上の位置にあるため変更できません`);
+    if (existing.managed)
+      ctx.error(t("{label} is managed by an integration such as a bot, so it can't be changed", { label }));
+    else if (blocker)
+      ctx.error(t("{label} is at or above the highest role of {who}, so it can't be changed", { label, who: blocker }));
     updates.push({ op: "update_role", roleId: existing.id, name: existing.name, body });
   }
   return { creates, updates, declared };

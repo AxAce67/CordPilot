@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { ChannelType } from "discord-api-types/v10";
 import { exportSpec } from "./spec-export";
 import { fromBits } from "./permissions";
@@ -45,7 +46,7 @@ export function summarize(snap: Snapshot) {
     roles: (spec.roles ?? []).map((r) => ({ id: r.id, name: r.name })),
     categories: (spec.categories ?? []).map((c) => ({ id: c.id, name: c.name, channels: c.channels?.length ?? 0 })),
     uncategorizedChannels: spec.channels?.length ?? 0,
-    hint: '詳細は sections（例: ["roles"]）や category（カテゴリ名かID）で絞り込んで取得してください',
+    hint: t('For details, narrow it down with sections (e.g. ["roles"]) or category (a category name or ID)'),
   };
 }
 
@@ -56,9 +57,13 @@ function compactSpec(spec: ServerSpecInput, everyonePerms: string): ServerSpecIn
     return {
       ...rest,
       ...(overwrites
-        ? { permissionNote: `権限上書き${(overwrites as unknown[]).length}件（compact表示では省略）` }
+        ? {
+            permissionNote: t("{count} permission overwrites (left out in compact)", {
+              count: (overwrites as unknown[]).length,
+            }),
+          }
         : {}),
-      ...(syncPermissions ? { permissionNote: "カテゴリと同期" } : {}),
+      ...(syncPermissions ? { permissionNote: t("synced with the category") } : {}),
     };
   };
   return {
@@ -66,7 +71,9 @@ function compactSpec(spec: ServerSpecInput, everyonePerms: string): ServerSpecIn
     ...(spec.roles && {
       roles: spec.roles.map(({ permissions, ...r }) => ({
         ...r,
-        permissionSummary: `@everyone に加えて: ${(permissions ?? []).filter((p) => !base.has(p)).join(", ") || "なし"}`,
+        permissionSummary: t("in addition to @everyone: {permissions}", {
+          permissions: (permissions ?? []).filter((p) => !base.has(p)).join(", ") || t("none"),
+        }),
       })),
     }),
     ...(spec.categories && {
@@ -85,7 +92,7 @@ export function serverStructure(snap: Snapshot, opts: StructureOptions = {}) {
   let spec = exportSpec(snap) as ServerSpecInput & Record<string, unknown>;
   if (opts.category) {
     const cats = (spec.categories ?? []).filter((c) => c.id === opts.category || c.name === opts.category);
-    if (!cats.length) throw new Error(`カテゴリ「${opts.category}」が見つかりません`);
+    if (!cats.length) throw new Error(t('The category "{category}" was not found', { category: opts.category }));
     spec = { categories: cats };
   } else if (opts.sections?.length) {
     spec = Object.fromEntries(opts.sections.flatMap((k) => (spec[k] !== undefined ? [[k, spec[k]]] : [])));

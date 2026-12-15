@@ -792,7 +792,7 @@ describe("buildPlan", () => {
       sn,
     );
     const out = formatPlan(p, sn, { compact: true });
-    expect(out).toContain("変更 42件（内訳: create_channel 40、reorder_channels 1、delete_channel 1）");
+    expect(out).toContain("変更 42件（内訳: create_channel 40, reorder_channels 1, delete_channel 1）");
     expect(out).toContain("- #text削除「general」");
     expect(out).toContain("…ほか21件");
     expect(formatPlan(p, sn)).toContain("+ #text作成「c39」");

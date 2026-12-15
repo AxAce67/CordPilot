@@ -1,6 +1,6 @@
 import { useGuildReads } from "./dashboard/reads";
 import { ChannelPicker } from "./dashboard/Channels";
-import type { ManagementData } from "../api";
+import { type ManagementData, guildApi, ApiError, type TicketSettings } from "../api";
 import { MessageText } from "../components/MessageText";
 import { Questions } from "./TicketForms";
 import { useState } from "react";
@@ -14,53 +14,44 @@ import {
   type Surface,
   type Template,
 } from "../../../../packages/core/src/modules/templates";
-import { guildApi, ApiError, type TicketSettings } from "../api";
 import { BotMessage, Buttons, D, DButton, Embed } from "../components/discord";
 import { Button } from "../components/ui";
 import { Checklist, Group } from "./dashboard/Fields";
-import { useI18n } from "../i18n";
+import { languageOptions } from "../components/LanguageSelect";
+import { useCatalog, useI18n, type Lang, type T } from "../i18n";
 
-const titles = {
-  ja: ["案内", "スタッフ操作", "解決確認", "終了", "ログ", "評価DM"],
-  en: ["Welcome", "Staff", "Resolution", "Closed", "Log", "Rating DM"],
-};
+const titles = ["Welcome", "Staff", "Resolution", "Closed", "Log", "Rating DM"] as const;
 type Save = (value: TicketSettings) => void;
 type Option = { id: string; name: string; label: string; style: ButtonStyleName };
 type Edit = Partial<Pick<Option, "label" | "style">>;
 
 const createKey = () => crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36);
 
-function fresh(ja: boolean): TicketSettings {
+function fresh(t: T): TicketSettings {
   return {
-    language: ja ? "ja" : "en",
-    types: [{ key: "support", label: ja ? "問い合わせ" : "Contact", category: "", staffRoles: [""] }],
-    panels: [{ key: "main", title: ja ? "サポート" : "Support", channel: "", types: ["support"] }],
+    language: t.lang,
+    types: [{ key: "support", label: t("Contact"), category: "", staffRoles: [""] }],
+    panels: [{ key: "main", title: t("Support"), channel: "", types: ["support"] }],
   };
 }
 
-function problem(config: TicketSettings, ja: boolean) {
+function problem(config: TicketSettings, t: T) {
   for (const p of config.panels) {
-    if (!p.title.trim()) return ja ? "受付のタイトルを入力してください。" : "Enter a title for each panel.";
-    if (!p.channel)
-      return ja ? `受付「${p.title}」の投稿先チャンネルを選んでください。` : `Choose a channel for panel “${p.title}”.`;
+    if (!p.title.trim()) return t("Enter a title for each panel.");
+    if (!p.channel) return t("Choose a channel for panel “{title}”.", { title: p.title });
   }
-  for (const t of config.types.filter((t) => config.panels.some((p) => p.types.includes(t.key)))) {
-    if (!t.label.trim())
-      return ja ? "問い合わせの種類に表示名を入力してください。" : "Enter a label for each request type.";
-    if (t.mode === "thread" ? !t.parentChannel : !t.category)
-      return ja
-        ? `「${t.label}」の${t.mode === "thread" ? "スレッドを作るチャンネル" : "作成先カテゴリ"}を選んでください。`
-        : `Choose where “${t.label}” tickets open.`;
-    if (!t.staffRoles.some(Boolean))
-      return ja
-        ? `「${t.label}」の担当ロールを1つ以上選んでください。`
-        : `Choose at least one staff role for “${t.label}”.`;
+  for (const type of config.types.filter((x) => config.panels.some((p) => p.types.includes(x.key)))) {
+    if (!type.label.trim()) return t("Enter a label for each request type.");
+    if (type.mode === "thread" ? !type.parentChannel : !type.category)
+      return t("Choose where “{label}” tickets open.", { label: type.label });
+    if (!type.staffRoles.some(Boolean))
+      return t("Choose at least one staff role for “{label}”.", { label: type.label });
   }
 }
 
 export function TicketEditor({ id, onPlan }: { id: string; onPlan: (id: string) => void }) {
-  const { lang, t } = useI18n();
-  const ja = lang === "ja";
+  const { t } = useI18n();
+
   const [data, load] = useState<ManagementData>();
   const [config, set] = useState<TicketSettings>();
   const [error, fail] = useState("");
@@ -75,10 +66,10 @@ export function TicketEditor({ id, onPlan }: { id: string; onPlan: (id: string) 
     } catch (e) {
       fail(
         e instanceof ApiError && e.status === 400
-          ? t("common.fields") + " " + e.message
+          ? t("Check fields") + " " + e.message
           : e instanceof ApiError && e.status === 429
-            ? t("common.rateLimit")
-            : t("common.error"),
+            ? t("Too many requests. Try again in a minute.")
+            : t("Could not load this. Please try again later."),
       );
     } finally {
       wait(false);
@@ -88,9 +79,9 @@ export function TicketEditor({ id, onPlan }: { id: string; onPlan: (id: string) 
     return (
       <div className="panel p-5 space-y-3">
         <p className="text-muted">
-          {ja
-            ? "受付パネル、問い合わせの種類、担当ロール、Botの返信文を設定します。AIに「問い合わせ窓口を作って」と頼んで作ることもできます。"
-            : "Set up the intake panel, request types, staff roles and bot replies. You can also ask your AI to create a support desk."}
+          {t(
+            "Set up the intake panel, request types, staff roles and bot replies. You can also ask your AI to create a support desk.",
+          )}
         </p>
         <Button
           variant="secondary"
@@ -99,11 +90,11 @@ export function TicketEditor({ id, onPlan }: { id: string; onPlan: (id: string) 
             run(async () => {
               const [v, info] = await Promise.all([client.tickets(), management.get(undefined).catch(() => undefined)]);
               load(info);
-              set(v ?? fresh(ja));
+              set(v ?? fresh(t));
             })
           }
         >
-          {busy ? (ja ? "読み込み中…" : "Loading…") : ja ? "設定を開く" : "Open settings"}
+          {busy ? t("Loading…") : t("Open settings")}
         </Button>
         {error && (
           <p role="alert" className="notice danger">
@@ -112,7 +103,7 @@ export function TicketEditor({ id, onPlan }: { id: string; onPlan: (id: string) 
         )}
       </div>
     );
-  const issue = problem(config, ja);
+  const issue = problem(config, t);
   return (
     <form
       className="manage grid gap-4"
@@ -133,27 +124,25 @@ export function TicketEditor({ id, onPlan }: { id: string; onPlan: (id: string) 
       )}
       <div className="pending-bar">
         <span role="status" className={issue ? "text-warn" : undefined}>
-          {issue ??
-            (ja ? "変更案を確認して適用すると、Discordに反映されます" : "Review and apply the plan to update Discord")}
+          {issue ?? t("Review and apply the plan to update Discord")}
         </span>
         <Button type="button" variant="ghost" disabled={busy} onClick={() => set(undefined)}>
-          {ja ? "閉じる" : "Close"}
+          {t("Close")}
         </Button>
-        <Button disabled={busy || !!issue}>
-          {busy ? (ja ? "作成中…" : "Preparing…") : ja ? "変更案を確認" : "Review changes"}
-        </Button>
+        <Button disabled={busy || !!issue}>{busy ? t("Preparing…") : t("Review changes")}</Button>
       </div>
     </form>
   );
 }
 
 function Fields({ config, save, data }: { data?: ManagementData; config: TicketSettings; save: Save }) {
-  const { lang } = useI18n();
-  const ja = lang === "ja";
+  const { t } = useI18n();
+  const language = config.language ?? t.lang;
+  const shared = useCatalog(language);
   const [key, choose] = useState<Surface | "panel">(config.panels.length ? "panel" : "ticket");
   const [index, select] = useState(0);
   const panel = config.panels[index];
-  const panelTypes = panel?.types.map((id) => config.types.find((t) => t.key === id)!) ?? [];
+  const panelTypes = panel?.types.map((id) => config.types.find((x) => x.key === id)!) ?? [];
   const view: Template = key === "panel" ? panel! : (config.templates?.[key] ?? {});
   const updatePanel = (patch: Partial<TicketSettings["panels"][number]>) =>
     save({ ...config, panels: config.panels.map((p, i) => (i === index ? { ...p, ...patch } : p)) });
@@ -162,7 +151,7 @@ function Fields({ config, save, data }: { data?: ManagementData; config: TicketS
     else save({ ...config, templates: { ...config.templates, [key]: { ...view, ...patch } } });
   };
   const editType = (id: string, patch: Partial<TicketSettings["types"][number]>) =>
-    save({ ...config, types: config.types.map((t) => (t.key === id ? { ...t, ...patch } : t)) });
+    save({ ...config, types: config.types.map((x) => (x.key === id ? { ...x, ...patch } : x)) });
   const buttons: Option[] =
     key === "panel"
       ? panelTypes.map((entry) => ({
@@ -172,11 +161,11 @@ function Fields({ config, save, data }: { data?: ManagementData; config: TicketS
           style: entry.buttonStyle ?? "primary",
         }))
       : actions[key].map((id) => {
-          const base = buttonDefault(id, config.language ?? lang);
+          const base = buttonDefault(id, shared);
           const edit = view.buttons?.[id];
           return {
             id,
-            name: buttonDefault(id, lang).label,
+            name: buttonDefault(id, t).label,
             label: edit?.label ?? base.label,
             style: edit?.style ?? base.style,
           };
@@ -188,28 +177,30 @@ function Fields({ config, save, data }: { data?: ManagementData; config: TicketS
       update({ buttons: { ...view.buttons, [id]: { ...view.buttons?.[id], ...patch } } });
     }
   };
-  const caption = key === "panel" ? (ja ? "受付" : "Panel") : titles[lang][surfaces.indexOf(key)]!;
+  const caption = key === "panel" ? t("Panel") : t(titles[surfaces.indexOf(key)]!);
   const vars = {
     user: "@sora",
     type: (panelTypes[0] ?? config.types[0]!).label,
     status: "waiting",
     number: "#0042",
-    details: ja ? "チケットの詳細" : "Ticket details",
+    details: t("Ticket details"),
   };
   const selectMenu = key === "panel" && panel?.style === "select";
   return (
     <div className="split">
       <div className="stack">
         <Group
-          title={ja ? "編集するメッセージ" : "Message to edit"}
-          description={
-            ja
-              ? "受付パネルと、チケットの中でBotが送るメッセージを切り替えて編集します。"
-              : "Switch between intake panels and the messages the bot sends in tickets."
-          }
+          title={t("Message to edit")}
+          description={t("Switch between intake panels and the messages the bot sends in tickets.")}
         >
+          <label>
+            {t("Language of ticket messages")}
+            <select value={language} onChange={(e) => save({ ...config, language: e.target.value as Lang })}>
+              {languageOptions}
+            </select>
+          </label>
           <select
-            aria-label={ja ? "編集するメッセージ" : "Message to edit"}
+            aria-label={t("Message to edit")}
             value={key === "panel" ? String(index) : key}
             onChange={(e) => {
               const value = e.target.value;
@@ -219,17 +210,17 @@ function Fields({ config, save, data }: { data?: ManagementData; config: TicketS
               } else choose(value as Surface);
             }}
           >
-            <optgroup label={ja ? "受付パネル" : "Intake panels"}>
+            <optgroup label={t("Intake panels")}>
               {config.panels.map((p, i) => (
                 <option key={p.key} value={i}>
-                  {ja ? "受付" : "Panel"} {i + 1} · {p.title}
+                  {t("Panel")} {i + 1} · {p.title}
                 </option>
               ))}
             </optgroup>
-            <optgroup label={ja ? "チケット内のメッセージ" : "Ticket messages"}>
+            <optgroup label={t("Ticket messages")}>
               {surfaces.map((s, i) => (
                 <option key={s} value={s}>
-                  {titles[lang][i]}
+                  {t(titles[i]!)}
                 </option>
               ))}
             </optgroup>
@@ -241,13 +232,13 @@ function Fields({ config, save, data }: { data?: ManagementData; config: TicketS
               type="button"
               disabled={config.panels.length >= 10}
               onClick={() => {
-                const entry = { ...fresh(ja).panels[0]!, key: "panel-" + createKey(), types: [config.types[0]!.key] };
+                const entry = { ...fresh(t).panels[0]!, key: "panel-" + createKey(), types: [config.types[0]!.key] };
                 save({ ...config, panels: [...config.panels, entry] });
                 select(config.panels.length);
                 choose("panel");
               }}
             >
-              {ja ? "受付を追加" : "Add panel"}
+              {t("Add panel")}
             </Button>
             {key === "panel" && panel && (
               <Button
@@ -260,7 +251,7 @@ function Fields({ config, save, data }: { data?: ManagementData; config: TicketS
                   if (config.panels.length === 1) choose("ticket");
                 }}
               >
-                {ja ? "この受付を削除" : "Remove this panel"}
+                {t("Remove this panel")}
               </Button>
             )}
           </div>
@@ -269,17 +260,13 @@ function Fields({ config, save, data }: { data?: ManagementData; config: TicketS
           <PanelFields {...{ data, config, panel, save, updatePanel, editType, panelTypes }} />
         )}
         <Group
-          title={ja ? "見た目" : "Appearance"}
+          title={t("Appearance")}
           description={
-            key !== "panel"
-              ? ja
-                ? "空欄なら既定の文になります。元の内容を残すには {details} を含めてください。"
-                : "Blank uses the default. Include {details} to keep the original content."
-              : undefined
+            key !== "panel" ? t("Blank uses the default. Include {details} to keep the original content.") : undefined
           }
         >
           <label>
-            {ja ? "タイトル" : "Title"}
+            {t("Title")}
             <input
               required={key === "panel"}
               maxLength={256}
@@ -289,19 +276,18 @@ function Fields({ config, save, data }: { data?: ManagementData; config: TicketS
             />
           </label>
           <MessageText
-            label={ja ? "本文" : "Description"}
+            label={t("Body")}
             limit={4000}
             value={view.description ?? ""}
             change={(description) => update({ description: description || undefined })}
           />
           {key !== "panel" && (
             <p className="text-xs text-muted">
-              {ja ? "使える置き換え: " : "Placeholders: "}
-              <code>{"{user} {type} {number} {status} {details}"}</code>
+              {t("Placeholders:")} <code>{"{user} {type} {number} {status} {details}"}</code>
             </p>
           )}
           <label className="inline-color">
-            {ja ? "色" : "Color"}
+            {t("Color")}
             <input
               type="color"
               value={"#" + (view.color ?? "1f8a5b").replace("#", "")}
@@ -310,9 +296,7 @@ function Fields({ config, save, data }: { data?: ManagementData; config: TicketS
           </label>
           {buttons.length > 0 && (
             <div className="grid w-full gap-3">
-              <span className="font-medium">
-                {selectMenu ? (ja ? "選択肢の表示名" : "Option labels") : ja ? "ボタン" : "Buttons"}
-              </span>
+              <span className="font-medium">{selectMenu ? t("Option labels") : t("Buttons")}</span>
               {buttons.map((b) => (
                 <div key={b.id} className="button-edit">
                   <label>
@@ -326,14 +310,14 @@ function Fields({ config, save, data }: { data?: ManagementData; config: TicketS
                   </label>
                   {!selectMenu && (key === "panel" || b.id !== "link") && (
                     <label>
-                      <small className="text-muted">{ja ? "色" : "Style"}</small>
+                      <small className="text-muted">{t("Style")}</small>
                       <select
                         value={b.style}
                         onChange={(e) => changeButton(b.id, { style: e.target.value as ButtonStyleName })}
                       >
                         {buttonStyles.map((s, i) => (
                           <option key={s} value={s}>
-                            {ja ? ["青", "グレー", "緑", "赤"][i] : s}
+                            {t((["Blue", "Gray", "Green", "Red"] as const)[i]!)}
                           </option>
                         ))}
                       </select>
@@ -346,9 +330,9 @@ function Fields({ config, save, data }: { data?: ManagementData; config: TicketS
         </Group>
       </div>
       <div className="live-preview">
-        <Group title={ja ? "Discordでの表示" : "Discord preview"}>
+        <Group title={t("Discord preview")}>
           <div className="min-w-0 [overflow-wrap:anywhere] rounded-lg p-4" style={{ background: D.bg }}>
-            <BotMessage time={ja ? "プレビュー例" : "Sample preview"}>
+            <BotMessage time={t("Sample preview")}>
               <Embed
                 title={key === "panel" ? view.title : renderText(view.title ?? caption, vars, 256)}
                 description={
@@ -394,53 +378,44 @@ function PanelFields({
   editType: (key: string, patch: Partial<TicketType>) => void;
   panelTypes: TicketType[];
 }) {
-  const ja = useI18n().lang === "ja";
+  const { t } = useI18n();
   return (
     <>
-      <Group
-        title={ja ? "受付の設定" : "Intake panel"}
-        description={
-          ja
-            ? "受付パネルを置くチャンネルと、選べる問い合わせの種類です。"
-            : "Where the panel is posted and which request types it offers."
-        }
-      >
+      <Group title={t("Intake panel")} description={t("Where the panel is posted and which request types it offers.")}>
         <label>
-          {ja ? "投稿先チャンネル" : "Channel"}
+          {t("Channel")}
           {data ? (
-            <ChannelPicker data={data} ja={ja} value={panel.channel} change={(channel) => updatePanel({ channel })} />
+            <ChannelPicker data={data} t={t} value={panel.channel} change={(channel) => updatePanel({ channel })} />
           ) : (
             <input required value={panel.channel} onChange={(e) => updatePanel({ channel: e.target.value })} />
           )}
         </label>
         <label>
-          {ja ? "選び方" : "Layout"}
+          {t("Layout")}
           <select
             value={panel.style ?? "buttons"}
             onChange={(e) => updatePanel({ style: e.target.value === "buttons" ? "buttons" : "select" })}
           >
-            <option value="buttons">{ja ? "ボタン" : "Buttons"}</option>
-            <option value="select">{ja ? "選択メニュー" : "Select menu"}</option>
+            <option value="buttons">{t("Buttons")}</option>
+            <option value="select">{t("Select menu")}</option>
           </select>
         </label>
         <fieldset className="grid w-full gap-2">
-          <legend className="mb-2 font-medium">
-            {ja ? "表示する問い合わせの種類" : "Request types on this panel"}
-          </legend>
+          <legend className="mb-2 font-medium">{t("Request types on this panel")}</legend>
           <div className="checklist">
-            {config.types.map((t) => (
-              <label className="check" key={t.key}>
+            {config.types.map((x) => (
+              <label className="check" key={x.key}>
                 <input
                   type="checkbox"
-                  checked={panel.types.includes(t.key)}
-                  disabled={panel.types.length === 1 && panel.types.includes(t.key)}
+                  checked={panel.types.includes(x.key)}
+                  disabled={panel.types.length === 1 && panel.types.includes(x.key)}
                   onChange={(e) =>
                     updatePanel({
-                      types: e.target.checked ? [...panel.types, t.key] : panel.types.filter((k) => k !== t.key),
+                      types: e.target.checked ? [...panel.types, x.key] : panel.types.filter((k) => k !== x.key),
                     })
                   }
                 />
-                {t.label}
+                {x.label}
               </label>
             ))}
           </div>
@@ -451,7 +426,7 @@ function PanelFields({
             size="sm"
             disabled={config.types.length >= 25}
             onClick={() => {
-              const entry = { ...fresh(ja).types[0]!, key: "type-" + createKey() };
+              const entry = { ...fresh(t).types[0]!, key: "type-" + createKey() };
               save({
                 ...config,
                 types: [...config.types, entry],
@@ -459,7 +434,7 @@ function PanelFields({
               });
             }}
           >
-            {ja ? "種類を追加" : "Add type"}
+            {t("Add type")}
           </Button>
         </fieldset>
       </Group>
@@ -471,14 +446,10 @@ function PanelFields({
               {type.label} <span className="font-normal text-muted">· {type.key}</span>
             </>
           }
-          description={
-            ja
-              ? "質問と担当は、この種類を使うすべての受付で共通です。"
-              : "Questions and staff are shared by every panel using this type."
-          }
+          description={t("Questions and staff are shared by every panel using this type.")}
         >
           <label>
-            {ja ? "表示名" : "Label"}
+            {t("Label")}
             <input
               required
               maxLength={80}
@@ -487,24 +458,22 @@ function PanelFields({
             />
           </label>
           <label>
-            {ja ? "問い合わせの場所" : "Where tickets open"}
+            {t("Where tickets open")}
             <select
               value={type.mode ?? "channel"}
               onChange={(e) => editType(type.key, { mode: e.target.value as TicketType["mode"] })}
             >
-              <option value="channel">{ja ? "カテゴリに専用チャンネルを作る" : "New channel in a category"}</option>
-              <option value="thread">
-                {ja ? "チャンネル内に非公開スレッドを作る" : "Private thread in a channel"}
-              </option>
+              <option value="channel">{t("New channel in a category")}</option>
+              <option value="thread">{t("Private thread in a channel")}</option>
             </select>
           </label>
           {type.mode === "thread" ? (
             <label>
-              {ja ? "スレッドを作るチャンネル" : "Parent channel"}
+              {t("Parent channel")}
               {data ? (
                 <ChannelPicker
                   data={data}
-                  ja={ja}
+                  t={t}
                   value={type.parentChannel ?? ""}
                   change={(parentChannel) => editType(type.key, { parentChannel })}
                 />
@@ -518,7 +487,7 @@ function PanelFields({
             </label>
           ) : (
             <label>
-              {ja ? "作成先カテゴリ" : "Category"}
+              {t("Category")}
               {data ? (
                 <select
                   required
@@ -526,7 +495,7 @@ function PanelFields({
                   onChange={(e) => editType(type.key, { category: e.target.value })}
                 >
                   <option value="" disabled>
-                    {ja ? "カテゴリを選択" : "Select a category"}
+                    {t("Select a category")}
                   </option>
                   {data.categories.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -544,12 +513,8 @@ function PanelFields({
             </label>
           )}
           <div className="grid w-full gap-2">
-            <span className="font-medium">{ja ? "担当ロール" : "Staff roles"}</span>
-            <small className="text-muted">
-              {ja
-                ? "選んだロールのメンバーがチケットを見て対応できます。"
-                : "Members with these roles can see and handle tickets."}
-            </small>
+            <span className="font-medium">{t("Staff roles")}</span>
+            <small className="text-muted">{t("Members with these roles can see and handle tickets.")}</small>
             {data ? (
               <Checklist
                 items={data.roles.filter((r) => r.name !== "@everyone").map((r) => ({ id: r.id!, name: r.name }))}
@@ -565,7 +530,7 @@ function PanelFields({
             )}
           </div>
           <label>
-            {ja ? "最初の案内文" : "Welcome message"}
+            {t("Welcome message")}
             <textarea
               maxLength={1000}
               value={type.welcomeMessage ?? ""}

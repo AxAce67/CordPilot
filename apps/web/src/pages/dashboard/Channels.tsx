@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n";
+import { useI18n, type T } from "../../i18n";
 import {
   Hash,
   Volume2,
@@ -36,11 +36,10 @@ export function ChannelIcon({ type }: { type?: string }) {
             : Hash;
   return <Icon size={18} strokeWidth={1.8} aria-hidden />;
 }
-export function AccessIcon({ mode, ja }: { mode?: string; ja: boolean }) {
+export function AccessIcon({ mode, t }: { mode?: string; t: T }) {
   if (!mode || mode === "open") return null;
   const Icon = mode === "private" ? LockKeyhole : Eye;
-  const label =
-    mode === "private" ? (ja ? "非公開" : "Private") : ja ? "投稿・接続制限" : "Posting or connection restricted";
+  const label = mode === "private" ? t("Private") : t("Posting or connection restricted");
   return (
     <span title={"@everyone · " + label}>
       <Icon size={14} aria-label={label} />
@@ -58,7 +57,7 @@ export function Dialog({
   close: () => void;
   drawer?: boolean;
 }) {
-  const { lang } = useI18n();
+  const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = ref.current!;
@@ -79,7 +78,7 @@ export function Dialog({
       <div>
         <div className="flex items-center justify-between px-4 pt-3">
           <strong>{title}</strong>
-          <button type="button" className="p-2" aria-label={lang === "ja" ? "閉じる" : "Close"} onClick={close}>
+          <button type="button" className="p-2" aria-label={t("Close")} onClick={close}>
             <X size={18} />
           </button>
         </div>
@@ -114,7 +113,7 @@ export function Filter({ q, set, label }: { q: string; set: (v: string) => void;
 }
 export function ChannelPicker({
   data,
-  ja,
+  t,
   value,
   change,
   all,
@@ -123,7 +122,7 @@ export function ChannelPicker({
   extra,
 }: {
   data: ManagementData;
-  ja: boolean;
+  t: T;
   value: string;
   change: (id: string) => void;
   all?: boolean;
@@ -135,7 +134,7 @@ export function ChannelPicker({
   const [q, set] = useState("");
   const groups = channelGroups(data);
   const current = groups.flatMap((g) => g.channels).find((c) => c.id === value);
-  const title = ja ? "チャンネルを選択" : "Select a channel";
+  const title = t("Select a channel");
   function pick(id: string) {
     change(id);
     show(false);
@@ -170,7 +169,7 @@ export function ChannelPicker({
       </button>
       {open && (
         <Dialog close={() => show(false)} title={title}>
-          <Filter q={q} set={set} label={ja ? "名前で検索" : "Find a channel"} />
+          <Filter q={q} set={set} label={t("Find a channel")} />
           <div className="cp-list">
             {!q && empty && (
               <button type="button" aria-pressed={!value} onClick={() => pick("")}>
@@ -191,13 +190,13 @@ export function ChannelPicker({
                   <button type="button" key={c.id} onClick={() => pick(c.id!)} aria-pressed={c.id === value}>
                     <ChannelIcon type={c.type} />
                     <span className="truncate">{c.name}</span>
-                    <AccessIcon mode={data.everyone?.[c.id!]} ja={ja} />
+                    <AccessIcon mode={data.everyone?.[c.id!]} t={t} />
                     {value === c.id && <Check size={16} className="ml-auto" />}
                   </button>
                 ))}
               </div>
             ))}
-            {!matches.length && <p>{ja ? "該当するチャンネルはありません" : "No matching channels"}</p>}
+            {!matches.length && <p>{t("No matching channels")}</p>}
           </div>
         </Dialog>
       )}

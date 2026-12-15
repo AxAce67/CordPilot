@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { isDangerous } from "../approval";
 import type { Plan, Step } from "../plan";
 import type { Snapshot } from "../snapshot";
@@ -15,31 +16,36 @@ export function formatPlan(plan: Plan, snap: Snapshot, opts: { compact?: boolean
   const namer = createNamer(plan, snap);
   const line = (s: Step) => (formatters[s.op] as (n: typeof namer, s: Step) => string[])(namer, s);
 
-  const out: string[] = [`サーバー: ${snap.guild.name} (${snap.guild.id})`, ""];
-  if (plan.steps.length === 0) out.push("変更はありません。");
+  const out: string[] = [`# ${snap.guild.name} (${snap.guild.id})`, ""];
+  if (plan.steps.length === 0) out.push(t("No changes."));
   else if (opts.compact && plan.steps.length > COMPACT_THRESHOLD) {
     const counts = new Map<string, number>();
     for (const s of plan.steps) counts.set(s.op, (counts.get(s.op) ?? 0) + 1);
-    out.push(`変更 ${plan.steps.length}件（内訳: ${[...counts].map(([op, n]) => `${op} ${n}`).join("、")}）`);
+    out.push(
+      `# ${t("Changes: {count} ({breakdown})", { count: plan.steps.length, breakdown: [...counts].map(([op, n]) => `${op} ${n}`).join(", ") })}`,
+    );
     const dangerous = plan.steps.filter((s) => isDangerous(s, snap));
     if (dangerous.length) {
-      out.push("", `危険な変更 ${dangerous.length}件（すべて表示）:`);
+      out.push("", `# ${t("Dangerous changes: {count} (all shown)", { count: dangerous.length })}`);
       for (const s of dangerous) out.push(...line(s));
     }
     const others = plan.steps.filter((s) => !isDangerous(s, snap));
     if (others.length) {
-      out.push("", `その他 ${others.length}件${others.length > COMPACT_OTHERS ? `（先頭${COMPACT_OTHERS}件）` : ""}:`);
+      out.push(
+        "",
+        `# ${t("Other changes: {count}{shown}", { count: others.length, shown: others.length > COMPACT_OTHERS ? t(" (first {count})", { count: COMPACT_OTHERS }) : "" })}`,
+      );
       for (const s of others.slice(0, COMPACT_OTHERS)) out.push(line(s)[0]!);
       if (others.length > COMPACT_OTHERS)
-        out.push(`…ほか${others.length - COMPACT_OTHERS}件（全文は get_operation で確認できます）`);
+        out.push(t("…and {count} more (see all with get_operation)", { count: others.length - COMPACT_OTHERS }));
     }
   } else {
-    out.push(`変更 ${plan.steps.length}件:`);
+    out.push(`# ${t("Changes: {count}", { count: plan.steps.length })}`);
     for (const s of plan.steps) out.push(...line(s));
   }
   if (plan.issues.length) {
     out.push("");
-    for (const i of plan.issues) out.push(`${i.level === "error" ? "[エラー]" : "[注意]"} ${i.message}`);
+    for (const i of plan.issues) out.push(`${i.level === "error" ? "[x]" : "[!]"} ${i.message}`);
   }
   return out.join("\n");
 }

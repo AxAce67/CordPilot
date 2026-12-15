@@ -1,4 +1,5 @@
 import {
+  t,
   census,
   enroll,
   pressGate,
@@ -64,33 +65,19 @@ export async function communityEvent(
 }
 async function verify(ctx: Ctx, i: ButtonInteraction) {
   await i.deferReply({ flags: MessageFlags.Ephemeral });
-  const ja = i.locale === "ja";
   try {
     const result = await pressGate(ctx, i.guildId!, i.user.id, i.channelId, i.message.id);
     const url = (process.env.PUBLIC_URL ?? "http://localhost:4310").replace(/\/+$/, "");
     await i.editReply(
       result === "verified"
-        ? ja
-          ? "認証しました。"
-          : "Verified."
+        ? t("You are verified.")
         : result === "review"
-          ? ja
-            ? "審査を申請しました。"
-            : "Submitted for review."
-          : (ja ? "同じDiscordアカウントで認証してください。" : "Verify with this Discord account.") +
-            "\n<" +
-            url +
-            "/verify/" +
-            i.guildId +
-            "/" +
-            result +
-            ">",
+          ? t("Your request was sent for review.")
+          : t("Verify with the same Discord account.") + "\n<" + url + "/verify/" + i.guildId + "/" + result + ">",
     );
   } catch {
     await i.editReply(
-      ja
-        ? "認証できません。申請状況と期限、Discordのルール同意を確認してください。"
-        : "Unable to verify. Check your request, deadline and Discord rules screening.",
+      t("Could not verify you. Check your request, its deadline and whether you accepted the server rules."),
     );
   }
   return true;
@@ -99,7 +86,6 @@ export async function roleInteraction(ctx: Ctx, i: Interaction) {
   if (i.guildId && i.isButton() && i.customId === "cp-verify") return verify(ctx, i);
   if (!(i.isButton() || i.isStringSelectMenu()) || !/^(cp-role:|post:)/.test(i.customId) || !i.guildId) return false;
   await i.deferReply({ flags: MessageFlags.Ephemeral });
-  const ja = i.locale === "ja";
   try {
     let id: string | undefined;
     let toggle = true;
@@ -124,11 +110,9 @@ export async function roleInteraction(ctx: Ctx, i: Interaction) {
     }
     if (!id) throw new Error();
     const added = await changeCommunityRole(ctx, i.guildId, i.user.id, id, toggle);
-    await i.editReply(
-      added ? (ja ? "ロールを追加しました" : "Role added") : ja ? "ロールを外しました" : "Role removed",
-    );
+    await i.editReply(t(added ? "Role added" : "Role removed"));
   } catch {
-    await i.editReply(ja ? "ロールを変更できませんでした" : "Role unavailable");
+    await i.editReply(t("Could not change the role"));
   }
   return true;
 }

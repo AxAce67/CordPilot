@@ -1,5 +1,12 @@
-import { safeFailure } from "@cordpilot/core";
-import type { StoredTicketType, TicketsConfig } from "@cordpilot/core";
+import {
+  safeFailure,
+  type StoredTicketType,
+  type TicketsConfig,
+  matchLang,
+  translate,
+  type Key,
+  type Lang,
+} from "@cordpilot/core";
 import {
   ActionRowBuilder,
   MessageFlags,
@@ -16,7 +23,6 @@ import {
   type RepliableInteraction,
   type StringSelectMenuInteraction,
 } from "discord.js";
-import { langOf, t, type Lang } from "../i18n";
 import { ephemeral, notice, type Tone } from "../ui";
 import { customId, parseCustomId, type TicketActionName } from "./logic";
 import { memberAllow, UserFacingError, type Ticket, type TicketRuntime } from "./runtime";
@@ -39,7 +45,7 @@ const modal = (id: string, title: string, inputs: TextInputBuilder[]) =>
 
 export async function handleTicketInteraction(rt: TicketRuntime, i: Interaction): Promise<boolean> {
   if (!(i.isButton() || i.isStringSelectMenu() || i.isModalSubmit() || i.isChatInputCommand())) return false;
-  const lang = langOf(i.locale);
+  const lang = matchLang(i.locale) ?? "en";
   try {
     if (i.isChatInputCommand()) {
       if (i.commandName !== "ticket" || !i.inCachedGuild()) return false;
@@ -58,14 +64,16 @@ export async function handleTicketInteraction(rt: TicketRuntime, i: Interaction)
     else if (action.kind === "form" && i.isModalSubmit()) await submitForm(rt, i, action.panel, action.type, lang);
     else if (action.kind === "ticket") {
       const ticket = await rt.byId(action.ticketId);
-      if (!ticket || ticket.guildId !== i.guildId) throw new UserFacingError(t(lang, "stalePanel"));
+      if (!ticket || ticket.guildId !== i.guildId)
+        throw new UserFacingError(translate(lang, "This button is out of date. Please tell a server admin."));
       const reason = i.isModalSubmit() ? i.fields.getTextInputValue("reason").trim() || null : null;
       await act(rt, i, ticket, action.action, lang, reason);
     }
     return true;
   } catch (e) {
     if (!(e instanceof UserFacingError)) console.error("ticket interaction failed", safeFailure(e));
-    const message = e instanceof UserFacingError ? e.message : t(lang, "failed");
+    const message =
+      e instanceof UserFacingError ? e.message : translate(lang, "Something went wrong. Please try again later.");
     await (i.deferred && !i.replied ? edit(i, "danger", message) : say(i, "danger", message)).catch(() => {});
     return true;
   }
@@ -79,13 +87,18 @@ async function eligibility(
   lang: Lang,
 ) {
   const config = await rt.config(i.guildId);
-  if (!config?.enabled) throw new UserFacingError(t(lang, "disabled"));
+  if (!config?.enabled) throw new UserFacingError(translate(lang, "Tickets are not being accepted right now."));
   const panel = config.panels.find((p) => p.key === panelKey);
   const type = config.types.find((x) => x.key === typeKey);
-  if (!panel || !type || !panel.types.includes(typeKey)) throw new UserFacingError(t(lang, "stalePanel"));
+  if (!panel || !type || !panel.types.includes(typeKey))
+    throw new UserFacingError(translate(lang, "This button is out of date. Please tell a server admin."));
   const existing = await rt.openOf(i.guildId, i.user.id, typeKey);
   if (existing.length >= type.maxOpenPerUser)
-    throw new UserFacingError(t(lang, "alreadyOpen", { channels: existing.map((x) => `<#${x.channelId}>`).join(" ") }));
+    throw new UserFacingError(
+      translate(lang, "You already have an open ticket. Please continue there: {channels}", {
+        channels: existing.map((x) => `<#${x.channelId}>`).join(" "),
+      }),
+    );
   return { config, type };
 }
 
@@ -139,10 +152,15 @@ async function createAndReply(
   lang: Lang,
 ) {
   const key = rt.lockKey(i.guildId, i.user.id);
-  if (!rt.tryLock(key)) return edit(i, "warning", t(lang, "busy"));
+  if (!rt.tryLock(key))
+    return edit(i, "warning", translate(lang, "Your ticket is being created. Please wait a moment."));
   try {
     const channel = await rt.create(i.guild, i.member, config, type, answers);
-    await edit(i, "success", t(lang, "created", { channel: `<#${channel.id}>` }));
+    await edit(
+      i,
+      "success",
+      translate(lang, "Your ticket is ready. Continue here: {channel}", { channel: `<#${channel.id}>` }),
+    );
   } finally {
     rt.unlock(key);
   }
@@ -159,60 +177,63 @@ async function act(
   const config = await rt.config(i.guildId);
   const staff = rt.staff(i.member, config, ticket);
   const opener = ticket.openerId === i.user.id;
-  const require = (ok: boolean, key: Parameters<typeof t>[1]) => {
-    if (!ok) throw new UserFacingError(t(lang, key));
+  const require = (ok: boolean, key: Key) => {
+    if (!ok) throw new UserFacingError(translate(lang, key));
   };
   const ack = async () => {
     if (i.isMessageComponent() || (i.isModalSubmit() && i.isFromMessage())) await i.deferUpdate();
     else await i.deferReply({ flags: MessageFlags.Ephemeral });
   };
   const done = async () => {
-    if (i.isChatInputCommand()) await edit(i, "success", t(lang, "done"));
+    if (i.isChatInputCommand()) await edit(i, "success", translate(lang, "Done."));
   };
 
   switch (action) {
     case "claim":
-      require(staff, "staffOnly");
-      require(ticket.status === "open", "ticketClosed");
+      require(staff, "This is for staff only.");
+      require(ticket.status === "open", "This ticket is closed.");
       if (ticket.claimedBy && ticket.claimedBy !== i.user.id)
-        throw new UserFacingError(t(lang, "alreadyClaimed", { user: `<@${ticket.claimedBy}>` }));
+        throw new UserFacingError(
+          translate(lang, "{user} is already handling this ticket.", { user: `<@${ticket.claimedBy}>` }),
+        );
       await ack();
       await rt.claim(ticket, i.user.id, config);
       return done();
     case "unclaim":
       require(staff &&
-        (ticket.claimedBy === i.user.id || i.member.permissions.has(PermissionFlagsBits.ManageGuild)), "staffOnly");
+        (ticket.claimedBy === i.user.id ||
+          i.member.permissions.has(PermissionFlagsBits.ManageGuild)), "This is for staff only.");
       await ack();
       await rt.claim(ticket, null, config);
       return done();
     case "priority": {
-      require(staff, "staffOnly");
+      require(staff, "This is for staff only.");
       const value = i.isStringSelectMenu() ? i.values[0] : undefined;
       if (!value || !PRIORITIES.includes(value as never)) return;
       await ack();
       return rt.setPriority(ticket, value as Ticket["priority"], config);
     }
     case "closeRequest":
-      require(staff, "staffOnly");
-      require(ticket.status === "open", "ticketClosed");
+      require(staff, "This is for staff only.");
+      require(ticket.status === "open", "This ticket is closed.");
       await ack();
       await rt.requestClose(ticket, i.user.id, config);
       return done();
     case "resolved":
     case "notYet":
-      require(opener, "onlyOpener");
-      require(ticket.status === "open", "ticketClosed");
+      require(opener, "Only the person who opened this ticket can answer.");
+      require(ticket.status === "open", "This ticket is closed.");
       await ack();
       return rt.answerCloseRequest(ticket, action, config);
     case "close":
-      require(staff || opener, "staffOnly");
-      require(ticket.status === "open", "ticketClosed");
+      require(staff || opener, "This is for staff only.");
+      require(ticket.status === "open", "This ticket is closed.");
       if (i.isButton())
         return i.showModal(
-          modal(customId.ticket("closeForm", ticket.id), t(lang, "closeModalTitle"), [
+          modal(customId.ticket("closeForm", ticket.id), translate(lang, "Close this ticket?"), [
             new TextInputBuilder()
               .setCustomId("reason")
-              .setLabel(t(lang, "closeReason"))
+              .setLabel(translate(lang, "Reason (optional)"))
               .setStyle(TextInputStyle.Paragraph)
               .setRequired(false)
               .setMaxLength(500),
@@ -222,28 +243,28 @@ async function act(
       await rt.close(ticket, i.user.id, reason, config);
       return done();
     case "closeForm":
-      require(staff || opener, "staffOnly");
-      require(ticket.status === "open", "ticketClosed");
+      require(staff || opener, "This is for staff only.");
+      require(ticket.status === "open", "This ticket is closed.");
       await ack();
       return rt.close(ticket, i.user.id, reason, config);
     case "reopen":
-      require(staff, "staffOnly");
-      require(ticket.status === "closed", "ticketOpenNow");
+      require(staff, "This is for staff only.");
+      require(ticket.status === "closed", "This ticket is still open.");
       if (i.isButton()) await i.update(closedView(ticket, config, { reopenedBy: i.user.id }));
       else await ack();
       await rt.reopen(ticket, config);
       return done();
     case "delete":
-      require(staff, "staffOnly");
-      await say(i, "warning", t(lang, "deleting"));
+      require(staff, "This is for staff only.");
+      await say(i, "warning", translate(lang, "Deleting this ticket."));
       return rt.remove(ticket, config);
     case "transcript": {
-      require(staff, "staffOnly");
+      require(staff, "This is for staff only.");
       await i.deferReply({ flags: MessageFlags.Ephemeral });
       const channel = await rt.channelOf(ticket);
-      if (!channel) throw new UserFacingError(t(lang, "failed"));
-      const file = await rt.transcriptFile(ticket, channel, i.guild, rt.typeOf(config, ticket));
-      await i.editReply({ content: t(lang, "transcriptReady"), files: [file] });
+      if (!channel) throw new UserFacingError(translate(lang, "Something went wrong. Please try again later."));
+      const file = await rt.transcriptFile(ticket, channel, i.guild, config);
+      await i.editReply({ content: translate(lang, "Here is the transcript."), files: [file] });
       return;
     }
   }
@@ -265,10 +286,10 @@ async function comment(rt: TicketRuntime, i: Interaction, ticketId: string, lang
   const config = await rt.config(ticket.guildId);
   if (i.isButton())
     return i.showModal(
-      modal(customId.ticket("commentForm", ticket.id), t(lang, "commentTitle"), [
+      modal(customId.ticket("commentForm", ticket.id), translate(lang, "Your feedback"), [
         new TextInputBuilder()
           .setCustomId("comment")
-          .setLabel(t(lang, "commentLabel"))
+          .setLabel(translate(lang, "What went well or could be better (optional)"))
           .setStyle(TextInputStyle.Paragraph)
           .setRequired(true)
           .setMaxLength(500),
@@ -282,7 +303,8 @@ async function comment(rt: TicketRuntime, i: Interaction, ticketId: string, lang
 
 async function command(rt: TicketRuntime, i: ChatInputCommandInteraction<"cached">, lang: Lang) {
   const ticket = await rt.byChannel(i.channelId);
-  if (!ticket || ticket.status === "deleted") throw new UserFacingError(t(lang, "notTicket"));
+  if (!ticket || ticket.status === "deleted")
+    throw new UserFacingError(translate(lang, "Use this command inside a ticket."));
   const sub = i.options.getSubcommand();
   const map: Record<string, TicketActionName> = {
     claim: "claim",
@@ -296,7 +318,7 @@ async function command(rt: TicketRuntime, i: ChatInputCommandInteraction<"cached
   if (map[sub]) return act(rt, i, ticket, map[sub]!, lang, i.options.getString("reason"));
 
   const config = await rt.config(i.guildId);
-  if (!rt.staff(i.member, config, ticket)) throw new UserFacingError(t(lang, "staffOnly"));
+  if (!rt.staff(i.member, config, ticket)) throw new UserFacingError(translate(lang, "This is for staff only."));
   const channel = i.channel;
   const shared = rt.langOf(config);
   if (sub === "add" || sub === "remove") {
@@ -307,7 +329,9 @@ async function command(rt: TicketRuntime, i: ChatInputCommandInteraction<"cached
       await channel.permissionOverwrites.edit(user.id, memberAllow());
     else if (channel instanceof TextChannel) await channel.permissionOverwrites.delete(user.id);
     await i.reply({
-      content: t(shared, sub === "add" ? "memberAdded" : "memberRemoved", { user: `<@${user.id}>` }),
+      content: translate(shared, sub === "add" ? "Added {user} to this ticket." : "Removed {user} from this ticket.", {
+        user: `<@${user.id}>`,
+      }),
       allowedMentions: { parse: [] },
     });
     return;
@@ -316,6 +340,6 @@ async function command(rt: TicketRuntime, i: ChatInputCommandInteraction<"cached
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     const name = i.options.getString("name", true);
     await channel?.setName(name);
-    await edit(i, "success", t(lang, "renamed", { name }));
+    await edit(i, "success", translate(lang, "Renamed to {name}.", { name }));
   }
 }

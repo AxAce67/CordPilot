@@ -1,3 +1,4 @@
+import { t, type Key } from "../i18n";
 import { canUseChannel } from "../effective";
 import { ChannelType, PermissionFlagsBits } from "discord-api-types/v10";
 import { z } from "zod";
@@ -175,9 +176,9 @@ export function buildActionPlan(snap: Snapshot, resources: ServerResources, acti
 }
 function actionContext(ctx: PlanContext, steps: Step[], resources: ServerResources) {
   const { snap } = ctx;
-  const checks = new Map<bigint, string>();
+  const checks = new Map<bigint, Key>();
   let destination: string | null | undefined;
-  const need = (flag: bigint, name: string) => {
+  const need = (flag: bigint, name: Key) => {
     checks.set(flag, name);
   };
   const image = (url: string | null | undefined) => {
@@ -190,9 +191,9 @@ function actionContext(ctx: PlanContext, steps: Step[], resources: ServerResourc
       (byId.length ? byId : snap.channels.filter((c) => c.name === normalizeChannelName(ref, c.type))).filter((c) =>
         types.includes(c.type),
       ),
-      `${label}「${ref}」`,
+      t('{label} "{ref}"', { label, ref }),
     );
-    if (found === undefined) ctx.error(`${label}「${ref}」が見つかりません`);
+    if (found === undefined) ctx.error(t('{label} "{ref}" was not found', { label, ref }));
     destination = found?.id;
     return found ?? undefined;
   };
@@ -219,27 +220,28 @@ function actionContext(ctx: PlanContext, steps: Step[], resources: ServerResourc
   const thread = (ref: string) => {
     const found = ctx.unique(
       resources.threads.filter((t) => t.id === ref || t.name === ref),
-      `スレッド「${ref}」`,
+      t('Thread "{ref}"', { ref }),
     );
-    if (found === undefined) ctx.error(`スレッド「${ref}」が見つかりません（アクティブなスレッドのみ指定できます）`);
+    if (found === undefined)
+      ctx.error(t('The thread "{ref}" was not found (only active threads can be used)', { ref }));
     destination = found?.parentId;
     return found ?? undefined;
   };
   const message = (channelId: string, id: string) => {
     const m = resources.messages.get(id);
-    if (!m || m.channelId !== channelId) ctx.error(`メッセージ ${id} がこのチャンネルに見つかりません`);
+    if (!m || m.channelId !== channelId) ctx.error(t("The message {id} was not found in this channel", { id }));
     return m && m.channelId === channelId ? m : undefined;
   };
   const summary = (m: MessageInfo) =>
-    `${m.author} ${m.timestamp.slice(0, 16).replace("T", " ")}: ${m.content ? m.content.slice(0, 60) : "（内容は取得できません）"}`;
+    `${m.author} ${m.timestamp.slice(0, 16).replace("T", " ")}: ${m.content ? m.content.slice(0, 60) : t("(content not available)")}`;
   const messageBody = (
     a: { content?: string; embed?: { title?: string; description?: string; color?: string }; mentions?: boolean },
     label: string,
   ) => {
-    if (!a.content && !a.embed) ctx.error(`${label}: content か embed が必要です`);
-    if (a.embed) need(PermissionFlagsBits.EmbedLinks, "埋め込みリンク (EmbedLinks)");
+    if (!a.content && !a.embed) ctx.error(t("{label}: content or embed is required", { label }));
+    if (a.embed) need(PermissionFlagsBits.EmbedLinks, "Embed Links (EmbedLinks)");
     if (a.mentions && /@(everyone|here)|<@&\d+>/.test(a.content ?? ""))
-      need(PermissionFlagsBits.MentionEveryone, "@everyone・@here・全てのロールにメンション");
+      need(PermissionFlagsBits.MentionEveryone, "Mention @everyone, @here and all roles");
     return {
       ...(a.content !== undefined ? { content: a.content } : {}),
       ...(a.embed
@@ -260,7 +262,8 @@ function actionContext(ctx: PlanContext, steps: Step[], resources: ServerResourc
     }
     let required = 0n;
     for (const flag of checks.keys()) required |= flag;
-    if (!destination || !canUseChannel(snap, destination, required)) ctx.error("対象チャンネルの権限が不足しています");
+    if (!destination || !canUseChannel(snap, destination, required))
+      ctx.error(t("Permissions are missing in the channel"));
   };
   return {
     ctx,
@@ -284,19 +287,21 @@ function planResource(context: ActionContext, a: ServerAction) {
   const { ctx, steps, resources, snap, need, channel, image, textual } = context;
   switch (a.action) {
     case "set_image": {
-      need(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");
+      need(PermissionFlagsBits.ManageGuild, "Manage Server (ManageGuild)");
       const feature = IMAGE_FEATURE[a.target];
       if (a.url && feature && !snap.guild.features.includes(feature))
         ctx.error(
-          `${a.target === "banner" ? "バナー" : "招待の背景"}はサーバーブーストのレベルが足りないため設定できません`,
+          t("{image} needs a higher server boost level", {
+            image: a.target === "banner" ? t("Banner") : t("Invite background"),
+          }),
         );
       image(a.url);
       steps.push({ op: "set_guild_image", field: a.target, url: a.url });
       break;
     }
     case "create_invite": {
-      need(PermissionFlagsBits.CreateInstantInvite, "招待を作成 (CreateInstantInvite)");
-      const c = channel(a.channel, textual, "チャンネル");
+      need(PermissionFlagsBits.CreateInstantInvite, "Create Invite (CreateInstantInvite)");
+      const c = channel(a.channel, textual, t("Channel"));
       if (c)
         steps.push({
           op: "create_invite",
@@ -307,40 +312,40 @@ function planResource(context: ActionContext, a: ServerAction) {
       break;
     }
     case "delete_invite": {
-      need(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");
+      need(PermissionFlagsBits.ManageGuild, "Manage Server (ManageGuild)");
       const code = a.code.replace(/^https?:\/\/(discord\.gg|discord\.com\/invite)\//, "");
-      if (!resources.invites.some((i) => i.code === code)) ctx.error(`招待「${code}」が見つかりません`);
+      if (!resources.invites.some((i) => i.code === code)) ctx.error(t('The invite "{code}" was not found', { code }));
       else steps.push({ op: "delete_invite", code });
       break;
     }
     case "create_webhook": {
-      need(PermissionFlagsBits.ManageWebhooks, "ウェブフックの管理 (ManageWebhooks)");
+      need(PermissionFlagsBits.ManageWebhooks, "Manage Webhooks (ManageWebhooks)");
       const c = channel(
         a.channel,
         [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum, ChannelType.GuildVoice],
-        "チャンネル",
+        t("Channel"),
       );
       if (c) steps.push({ op: "create_webhook", channelId: c.id, channel: c.name, name: a.name });
       break;
     }
     case "delete_webhook": {
-      need(PermissionFlagsBits.ManageWebhooks, "ウェブフックの管理 (ManageWebhooks)");
+      need(PermissionFlagsBits.ManageWebhooks, "Manage Webhooks (ManageWebhooks)");
       const w = resources.webhooks.find((x) => x.id === a.id);
-      if (!w) ctx.error(`ウェブフック ${a.id} が見つかりません`);
+      if (!w) ctx.error(t("The webhook {id} was not found", { id: a.id }));
       else steps.push({ op: "delete_webhook", webhookId: w.id, name: w.name });
       break;
     }
     case "create_template":
-      need(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");
+      need(PermissionFlagsBits.ManageGuild, "Manage Server (ManageGuild)");
       steps.push({ op: "create_template", name: a.name, body: { name: a.name, description: a.description } });
       break;
     case "sync_template":
     case "delete_template": {
-      need(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");
+      need(PermissionFlagsBits.ManageGuild, "Manage Server (ManageGuild)");
       const code = a.code.replace(/^https?:\/\/discord\.new\//, "");
-      const t = resources.templates.find((x) => x.code === code);
-      if (!t) ctx.error(`テンプレート「${code}」が見つかりません`);
-      else steps.push({ op: a.action, code, name: t.name });
+      const template = resources.templates.find((x) => x.code === code);
+      if (!template) ctx.error(t('The template "{code}" was not found', { code }));
+      else steps.push({ op: a.action, code, name: template.name });
       break;
     }
     default:
@@ -363,11 +368,11 @@ function planEvent(context: ActionContext, a: ServerAction) {
   const { ctx, steps, resources, need, channel, image } = context;
   switch (a.action) {
     case "create_event": {
-      need(PermissionFlagsBits.CreateEvents, "イベントを作成 (CreateEvents)");
+      need(PermissionFlagsBits.CreateEvents, "Create Events (CreateEvents)");
       image(a.image);
-      if (Date.parse(a.start) <= Date.now()) ctx.error(`イベント「${a.name}」の開始時刻が過去です`);
+      if (Date.parse(a.start) <= Date.now()) ctx.error(t('The event "{name}" starts in the past', { name: a.name }));
       if (a.end && Date.parse(a.end) <= Date.parse(a.start))
-        ctx.error(`イベント「${a.name}」の終了時刻が開始より前です`);
+        ctx.error(t('The event "{name}" ends before it starts', { name: a.name }));
       const body: ApiBody = {
         name: a.name,
         description: a.description,
@@ -377,20 +382,20 @@ function planEvent(context: ActionContext, a: ServerAction) {
         ...(a.repeat ? { recurrence_rule: recurrence(a.repeat, a.start) } : {}),
       };
       if (a.channel) {
-        const c = channel(a.channel, [ChannelType.GuildVoice, ChannelType.GuildStageVoice], "ボイスチャンネル");
+        const c = channel(a.channel, [ChannelType.GuildVoice, ChannelType.GuildStageVoice], t("Voice channel"));
         if (c) Object.assign(body, { channel_id: c.id, entity_type: c.type === ChannelType.GuildStageVoice ? 1 : 2 });
       } else if (a.location && a.end)
         Object.assign(body, { entity_type: 3, entity_metadata: { location: a.location } });
-      else ctx.error(`イベント「${a.name}」: channel か、location と end を指定してください`);
+      else ctx.error(t('Event "{name}": set channel, or location and end', { name: a.name }));
       steps.push({ op: "create_event", name: a.name, body, ...(a.image ? { image: a.image } : {}) });
       break;
     }
     case "update_event": {
-      need(PermissionFlagsBits.ManageEvents, "イベントの管理 (ManageEvents)");
+      need(PermissionFlagsBits.ManageEvents, "Manage Events (ManageEvents)");
       image(a.image);
       const e = resources.events.find((x) => x.id === a.id);
       if (!e) {
-        ctx.error(`イベント ${a.id} が見つかりません`);
+        ctx.error(t("The event {id} was not found", { id: a.id }));
         break;
       }
       const body: ApiBody = {
@@ -411,9 +416,9 @@ function planEvent(context: ActionContext, a: ServerAction) {
       break;
     }
     case "delete_event": {
-      need(PermissionFlagsBits.ManageEvents, "イベントの管理 (ManageEvents)");
+      need(PermissionFlagsBits.ManageEvents, "Manage Events (ManageEvents)");
       const e = resources.events.find((x) => x.id === a.id);
-      if (!e) ctx.error(`イベント ${a.id} が見つかりません`);
+      if (!e) ctx.error(t("The event {id} was not found", { id: a.id }));
       else steps.push({ op: "delete_event", eventId: e.id, name: e.name });
       break;
     }
@@ -426,10 +431,10 @@ function planDiscussion(context: ActionContext, a: ServerAction) {
   switch (a.action) {
     case "start_stage":
     case "end_stage": {
-      need(PermissionFlagsBits.ManageChannels, "チャンネルの管理 (ManageChannels)");
-      need(PermissionFlagsBits.MuteMembers, "メンバーをミュート (MuteMembers)");
-      need(PermissionFlagsBits.MoveMembers, "メンバーを移動 (MoveMembers)");
-      const c = channel(a.channel, [ChannelType.GuildStageVoice], "ステージチャンネル");
+      need(PermissionFlagsBits.ManageChannels, "Manage Channels (ManageChannels)");
+      need(PermissionFlagsBits.MuteMembers, "Mute Members (MuteMembers)");
+      need(PermissionFlagsBits.MoveMembers, "Move Members (MoveMembers)");
+      const c = channel(a.channel, [ChannelType.GuildStageVoice], t("Stage channel"));
       if (c && a.action === "start_stage")
         steps.push({ op: "start_stage", channelId: c.id, channel: c.name, topic: a.topic });
       if (c && a.action === "end_stage") steps.push({ op: "end_stage", channelId: c.id, channel: c.name });
@@ -439,22 +444,23 @@ function planDiscussion(context: ActionContext, a: ServerAction) {
       const c = channel(
         a.channel,
         [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum],
-        "チャンネル",
+        t("Channel"),
       );
       if (!c) break;
       const forum = c.type === ChannelType.GuildForum;
       need(
         a.private ? PermissionFlagsBits.CreatePrivateThreads : PermissionFlagsBits.CreatePublicThreads,
-        "スレッドの作成",
+        "Create Threads",
       );
       if (forum || a.message)
-        need(forum ? PermissionFlagsBits.SendMessages : PermissionFlagsBits.SendMessagesInThreads, "メッセージの送信");
-      if (forum && !a.message) ctx.error(`フォーラムの投稿「${a.name}」には message（最初のメッセージ）が必要です`);
-      if (forum && a.private) ctx.error("フォーラムでは非公開スレッドを作れません");
+        need(forum ? PermissionFlagsBits.SendMessages : PermissionFlagsBits.SendMessagesInThreads, "Send Messages");
+      if (forum && !a.message)
+        ctx.error(t('The forum post "{name}" needs message (its first message)', { name: a.name }));
+      if (forum && a.private) ctx.error(t("Forums can't have private threads"));
       const tags = (c.raw.available_tags as { id: string; name: string }[] | undefined) ?? [];
       const tagIds = a.tags.flatMap((name) => {
         const tag = tags.find((t) => t.name === name);
-        if (!tag) ctx.error(`フォーラム「${c.name}」にタグ「${name}」はありません`);
+        if (!tag) ctx.error(t('The forum "{forum}" has no tag "{tag}"', { forum: c.name, tag: name }));
         return tag ? [tag.id] : [];
       });
       const body: ApiBody = forum
@@ -472,15 +478,15 @@ function planDiscussion(context: ActionContext, a: ServerAction) {
     }
     case "update_thread":
     case "delete_thread": {
-      need(PermissionFlagsBits.ManageThreads, "スレッドの管理 (ManageThreads)");
-      const t = thread(a.thread);
-      if (!t) break;
-      if (a.action === "delete_thread") steps.push({ op: "delete_thread", threadId: t.id, name: t.name });
+      need(PermissionFlagsBits.ManageThreads, "Manage Threads (ManageThreads)");
+      const found = thread(a.thread);
+      if (!found) break;
+      if (a.action === "delete_thread") steps.push({ op: "delete_thread", threadId: found.id, name: found.name });
       else
         steps.push({
           op: "update_thread",
-          threadId: t.id,
-          name: t.name,
+          threadId: found.id,
+          name: found.name,
           body: {
             ...(a.name !== undefined ? { name: a.name } : {}),
             ...(a.archived !== undefined ? { archived: a.archived } : {}),
@@ -497,37 +503,37 @@ function planMessage(context: ActionContext, a: ServerAction) {
   const { ctx, steps, resources, snap, need, target, message, messageBody, summary } = context;
   if (a.action === "send_message" || a.action === "edit_message")
     need(
-      resources.threads.some((t) => t.id === a.channel)
+      resources.threads.some((found) => found.id === a.channel)
         ? PermissionFlagsBits.SendMessagesInThreads
         : PermissionFlagsBits.SendMessages,
-      "メッセージの送信",
+      "Send Messages",
     );
   switch (a.action) {
     case "send_message": {
-      const c = target(a.channel, "送信先");
-      if (c) steps.push({ op: "send_message", channelId: c.id, channel: c.name, body: messageBody(a, "メッセージ") });
+      const c = target(a.channel, t("Destination"));
+      if (c) steps.push({ op: "send_message", channelId: c.id, channel: c.name, body: messageBody(a, t("Message")) });
       break;
     }
     case "edit_message": {
-      const c = target(a.channel, "チャンネル");
+      const c = target(a.channel, t("Channel"));
       const m = c && message(c.id, a.messageId);
-      if (m && m.authorId !== snap.bot.userId) ctx.error("Bot以外が投稿したメッセージは編集できません");
+      if (m && m.authorId !== snap.bot.userId) ctx.error(t("Only messages posted by the bot can be edited"));
       if (c && m)
         steps.push({
           op: "edit_message",
           channelId: c.id,
           messageId: m.id,
           summary: summary(m),
-          body: messageBody(a, "メッセージ"),
+          body: messageBody(a, t("Message")),
         });
       break;
     }
     case "delete_messages": {
-      const c = target(a.channel, "チャンネル");
+      const c = target(a.channel, t("Channel"));
       if (!c) break;
       const found = a.messageIds.flatMap((id) => message(c.id, id) ?? []);
       if (snap.actor || found.some((m) => m.authorId !== snap.bot.userId))
-        need(PermissionFlagsBits.ManageMessages, "メッセージの管理 (ManageMessages)");
+        need(PermissionFlagsBits.ManageMessages, "Manage Messages (ManageMessages)");
       const bulk = found.length >= 2 && found.every((m) => Date.now() - Date.parse(m.timestamp) < FOURTEEN_DAYS_MS);
       if (found.length)
         steps.push({
@@ -542,12 +548,12 @@ function planMessage(context: ActionContext, a: ServerAction) {
     }
     case "pin_message":
     case "unpin_message": {
-      need(PermissionFlagsBits.PinMessages, "メッセージのピン留め (PinMessages)");
-      const c = target(a.channel, "チャンネル");
+      need(PermissionFlagsBits.PinMessages, "Pin Messages (PinMessages)");
+      const c = target(a.channel, t("Channel"));
       const m = c && message(c.id, a.messageId);
       if (!c || !m) break;
       if (m.pinned === (a.action === "pin_message"))
-        ctx.warn(`メッセージ ${m.id} はすでに${m.pinned ? "ピン留めされています" : "ピン留めされていません"}`);
+        ctx.warn(t(m.pinned ? "The message {id} is already pinned" : "The message {id} is not pinned", { id: m.id }));
       else steps.push({ op: a.action, channelId: c.id, messageId: m.id, summary: summary(m) });
       break;
     }

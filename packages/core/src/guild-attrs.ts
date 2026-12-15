@@ -1,50 +1,56 @@
+import { type Key } from "./i18n";
 export type ChannelSlot = "text" | "voice";
 
 interface GuildAttr {
   key: string;
   api: string;
-  label: string;
+  label: Key;
   channel?: ChannelSlot;
   values?: readonly string[];
   communityOnly?: boolean;
 }
 
 export const GUILD_ATTRS: readonly GuildAttr[] = [
-  { key: "name", api: "name", label: "サーバー名" },
-  { key: "description", api: "description", label: "説明", communityOnly: true },
+  { key: "name", api: "name", label: "Server name" },
+  { key: "description", api: "description", label: "Description", communityOnly: true },
   {
     key: "verificationLevel",
     api: "verification_level",
-    label: "認証レベル",
+    label: "Verification level",
     values: ["none", "low", "medium", "high", "highest"],
   },
-  { key: "notifications", api: "default_message_notifications", label: "通知の既定値", values: ["all", "mentions"] },
+  {
+    key: "notifications",
+    api: "default_message_notifications",
+    label: "Default notifications",
+    values: ["all", "mentions"],
+  },
   {
     key: "contentFilter",
     api: "explicit_content_filter",
-    label: "不適切なメディアのフィルター",
+    label: "Explicit media filter",
     values: ["off", "no_role", "everyone"],
   },
-  { key: "afkChannel", api: "afk_channel_id", label: "AFKチャンネル", channel: "voice" },
-  { key: "afkTimeout", api: "afk_timeout", label: "AFKまでの秒数" },
-  { key: "systemChannel", api: "system_channel_id", label: "システムメッセージのチャンネル", channel: "text" },
-  { key: "rulesChannel", api: "rules_channel_id", label: "ルールチャンネル", channel: "text", communityOnly: true },
+  { key: "afkChannel", api: "afk_channel_id", label: "AFK channel", channel: "voice" },
+  { key: "afkTimeout", api: "afk_timeout", label: "AFK timeout (seconds)" },
+  { key: "systemChannel", api: "system_channel_id", label: "System messages channel", channel: "text" },
+  { key: "rulesChannel", api: "rules_channel_id", label: "Rules channel", channel: "text", communityOnly: true },
   {
     key: "publicUpdatesChannel",
     api: "public_updates_channel_id",
-    label: "コミュニティ更新チャンネル",
+    label: "Community updates channel",
     channel: "text",
     communityOnly: true,
   },
   {
     key: "safetyAlertsChannel",
     api: "safety_alerts_channel_id",
-    label: "安全通知チャンネル",
+    label: "Safety alerts channel",
     channel: "text",
     communityOnly: true,
   },
-  { key: "locale", api: "preferred_locale", label: "言語", communityOnly: true },
-  { key: "boostProgressBar", api: "premium_progress_bar_enabled", label: "ブースト進捗バー" },
+  { key: "locale", api: "preferred_locale", label: "Language", communityOnly: true },
+  { key: "boostProgressBar", api: "premium_progress_bar_enabled", label: "Boost progress bar" },
 ];
 
 // Discord stores these as "suppress" bits; the spec uses positive "show" switches.

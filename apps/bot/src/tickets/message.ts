@@ -3,6 +3,7 @@ import {
   discordButtonStyle,
   isRatingButton,
   renderText,
+  translate,
   type Surface,
   type TicketButton,
   type TicketsConfig,
@@ -22,7 +23,7 @@ export function stateOf(ticket: Ticket) {
 }
 
 export function messageFor(ticket: Ticket, config: TicketsConfig | null, surface: Surface) {
-  const lang = config?.language ?? "ja";
+  const lang = config?.language ?? "en";
   const type = config?.types.find((t) => t.key === ticket.typeKey);
   const template = config?.templates?.[surface];
   const number = ticketLabel(ticket.number);
@@ -30,7 +31,7 @@ export function messageFor(ticket: Ticket, config: TicketsConfig | null, surface
   const state = stateOf(ticket);
 
   function button(action: TicketButton) {
-    const base = buttonDefault(action, lang);
+    const base = buttonDefault(action, (label) => translate(lang, label));
     const edit = template?.buttons?.[action];
     const builder = new ButtonBuilder().setLabel(edit?.label ?? base.label);
     if (action === "link")

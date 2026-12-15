@@ -1,11 +1,11 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight, Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Clients } from "../components/Clients";
 import { CodeBlock } from "../components/code";
 import { GITHUB, Page, useConfig } from "../components/layout";
 import { headings, Markdown, parse, title } from "../components/Markdown";
-import { useI18n, type Lang } from "../i18n";
+import { translated, useI18n, type Key } from "../i18n";
 import { NotFound } from "./NotFound";
 
 const GROUPS = [
@@ -31,11 +31,17 @@ const GROUPS = [
   ["reference", ["tools", "server-spec", "permissions"]],
   ["more", ["self-hosting", "troubleshooting"]],
 ] as const;
+const TITLES: Record<(typeof GROUPS)[number][0], Key> = {
+  start: "Start",
+  guides: "Guides",
+  reference: "Reference",
+  more: "Operations",
+};
 const ORDER: string[] = GROUPS.flatMap(([, pages]) => pages);
 
-const sources = import.meta.glob<string>("../docs/*/*.md", { query: "?raw", import: "default", eager: true });
-const source = (lang: Lang, slug: string) => sources[`../docs/${lang}/${slug}.md`];
-const pageTitle = (lang: Lang, slug: string) => /^# (.+)$/m.exec(source(lang, slug) ?? "")?.[1] ?? slug;
+type Pages = Record<string, string>;
+const load = translated(import.meta.glob<{ default: Pages }>("../docs/*/index.ts"));
+const pageTitle = (pages: Pages, slug: string) => /^# (.+)$/m.exec(pages[`./${slug}.md`] ?? "")?.[1] ?? slug;
 
 function useCurrentSection(ids: string[]) {
   const [current, setCurrent] = useState("");
@@ -55,22 +61,22 @@ function useCurrentSection(ids: string[]) {
   return current;
 }
 
-function SearchBox({ lang, go }: { lang: Lang; go: (slug: string, id?: string) => void }) {
+function SearchBox({ docs, go }: { docs: Pages; go: (slug: string, id?: string) => void }) {
   const { t } = useI18n();
   const [q, setQ] = useState("");
   const index = useMemo(
     () =>
       ORDER.flatMap((slug) =>
-        headings(parse(source(lang, slug) ?? ""))
+        headings(parse(docs[`./${slug}.md`] ?? ""))
           .map((h) => ({ slug, ...h }))
-          .concat({ slug, id: "", text: pageTitle(lang, slug), level: 2 }),
+          .concat({ slug, id: "", text: pageTitle(docs, slug), level: 2 }),
       ),
-    [lang],
+    [docs],
   );
   const query = q.trim().toLowerCase();
   const hits = query
     ? index
-        .filter((h) => (h.id ? h.text : source(lang, h.slug)!).toLowerCase().includes(query))
+        .filter((h) => (h.id ? h.text : docs[`./${h.slug}.md`]!).toLowerCase().includes(query))
         .sort((a, b) => +!a.id - +!b.id)
         .slice(0, 8)
     : [];
@@ -80,8 +86,8 @@ function SearchBox({ lang, go }: { lang: Lang; go: (slug: string, id?: string) =
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder={t("docs.search")}
-        aria-label={t("docs.search")}
+        placeholder={t("Search docs")}
+        aria-label={t("Search docs")}
       />
       {query && (
         <ul>
@@ -95,12 +101,12 @@ function SearchBox({ lang, go }: { lang: Lang; go: (slug: string, id?: string) =
                   }}
                 >
                   <span>{h.text}</span>
-                  {h.id && <small>{pageTitle(lang, h.slug)}</small>}
+                  {h.id && <small>{pageTitle(docs, h.slug)}</small>}
                 </button>
               </li>
             ))
           ) : (
-            <li className="docs-search-empty">{t("docs.noResults")}</li>
+            <li className="docs-search-empty">{t("No results")}</li>
           )}
         </ul>
       )}
@@ -109,12 +115,13 @@ function SearchBox({ lang, go }: { lang: Lang; go: (slug: string, id?: string) =
 }
 
 export function Docs() {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
+  const docs = use(load(t.lang));
   const { slug = ORDER[0]! } = useParams();
   const navigate = useNavigate();
   const config = useConfig();
   const mcp = config?.mcpUrl ?? `${location.origin}/mcp`;
-  const raw = source(lang, slug);
+  const raw = docs[`./${slug}.md`];
   const blocks = useMemo(
     () => (raw ? parse(raw.replaceAll("{{mcp}}", mcp).replaceAll("{{origin}}", location.origin)) : []),
     [raw, mcp],
@@ -145,15 +152,15 @@ export function Docs() {
       <div className="docs-layout">
         <aside className="docs-side">
           <nav>
-            <SearchBox lang={lang} go={go} />
+            <SearchBox docs={docs} go={go} />
             {GROUPS.map(([key, pages]) => (
               <div key={key}>
-                <p className="docs-label">{t(`docs.group.${key}`)}</p>
+                <p className="docs-label">{t(TITLES[key])}</p>
                 <ul>
                   {pages.map((p) => (
                     <li key={p}>
                       <Link to={href(p)} aria-current={p === slug ? "page" : undefined}>
-                        {pageTitle(lang, p)}
+                        {pageTitle(docs, p)}
                       </Link>
                     </li>
                   ))}
@@ -165,27 +172,27 @@ export function Docs() {
 
         <article className="min-w-0">
           <div className="docs-mobile-nav">
-            <select value={slug} onChange={(e) => go(e.target.value)} aria-label={t("nav.docs")}>
+            <select value={slug} onChange={(e) => go(e.target.value)} aria-label={t("Docs")}>
               {GROUPS.map(([key, pages]) => (
-                <optgroup key={key} label={t(`docs.group.${key}`)}>
+                <optgroup key={key} label={t(TITLES[key])}>
                   {pages.map((p) => (
                     <option key={p} value={p}>
-                      {pageTitle(lang, p)}
+                      {pageTitle(docs, p)}
                     </option>
                   ))}
                 </optgroup>
               ))}
             </select>
           </div>
-          <p className="font-mono text-[12px] text-muted">{t(`docs.group.${group}`)}</p>
+          <p className="font-mono text-[12px] text-muted">{t(TITLES[group])}</p>
           <h1 className="mt-2 text-[32px] leading-tight font-semibold tracking-[-0.02em]">{name}</h1>
           <div className="mt-8">
             <Markdown
               blocks={blocks}
-              copy={[t("dash.copy"), t("dash.copied")]}
+              copy={[t("Copy"), t("Copied")]}
               directives={{
                 clients: <Clients url={mcp} />,
-                "mcp-url": <CodeBlock code={mcp} copy={t("dash.copy")} copied={t("dash.copied")} />,
+                "mcp-url": <CodeBlock code={mcp} copy={t("Copy")} copied={t("Copied")} />,
               }}
             />
           </div>
@@ -195,9 +202,9 @@ export function Docs() {
               <Link to={href(prev)}>
                 <small>
                   <ArrowLeft size={14} />
-                  {t("docs.prev")}
+                  {t("Previous")}
                 </small>
-                <span>{pageTitle(lang, prev)}</span>
+                <span>{pageTitle(docs, prev)}</span>
               </Link>
             ) : (
               <span />
@@ -205,25 +212,25 @@ export function Docs() {
             {next && (
               <Link to={href(next)} className="text-right">
                 <small className="justify-end">
-                  {t("docs.next")}
+                  {t("Next")}
                   <ArrowRight size={14} />
                 </small>
-                <span>{pageTitle(lang, next)}</span>
+                <span>{pageTitle(docs, next)}</span>
               </Link>
             )}
           </div>
           <a
-            href={`${GITHUB}/edit/main/apps/web/src/docs/${lang}/${slug}.md`}
+            href={`${GITHUB}/edit/main/apps/web/src/docs/${t.lang}/${slug}.md`}
             className="mt-6 inline-flex items-center gap-1 text-[12.5px] text-muted hover:text-text"
           >
-            {t("docs.edit")} <ArrowUpRight size={14} />
+            {t("Edit this page on GitHub")} <ArrowUpRight size={14} />
           </a>
         </article>
 
         <aside className="docs-toc">
           {toc.length > 1 && (
             <nav>
-              <p className="docs-label">{t("docs.onThisPage")}</p>
+              <p className="docs-label">{t("On this page")}</p>
               <ul>
                 {toc.map((h, i) => (
                   <li key={h.id}>

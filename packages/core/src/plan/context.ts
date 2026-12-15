@@ -1,3 +1,4 @@
+import { t, type Key } from "../i18n";
 import { fromBits, has } from "../permissions";
 import { compareRoles, type AccessSnapshot, type Principal, type SnapRole, type Snapshot } from "../snapshot";
 import type { Issue } from "./types";
@@ -17,7 +18,7 @@ export class PlanContext<T extends AccessSnapshot = Snapshot> {
 
   constructor(readonly snap: T) {
     const party = (who: string, p: Principal) => ({ who, perms: BigInt(p.permissions), principal: p });
-    this.parties = [party("Bot", snap.bot), ...(snap.actor ? [party("あなた", snap.actor)] : [])];
+    this.parties = [party("Bot", snap.bot), ...(snap.actor ? [party(t("You"), snap.actor)] : [])];
   }
 
   error(message: string) {
@@ -31,7 +32,12 @@ export class PlanContext<T extends AccessSnapshot = Snapshot> {
   // undefined = no match, null = ambiguous (error already reported).
   unique<T extends { id: string }>(matches: T[], label: string): T | undefined | null {
     if (matches.length <= 1) return matches[0];
-    this.error(`${label}が複数あるため特定できません。IDで指定してください (${matches.map((m) => m.id).join(", ")})`);
+    this.error(
+      t("{label} matches more than one. Use an ID ({matches})", {
+        label,
+        matches: matches.map((m) => m.id).join(", "),
+      }),
+    );
     return null;
   }
 
@@ -60,13 +66,19 @@ export class PlanContext<T extends AccessSnapshot = Snapshot> {
     for (const { who, perms } of this.parties) {
       const missing = bits & ~perms;
       if (missing !== 0n)
-        this.error(`${label}: ${who}が持っていない権限は付与できません (${fromBits(missing).join(", ")})`);
+        this.error(
+          t("{label}: permissions that {who} lacks can't be granted ({missing})", {
+            label,
+            who,
+            missing: fromBits(missing).join(", "),
+          }),
+        );
     }
   }
 
-  requirePermission(flag: bigint, name: string) {
+  requirePermission(flag: bigint, name: Key) {
     for (const { who, perms } of this.parties) {
-      if (!has(perms, flag)) this.error(`${who}に「${name}」権限がありません`);
+      if (!has(perms, flag)) this.error(t("{who} lacks the {name} permission", { who, name: t(name) }));
     }
   }
 }

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { readAutomation } from "../automation/config";
 import { reviewJoin } from "../automation/schema";
 import { admissions as a, dailyMembers as d, detections } from "@cordpilot/db";
@@ -162,11 +163,11 @@ export async function reviews(ctx: Ctx, actor: Actor, guild: string) {
     .limit(100);
 }
 async function reviewRow(ctx: Ctx, guild: string, id: string, reviewer: string | null) {
-  if (!reviewer) throw new AccessDenied("判断した人を記録するため、リモート接続で使ってください");
+  if (!reviewer) throw new AccessDenied(t("Use the remote connection, so that who decided can be recorded"));
   const row = await ctx.db.query.admissions.findFirst({
     where: and(eq(a.guild, guild), eq(a.id, id), eq(a.status, "review")),
   });
-  if (!row || row.user === reviewer) throw new AccessDenied("確認待ちのメンバーが見つかりません");
+  if (!row || row.user === reviewer) throw new AccessDenied(t("The member waiting for review was not found"));
   return { row, reviewer };
 }
 export async function settleReview(ctx: Ctx, guild: string, by: string | null, id: string, approve: boolean) {

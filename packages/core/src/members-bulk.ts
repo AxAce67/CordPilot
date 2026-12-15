@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { DiscordAPIError, type REST } from "@discordjs/rest";
 import {
   PermissionFlagsBits,
@@ -21,7 +22,7 @@ export async function fetchAllMembers(rest: REST, guildId: string): Promise<APIG
       .catch((e) => {
         if (e instanceof DiscordAPIError && e.code === RESTJSONErrorCodes.MissingAccess)
           throw new IntentRequired(
-            "メンバー一覧を取得できません。Developer Portal → Bot で「Server Members Intent」を有効にしてください",
+            t("Could not get the members. Turn on Server Members Intent in Developer Portal → Bot"),
           );
         throw e;
       })) as APIGuildMember[];
@@ -47,7 +48,7 @@ export function selectMembers(snap: Snapshot, members: APIGuildMember[], select:
   const roleIds = (refs: string[] | undefined) =>
     refs?.map((ref) => {
       const role = snap.roles.find((r) => r.id === ref || r.name === ref);
-      if (!role) throw new Error(`ロール「${ref}」が見つかりません`);
+      if (!role) throw new Error(t('The role "{ref}" was not found', { ref }));
       return role.id;
     });
   const any = roleIds(select.hasRole);
@@ -86,8 +87,13 @@ export function expandSelectors(snap: Snapshot, members: APIGuildMember[], actio
         })
       : matched;
     if (allowed.length < matched.length)
-      notes.push(`${a.action}: 権限の上下関係などで操作できない${matched.length - allowed.length}人を除外しました`);
-    if (!allowed.length) notes.push(`${a.action}: 条件に合うメンバーがいません`);
+      notes.push(
+        t("{action}: left out {count} people who can't be managed because of role order or permissions", {
+          action: a.action,
+          count: matched.length - allowed.length,
+        }),
+      );
+    if (!allowed.length) notes.push(t("{action}: no members match", { action: a.action }));
     return allowed.map((m) => ({ ...rest, user: m.user.id }) as MemberAction);
   });
   return { actions: expanded, notes };

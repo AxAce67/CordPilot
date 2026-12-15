@@ -1,8 +1,8 @@
+import { type T } from "../../../i18n";
 import type { ManagementData } from "../../../api";
 import { channelGroups } from "../Channels";
-import { MentionNames } from "../../../components/MessageText";
+import { MentionNames, Markdown } from "../../../components/MessageText";
 import { BotMessage, Buttons, D, DButton } from "../../../components/discord";
-import { Markdown } from "../../../components/MessageText";
 import type { Publication, RichEmbed } from "./types";
 
 function picture(src?: string, style = "size-5 rounded-full") {
@@ -10,7 +10,7 @@ function picture(src?: string, style = "size-5 rounded-full") {
   return <img alt="" referrerPolicy="no-referrer" className={style + " object-cover"} src={src} />;
 }
 
-function Rich({ e, images }: { e: RichEmbed; images: boolean }) {
+function Rich({ e, t, images }: { e: RichEmbed; t: T; images: boolean }) {
   return (
     <div
       style={{ background: D.embed, borderColor: e.color ?? "#202225" }}
@@ -41,7 +41,7 @@ function Rich({ e, images }: { e: RichEmbed; images: boolean }) {
       {(e.footer || e.timestamp) && (
         <div className="clear-both flex items-center gap-1 text-xs">
           {images && picture(e.footer?.icon_url)}
-          {[e.footer?.text, e.timestamp && new Date(e.timestamp).toLocaleString()].filter(Boolean).join(" · ")}
+          {[e.footer?.text, e.timestamp && new Date(e.timestamp).toLocaleString(t.lang)].filter(Boolean).join(" · ")}
         </div>
       )}
     </div>
@@ -50,7 +50,7 @@ function Rich({ e, images }: { e: RichEmbed; images: boolean }) {
 
 export function Preview({
   value: v,
-  ja,
+  t,
   images = false,
   data,
   members,
@@ -58,7 +58,7 @@ export function Preview({
   members?: Map<string, string>;
   data?: ManagementData;
   value: Publication;
-  ja: boolean;
+  t: T;
   images?: boolean;
 }) {
   const names = new Map<string, string>(members);
@@ -92,7 +92,7 @@ export function Preview({
               avatar_url: images && !v.sender.avatar_url?.includes("webhooks") ? v.sender.avatar_url : undefined,
             }
           }
-          time={v.at ? new Date(v.at).toLocaleString() : ja ? "今日" : "Today"}
+          time={v.at ? new Date(v.at).toLocaleString(t.lang) : t("Today")}
         >
           {v.sections ? (
             <div
@@ -114,7 +114,7 @@ export function Preview({
                 </p>
               )}
               {v.embeds?.map((e, i) => (
-                <Rich e={e} images={images} key={i} />
+                <Rich t={t} e={e} images={images} key={i} />
               ))}
               {v.files?.map((f, i) => (
                 <div key={i} className="rounded bg-black/20 p-2">

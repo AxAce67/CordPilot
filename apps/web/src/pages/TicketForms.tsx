@@ -4,7 +4,7 @@ import { useI18n } from "../i18n";
 
 type Kind = TicketSettings["types"][number];
 export function Questions({ type, save }: { type: Kind; save: (patch: Partial<Kind>) => void }) {
-  const ja = useI18n().lang === "ja";
+  const { t } = useI18n();
   const form = type.form ?? [];
   const update = (i: number, patch: Partial<(typeof form)[number]>) =>
     save({ form: form.map((q, n) => (n === i ? { ...q, ...patch } : q)) });
@@ -13,19 +13,19 @@ export function Questions({ type, save }: { type: Kind; save: (patch: Partial<Ki
       {form.map((q, i) => (
         <fieldset key={i} className="space-y-2 border-l-2 border-border pl-3">
           <label>
-            {ja ? "質問" : "Question"} {i + 1}
+            {t("Question")} {i + 1}
             <input required maxLength={45} value={q.label} onChange={(e) => update(i, { label: e.target.value })} />
           </label>
           <select
             value={q.style ?? "short"}
-            aria-label={ja ? "回答形式" : "Answer format"}
+            aria-label={t("Answer format")}
             onChange={(e) => update(i, { style: e.target.value === "short" ? "short" : "paragraph" })}
           >
-            <option value="short">{ja ? "一行" : "Short"}</option>
-            <option value="paragraph">{ja ? "複数行" : "Paragraph"}</option>
+            <option value="short">{t("Short")}</option>
+            <option value="paragraph">{t("Paragraph")}</option>
           </select>
           <label>
-            {ja ? "入力例" : "Placeholder"}
+            {t("Placeholder")}
             <input
               maxLength={100}
               value={q.placeholder ?? ""}
@@ -33,7 +33,7 @@ export function Questions({ type, save }: { type: Kind; save: (patch: Partial<Ki
             />
           </label>
           <label>
-            {ja ? "文字数の上限" : "Character limit"}
+            {t("Character limit")}
             <input
               type="number"
               min={1}
@@ -48,7 +48,7 @@ export function Questions({ type, save }: { type: Kind; save: (patch: Partial<Ki
               checked={q.required ?? true}
               onChange={(e) => update(i, { required: e.target.checked })}
             />
-            {ja ? "必須" : "Required"}
+            {t("Required")}
           </label>
           <Button
             type="button"
@@ -56,7 +56,7 @@ export function Questions({ type, save }: { type: Kind; save: (patch: Partial<Ki
             variant="ghost"
             onClick={() => save({ form: form.filter((_, n) => n !== i) })}
           >
-            {ja ? "質問を削除" : "Remove question"}
+            {t("Remove question")}
           </Button>
         </fieldset>
       ))}
@@ -67,7 +67,7 @@ export function Questions({ type, save }: { type: Kind; save: (patch: Partial<Ki
         disabled={form.length >= 5}
         onClick={() => save({ form: [...form, { label: "" }] })}
       >
-        {ja ? "質問を追加" : "Add question"}
+        {t("Add question")}
       </Button>
     </div>
   );

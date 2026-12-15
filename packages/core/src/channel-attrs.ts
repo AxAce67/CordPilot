@@ -1,3 +1,4 @@
+import { type Key } from "./i18n";
 import { ChannelType as T, type APIGuildForumTag } from "discord-api-types/v10";
 import { stableStringify } from "./util";
 
@@ -6,7 +7,7 @@ export type RawChannel = Record<string, unknown>;
 interface ChannelAttr {
   key: string;
   api: string;
-  label: string;
+  label: Key;
   types: readonly number[];
   empty: unknown;
   fromApi?: (raw: RawChannel) => unknown;
@@ -31,22 +32,22 @@ const canonTag = (t: TagSpec) => ({
 });
 
 export const CHANNEL_ATTRS: readonly ChannelAttr[] = [
-  { key: "topic", api: "topic", label: "トピック", types: TEXT_LIKE, empty: "" },
+  { key: "topic", api: "topic", label: "Topic", types: TEXT_LIKE, empty: "" },
   { key: "nsfw", api: "nsfw", label: "NSFW", types: [...TEXT_LIKE, ...VOICE_LIKE], empty: false },
   {
     key: "slowmode",
     api: "rate_limit_per_user",
-    label: "低速モード(秒)",
+    label: "Slowmode (seconds)",
     types: [T.GuildText, T.GuildForum, ...VOICE_LIKE],
     empty: 0,
   },
-  { key: "bitrate", api: "bitrate", label: "ビットレート", types: VOICE_LIKE, empty: 64000 },
-  { key: "userLimit", api: "user_limit", label: "人数上限", types: VOICE_LIKE, empty: 0 },
-  { key: "region", api: "rtc_region", label: "地域", types: VOICE_LIKE, empty: null },
+  { key: "bitrate", api: "bitrate", label: "Bitrate", types: VOICE_LIKE, empty: 64000 },
+  { key: "userLimit", api: "user_limit", label: "User limit", types: VOICE_LIKE, empty: 0 },
+  { key: "region", api: "rtc_region", label: "Region", types: VOICE_LIKE, empty: null },
   {
     key: "videoQuality",
     api: "video_quality_mode",
-    label: "画質",
+    label: "Video quality",
     types: VOICE_LIKE,
     empty: "auto",
     fromApi: (r) => (r.video_quality_mode === 2 ? "full" : "auto"),
@@ -55,21 +56,21 @@ export const CHANNEL_ATTRS: readonly ChannelAttr[] = [
   {
     key: "threadArchive",
     api: "default_auto_archive_duration",
-    label: "スレッド自動アーカイブ(分)",
+    label: "Thread auto-archive (minutes)",
     types: TEXT_LIKE,
     empty: 4320,
   },
   {
     key: "threadSlowmode",
     api: "default_thread_rate_limit_per_user",
-    label: "スレッド低速モード(秒)",
+    label: "Thread slowmode (seconds)",
     types: [T.GuildText, T.GuildForum],
     empty: 0,
   },
   {
     key: "tags",
     api: "available_tags",
-    label: "タグ",
+    label: "Tags",
     types: [T.GuildForum],
     empty: [],
     fromApi: (r) =>
@@ -91,7 +92,7 @@ export const CHANNEL_ATTRS: readonly ChannelAttr[] = [
   {
     key: "defaultReaction",
     api: "default_reaction_emoji",
-    label: "既定のリアクション",
+    label: "Default reaction",
     types: [T.GuildForum],
     empty: null,
     fromApi: (r) => (r.default_reaction_emoji as { emoji_name: string | null } | null | undefined)?.emoji_name ?? null,
@@ -100,7 +101,7 @@ export const CHANNEL_ATTRS: readonly ChannelAttr[] = [
   {
     key: "sortOrder",
     api: "default_sort_order",
-    label: "並び順",
+    label: "Sort order",
     types: [T.GuildForum],
     empty: "activity",
     fromApi: (r) => (r.default_sort_order === 1 ? "created" : "activity"),
@@ -109,7 +110,7 @@ export const CHANNEL_ATTRS: readonly ChannelAttr[] = [
   {
     key: "layout",
     api: "default_forum_layout",
-    label: "表示形式",
+    label: "Layout",
     types: [T.GuildForum],
     empty: "list",
     fromApi: (r) => (r.default_forum_layout === 2 ? "gallery" : "list"),
@@ -118,7 +119,7 @@ export const CHANNEL_ATTRS: readonly ChannelAttr[] = [
   {
     key: "requireTag",
     api: "flags",
-    label: "タグ必須",
+    label: "Tag required",
     types: [T.GuildForum],
     empty: false,
     afterCreate: true,

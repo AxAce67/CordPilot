@@ -1,11 +1,14 @@
-import { safeFailure } from "@cordpilot/core";
 import {
+  safeFailure,
   assign,
   panelMessage,
   ticketStats,
   TICKET_MODULE,
   type StoredTicketType,
   type TicketsConfig,
+  translate,
+  type Key,
+  type Lang,
 } from "@cordpilot/core";
 import { moduleConfigs, tickets, type Db } from "@cordpilot/db";
 import {
@@ -24,7 +27,6 @@ import {
   type PermissionResolvable,
 } from "discord.js";
 import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
-import { t, type Lang } from "../i18n";
 import { channelName, channelOverwrites, isStaff, TICKET_MEMBER_ALLOW, ticketLabel } from "./logic";
 import { renderTranscript, type TranscriptMessage } from "./transcript";
 import { closedDmView, closedView, closeRequestView, logCardView, staffView, ticketView } from "./views";
@@ -91,7 +93,7 @@ export class TicketRuntime {
   }
 
   typeOf = (config: TicketsConfig | null, ticket: Ticket) => config?.types.find((x) => x.key === ticket.typeKey);
-  langOf = (config: TicketsConfig | null): Lang => config?.language ?? "ja";
+  langOf = (config: TicketsConfig | null): Lang => config?.language ?? "en";
 
   async byId(id: string) {
     return /^[0-9a-f-]{36}$/.test(id) ? this.db.query.tickets.findFirst({ where: eq(tickets.id, id) }) : undefined;
@@ -147,24 +149,34 @@ export class TicketRuntime {
     const lang = config.language;
     const place = await guild.channels.fetch(type.categoryId ?? type.parentChannelId ?? "").catch(() => null);
     const valid = type.mode === "channel" ? place instanceof CategoryChannel : place instanceof TextChannel;
-    if (!valid) throw new UserFacingError(t(lang, "missingPlace"));
-    const need: [bigint, string][] = [
+    if (!valid)
+      throw new UserFacingError(
+        translate(lang, "The place for new tickets no longer exists. Please tell a server admin."),
+      );
+    const need: [bigint, Key][] = [
       [PermissionFlagsBits.ViewChannel, "View Channel"],
       [PermissionFlagsBits.SendMessages, "Send Messages"],
       ...(type.mode === "channel"
         ? ([
             [PermissionFlagsBits.ManageChannels, "Manage Channels"],
             [PermissionFlagsBits.ManageRoles, "Manage Roles"],
-          ] as [bigint, string][])
+          ] as [bigint, Key][])
         : ([
             [PermissionFlagsBits.CreatePrivateThreads, "Create Private Threads"],
             [PermissionFlagsBits.SendMessagesInThreads, "Send Messages in Threads"],
             [PermissionFlagsBits.ManageThreads, "Manage Threads"],
-          ] as [bigint, string][])),
+          ] as [bigint, Key][])),
     ];
     const have = me.permissionsIn(place as TextChannel | CategoryChannel);
-    const missing = need.filter(([flag]) => !have.has(flag as PermissionResolvable)).map(([, name]) => name);
-    if (missing.length) throw new UserFacingError(t(lang, "missingPerms", { perms: missing.join(", ") }));
+    const missing = need
+      .filter(([flag]) => !have.has(flag as PermissionResolvable))
+      .map(([, name]) => translate(lang, name));
+    if (missing.length)
+      throw new UserFacingError(
+        translate(lang, "The bot is missing these permissions: {perms}. Please tell a server admin.", {
+          perms: missing.join(", "),
+        }),
+      );
 
     let ticket = await this.reserve(guild.id, member.id, type, answers);
     try {
@@ -318,7 +330,11 @@ export class TicketRuntime {
     const lang = this.langOf(config);
     await channel
       ?.send({
-        content: t(lang, userId ? "claimedNotice" : "unclaimedNotice", { user: `<@${userId ?? ticket.claimedBy}>` }),
+        content: translate(
+          lang,
+          userId ? "{user} is now handling this ticket." : "{user} is no longer handling this ticket.",
+          { user: `<@${userId ?? ticket.claimedBy}>` },
+        ),
         allowedMentions: { parse: [] },
       })
       .catch(() => {});
@@ -354,7 +370,8 @@ export class TicketRuntime {
           closeRequestView(ticket, config, new Date(ticket.closeRequest.deadline), answer),
         )
         .catch(() => {});
-    if (answer === "resolved") return this.close(ticket, ticket.openerId, t(lang, "reasonResolved"), config);
+    if (answer === "resolved")
+      return this.close(ticket, ticket.openerId, translate(lang, "The opener confirmed it was resolved"), config);
     await this.refresh(await this.update(ticket, { closeRequest: null }), config);
   }
 
@@ -373,7 +390,7 @@ export class TicketRuntime {
     const channel = await this.channelOf(ticket);
     if (!channel) return this.markGone(closed, config);
 
-    const file = await this.transcriptFile(closed, channel, guild, type).catch(
+    const file = await this.transcriptFile(closed, channel, guild, config).catch(
       (e) => (console.error("transcript failed", safeFailure(e)), null),
     );
     const saved = Boolean(file) && (await this.postTranscript(guild, config, closed, file!));
@@ -384,11 +401,11 @@ export class TicketRuntime {
     if (type?.transcriptToOpener !== false || type?.rating !== false)
       await this.sendClosedDm(closed, config, guild.name, type?.transcriptToOpener !== false ? file : null);
 
-    if (ticket.closeRequest?.messageId && !reason?.startsWith(t(lang, "reasonResolved")))
+    if (ticket.closeRequest?.messageId && !reason?.startsWith(translate(lang, "The opener confirmed it was resolved")))
       await channel.messages
         .edit(ticket.closeRequest.messageId, closeRequestView(ticket, config, new Date(), "resolved"))
         .catch(() => {});
-    const who = actorId ? `<@${actorId}>` : t(lang, "system");
+    const who = actorId ? `<@${actorId}>` : translate(lang, "automation");
     await channel.send(
       closedView(closed, config, { who, deleteAt: deleteAfter > 0 ? deleteAt : null, transcriptSaved: saved }),
     );
@@ -413,7 +430,7 @@ export class TicketRuntime {
     if (!log) return true;
     const sent = await log
       .send({
-        content: t(this.langOf(config), "transcriptOf", { ticket: ticketLabel(ticket.number) }),
+        content: translate(this.langOf(config), "Transcript of {ticket}", { ticket: ticketLabel(ticket.number) }),
         files: [file],
         allowedMentions: { parse: [] },
         ...(ticket.logMessageId ? { reply: { messageReference: ticket.logMessageId, failIfNotExists: false } } : {}),
@@ -492,7 +509,7 @@ export class TicketRuntime {
     return updated;
   }
 
-  async transcriptFile(ticket: Ticket, channel: TicketChannel, guild: Guild, type: StoredTicketType | undefined) {
+  async transcriptFile(ticket: Ticket, channel: TicketChannel, guild: Guild, config: TicketsConfig | null) {
     const collected: Message[] = [];
     for (let before: string | undefined; collected.length < MAX_TRANSCRIPT_MESSAGES;) {
       const page = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
@@ -510,13 +527,23 @@ export class TicketRuntime {
       embeds: m.embeds.map((e) => ({ title: e.title ?? undefined, description: e.description ?? undefined })),
     }));
     const opener = await this.client.users.fetch(ticket.openerId).catch(() => null);
+    const lang = this.langOf(config);
+    const type = this.typeOf(config, ticket);
     const html = renderTranscript(
       {
+        lang,
         guild: guild.name,
         ticket: ticketLabel(ticket.number),
         type: type?.label ?? ticket.typeKey,
         opener: opener?.username ?? ticket.openerId,
-        ...(this.caps.messageContent ? {} : { note: t("ja", "noContentIntent") }),
+        ...(this.caps.messageContent
+          ? {}
+          : {
+              note: translate(
+                lang,
+                "The bot's Message Content intent is disabled, so other people's message text is not included.",
+              ),
+            }),
       },
       messages,
     );
@@ -560,14 +587,20 @@ export class TicketRuntime {
       .where(and(eq(tickets.guildId, guildId), eq(tickets.openerId, userId), eq(tickets.status, "open")));
     for (const ticket of open)
       if (this.typeOf(config, ticket)?.closeOnLeave !== false)
-        await this.close(ticket, null, t(this.langOf(config), "reasonLeft"), config);
+        await this.close(
+          ticket,
+          null,
+          translate(this.langOf(config), "Closed automatically because the opener left"),
+          config,
+        );
   }
 
   async onThreadArchived(threadId: string) {
     if (!this.open.has(threadId)) return;
     const ticket = await this.byChannel(threadId);
     const config = ticket ? await this.config(ticket.guildId) : null;
-    if (ticket?.status === "open") await this.close(ticket, null, t(this.langOf(config), "reasonInactive"), config);
+    if (ticket?.status === "open")
+      await this.close(ticket, null, translate(this.langOf(config), "Closed automatically after inactivity"), config);
   }
 
   async onChannelGone(channelId: string) {
@@ -625,9 +658,14 @@ export class TicketRuntime {
       const type = this.typeOf(config, ticket);
       if ((previous.get(ticket.id) ?? null) !== ticket.claimedBy) await this.refresh(ticket, config);
       if (ticket.closeRequest && Date.parse(ticket.closeRequest.deadline) < now.getTime())
-        await this.close(ticket, null, t(lang, "reasonNoResponse"), config);
+        await this.close(
+          ticket,
+          null,
+          translate(lang, "Closed automatically: no answer to the resolution check"),
+          config,
+        );
       else if (type?.inactiveHours && now.getTime() - ticket.lastActivityAt.getTime() > type.inactiveHours * 3_600_000)
-        await this.close(ticket, null, t(lang, "reasonInactive"), config);
+        await this.close(ticket, null, translate(lang, "Closed automatically after inactivity"), config);
     }
   }
 }

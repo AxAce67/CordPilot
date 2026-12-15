@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { describeChanges } from "../plan/describe";
 import { guilds, cases, tickets, detections, operations } from "@cordpilot/db";
 import { and, desc, eq, sql, isNull, gt, or } from "drizzle-orm";
@@ -34,17 +35,17 @@ function settingsPlan(snap: Snapshot, current: Settings, config: Settings): Plan
     if (!r.channel) continue;
     const c = snap.channels.find((c) => c.id === r.channel && c.type === 0);
     if (!c) {
-      check.error("ログの送信先を確認してください");
+      check.error(t("Check the log channel"));
       continue;
     }
     const bits = channelPermissions(snap, { userId: snap.bot.userId, roleIds: snap.bot.roleIds ?? [] }, c);
     if (!has(bits, P.ViewChannel | P.SendMessages | P.EmbedLinks))
-      check.error("Botの送信権限が不足しています #" + c.name);
+      check.error(t("The bot can't post in #{channel}", { channel: c.name }));
     if (
       !c.overwrites.some((o) => o.id === snap.guild.id && has(BigInt(o.deny), P.ViewChannel)) ||
       has(channelPermissions(snap, { roleIds: [] }, c), P.ViewChannel)
     )
-      check.error("非公開のログチャンネルを選択してください #" + c.name);
+      check.error(t("Choose a private log channel instead of #{channel}", { channel: c.name }));
   }
   const summary = describeChanges("staff", current, config, snap);
   return {
@@ -68,7 +69,8 @@ export async function staffPlan(ctx: Ctx, actor: Actor, snap: Snapshot, raw: unk
   const guildId = snap.guild.id;
   const current = await staffSettings(ctx, guildId);
   if (input.action === "settings") {
-    if (stableStringify(input.previous) !== stableStringify(current)) throw new AccessDenied("設定が更新されました");
+    if (stableStringify(input.previous) !== stableStringify(current))
+      throw new AccessDenied(t("The settings were updated"));
     return {
       plan: settingsPlan(snap, current, input.config),
       input,
@@ -87,13 +89,13 @@ export async function staffPlan(ctx: Ctx, actor: Actor, snap: Snapshot, raw: unk
     const row = await ctx.db.query.cases.findFirst({
       where: and(memberRows(guildId, input.user), eq(cases.id, input.caseId), active()),
     });
-    if (!row) throw new AccessDenied("有効な記録がありません");
+    if (!row) throw new AccessDenied(t("There is no valid record"));
     total -= row.points;
   } else {
     const m = (await ctx.rest.get(Routes.guildMember(guildId, input.user))) as APIGuildMember;
     if (input.action === "warn") {
       if (m.user?.bot || input.user === actor.userId || check.whoCannotModerate(input.user, m.roles))
-        check.error("警告できないメンバーです");
+        check.error(t("This member can't be warned"));
       total += input.points;
       days = input.days ?? current.expiry;
       const thresholds = crossed(current, points, total);
@@ -130,14 +132,14 @@ export async function saveCase(ctx: Ctx, guildId: string, actorId: string, id: s
   await ctx.db.transaction(async (db) => {
     await db.execute(sql`select pg_advisory_xact_lock(hashtext(${guildId}),hashtext(${entry.user}))`);
     if (entry.action === "warn" && (await score({ db }, guildId, entry.user)) + entry.points !== s.total)
-      throw new AccessDenied("点数が変更されました");
+      throw new AccessDenied(t("The points changed"));
     if (entry.action === "revoke") {
       const [row] = await db
         .update(cases)
         .set({ revokedAt: new Date(), revokedBy: actorId })
         .where(and(memberRows(guildId, entry.user), eq(cases.id, entry.caseId), active()))
         .returning();
-      if (!row) throw new AccessDenied("記録は無効です");
+      if (!row) throw new AccessDenied(t("The record is not valid"));
       return;
     }
     await db.insert(guilds).values({ id: guildId, name: guildId }).onConflictDoNothing();

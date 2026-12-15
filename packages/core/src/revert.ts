@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { ApplyResult } from "./apply";
 import { CHANNEL_ATTRS } from "./channel-attrs";
 import { toTicketsInput, type TicketsConfig } from "./modules/tickets";
@@ -99,14 +100,18 @@ function revertServerSpec(plan: Plan, results: ApplyResult["results"], before: S
       case "delete_automod":
         recreate.add("roleId" in s ? s.roleId : "channelId" in s ? s.channelId : s.ruleId);
         if (s.op === "delete_role")
-          notes.push(`削除したロール「${s.name}」は作り直しますが、メンバーへの付与は戻りません`);
+          notes.push(t('The deleted role "{name}" is created again, but members don\'t get it back', { name: s.name }));
         if (s.op === "delete_channel")
-          notes.push(`削除したチャンネル「${s.name}」は作り直しますが、メッセージは戻りません`);
+          notes.push(
+            t('The deleted channel "{name}" is created again, but its messages don\'t come back', { name: s.name }),
+          );
         break;
       case "delete_emoji":
       case "delete_sticker":
       case "delete_sound":
-        notes.push(`削除した「${s.name}」は画像・音声が残っていないため戻せません`);
+        notes.push(
+          t('The deleted "{name}" can\'t be restored because its image or audio was not kept', { name: s.name }),
+        );
         break;
       case "reorder_roles":
         reorderRoles = true;
@@ -130,11 +135,11 @@ function revertServerSpec(plan: Plan, results: ApplyResult["results"], before: S
         break;
       case "update_welcome_screen":
         if (before.welcomeScreen) spec.welcomeScreen = before.welcomeScreen;
-        else notes.push("ウェルカム画面は以前の状態を取得できなかったため戻せません");
+        else notes.push(t("The welcome screen can't be restored because its earlier state could not be read"));
         break;
       case "update_onboarding":
         if (before.onboarding) spec.onboarding = before.onboarding;
-        else notes.push("オンボーディングは以前の状態を取得できなかったため戻せません");
+        else notes.push(t("Onboarding can't be restored because its earlier state could not be read"));
         break;
       default:
         break;
@@ -222,11 +227,11 @@ function revertMemberActions(
             ...("mute" in s.body ? { mute: !s.body.mute } : {}),
             ...("deaf" in s.body ? { deafen: !s.body.deaf } : {}),
           });
-        if ("channel_id" in s.body) notes.push(`${s.user} のボイス移動は戻せません`);
+        if ("channel_id" in s.body) notes.push(t("Moving {user} in voice can't be undone", { user: s.user }));
         break;
       }
       case "kick_member":
-        notes.push(`${s.user} のキックは戻せません（招待を送って再参加してもらう必要があります）`);
+        notes.push(t("Kicking {user} can't be undone (send them an invite to rejoin)", { user: s.user }));
         break;
       case "ban_member":
         actions.push({ action: "unban", user: s.userId });
@@ -299,25 +304,26 @@ function revertServerActions(
         if ("name" in s.body) actions.push({ action: "update_thread", thread: s.threadId, name: s.name });
         break;
       default:
-        notes.push(`「${s.op}」は元に戻せません`);
+        notes.push(t('"{op}" can\'t be undone', { op: s.op }));
     }
   });
   return { kind: "server_actions", input: actions, notes };
 }
 
 export function buildRevert(kind: string, plan: Plan, result: ApplyResult, before: unknown): Revert {
-  if (kind === "automation") return { kind, input: before, notes: ["実行済みの通知や作成済みの部屋は残ります。"] };
+  if (kind === "automation")
+    return { kind, input: before, notes: [t("Notices already sent and rooms already created stay.")] };
   if (kind === "staff") {
     if (plan.steps[0]?.op === "set_module_config") return { kind, input: before, notes: [] };
     return {
       kind,
       input: {},
-      notes: ["警告・メモはメンバー詳細から取り消してください。適用した制限は別途解除してください。"],
+      notes: [t("Revoke warnings and notes from the member's page. Lift any restrictions separately.")],
     };
   }
   if (kind === "security") {
     const config = plan.steps.some((s) => s.op === "set_module_config");
-    if (config) return { kind, input: before, notes: ["チャンネルと警告投稿は残ります。"] };
+    if (config) return { kind, input: before, notes: [t("The channel and its notice stay.")] };
     const channels = plan.steps.flatMap((s, i) => (s.op === "lockdown" && result.results[i]?.ok ? [s.channelId] : []));
     return { kind, input: channels.length ? { ...(before as object), channels } : {}, notes: [] };
   }
@@ -331,11 +337,15 @@ export function buildRevert(kind: string, plan: Plan, result: ApplyResult, befor
         input: [{ action: "delete_messages", channel: step.channelId, messageIds: [id] }],
         notes: [],
       };
-    return { kind, input: {}, notes: ["予約は配信一覧から停止できます。"] };
+    return { kind, input: {}, notes: [t("Scheduled posts can be stopped in the list of posts.")] };
   }
   if (kind === "ticket_assignment") return { kind, input: before, notes: [] };
   if (kind === "member_review")
-    return { kind, input: {}, notes: ["参加の判断は取り消せません。必要ならメンバーのロールを直接変更してください。"] };
+    return {
+      kind,
+      input: {},
+      notes: [t("Join decisions can't be undone. Change the member's roles directly if needed.")],
+    };
   if (kind === "module_config") {
     const prev = before as { module: string; config: TicketsConfig | null };
     if (prev.module === "community") return { kind, input: prev, notes: [] };

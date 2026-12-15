@@ -1,3 +1,4 @@
+import { type T } from "../../i18n";
 import { ArrowRight, Check, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -5,19 +6,17 @@ import type { Overview } from "../../api";
 import { Rows, useLabels } from "./Operations";
 import { sections, startSteps } from "./sections";
 
-function Features({ features, base, ja }: { features: Overview["features"]; base: string; ja: boolean }) {
+function Features({ features, base, t }: { features: Overview["features"]; base: string; t: T }) {
   const items = sections.filter(([key]) => key in features);
   const used = items.filter(([key]) => !!features[key]).length;
   return (
     <section className="mt-8">
       <div className="section-title">
-        <h2>{ja ? "機能" : "Features"}</h2>
-        <span className="text-[13px] text-muted">
-          {ja ? `${items.length}個中${used}個を使用中` : `${used} of ${items.length} in use`}
-        </span>
+        <h2>{t("Features")}</h2>
+        <span className="text-[13px] text-muted">{t("{used} of {items} in use", { used, items: items.length })}</span>
       </div>
       <div className="features">
-        {items.map(([key, name, en, Icon, about, aboutEn]) => {
+        {items.map(([key, name, Icon, about]) => {
           const value = features[key];
           const on = !!value;
           return (
@@ -26,21 +25,11 @@ function Features({ features, base, ja }: { features: Overview["features"]; base
                 <Icon size={16} strokeWidth={1.75} />
               </span>
               <span className="min-w-0">
-                <strong>{ja ? name : en}</strong>
-                <small>{ja ? about : aboutEn}</small>
+                <strong>{t(name)}</strong>
+                <small>{t(about)}</small>
               </span>
               <span className="status" data-tone={on ? "ok" : undefined}>
-                {typeof value === "number" && value
-                  ? ja
-                    ? value + "件"
-                    : value
-                  : on
-                    ? ja
-                      ? "オン"
-                      : "On"
-                    : ja
-                      ? "未設定"
-                      : "Off"}
+                {typeof value === "number" && value ? value.toLocaleString(t.lang) : on ? t("On") : t("Not set up")}
               </span>
             </Link>
           );
@@ -50,17 +39,7 @@ function Features({ features, base, ja }: { features: Overview["features"]; base
   );
 }
 
-function GettingStarted({
-  features,
-  base,
-  ja,
-  id,
-}: {
-  features: Overview["features"];
-  base: string;
-  ja: boolean;
-  id: string;
-}) {
+function GettingStarted({ features, base, t, id }: { features: Overview["features"]; base: string; t: T; id: string }) {
   const key = "cordpilot:start-hidden:" + id;
   const [hidden, hide] = useState(() => localStorage.getItem(key) === "1");
   const done = startSteps.filter(([k]) => !!features[k]).length;
@@ -70,17 +49,13 @@ function GettingStarted({
     <section className="start mt-8">
       <div className="start-head">
         <div>
-          <h2>{ja ? "はじめの設定" : "Getting started"}</h2>
-          <p>
-            {ja
-              ? `おすすめの順番です。${startSteps.length}個中${done}個が完了しています。`
-              : `Recommended order. ${done} of ${startSteps.length} done.`}
-          </p>
+          <h2>{t("Getting started")}</h2>
+          <p>{t("Recommended order. {done} of {startSteps} done.", { done, startSteps: startSteps.length })}</p>
         </div>
         <button
           type="button"
           className="icon-button"
-          aria-label={ja ? "非表示にする" : "Hide"}
+          aria-label={t("Hide")}
           onClick={() => {
             localStorage.setItem(key, "1");
             hide(true);
@@ -91,18 +66,18 @@ function GettingStarted({
       </div>
       <div className="start-progress" style={{ ["--done" as string]: done / startSteps.length }} />
       <ol>
-        {startSteps.map(([k, name, en, about, aboutEn]) => {
+        {startSteps.map(([k, name, about]) => {
           const on = !!features[k];
           return (
             <li key={k} data-done={on || undefined} data-next={k === next || undefined}>
               <span className="start-mark">{on && <Check size={13} strokeWidth={3} />}</span>
               <span className="min-w-0">
-                <strong>{ja ? name : en}</strong>
-                <small>{ja ? about : aboutEn}</small>
+                <strong>{t(name)}</strong>
+                <small>{t(about)}</small>
               </span>
               {!on && (
                 <Link className={k === next ? "start-go" : "link"} to={base + "/" + k}>
-                  {ja ? "設定する" : "Set up"}
+                  {t("Set up")}
                 </Link>
               )}
             </li>
@@ -114,13 +89,13 @@ function GettingStarted({
 }
 
 export function Summary({ data, base }: { data: Overview; base: string }) {
-  const { ja, label } = useLabels();
+  const { t, label } = useLabels();
   const { server, pending } = data;
   const recent = data.history.filter((row) => !pending.some((item) => item.id === row.id)).slice(0, 5);
   const stats: [string, number, string?][] = [
-    [ja ? "チャンネル" : "Channels", server.channels, base + "/server"],
-    [ja ? "ロール" : "Roles", server.roles, base + "/server"],
-    [ja ? "対応中のチケット" : "Open tickets", server.openTickets, base + "/tickets"],
+    [t("Channels"), server.channels, base + "/server"],
+    [t("Roles"), server.roles, base + "/server"],
+    [t("Open tickets"), server.openTickets, base + "/tickets"],
     [label("awaiting_approval"), pending.length, base + "/approvals"],
   ];
   return (
@@ -128,13 +103,9 @@ export function Summary({ data, base }: { data: Overview; base: string }) {
       {pending.length > 0 && (
         <section className="callout warn mb-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2>
-              {ja
-                ? `${pending.length}件の変更があなたの承認を待っています`
-                : `${pending.length} change${pending.length > 1 ? "s" : ""} waiting for your approval`}
-            </h2>
+            <h2>{t("Changes waiting for your approval: {pending}", { pending: pending.length })}</h2>
             <Link to={base + "/approvals"} className="inline-flex items-center gap-1.5 text-[13px] font-medium">
-              {ja ? "承認画面へ" : "Review"}
+              {t("Go to approvals")}
               <ArrowRight size={14} />
             </Link>
           </div>
@@ -149,14 +120,14 @@ export function Summary({ data, base }: { data: Overview; base: string }) {
           </Link>
         ))}
       </dl>
-      {data.features && <GettingStarted features={data.features} base={base} ja={ja} id={base.split("/")[2]!} />}
-      {data.features && <Features features={data.features} base={base} ja={ja} />}
-      {data.insights && <Trends stats={data.insights} base={base} ja={ja} />}
+      {data.features && <GettingStarted features={data.features} base={base} t={t} id={base.split("/")[2]!} />}
+      {data.features && <Features features={data.features} base={base} t={t} />}
+      {data.insights && <Trends stats={data.insights} base={base} t={t} />}
       <section className="mt-8">
         <div className="section-title">
-          <h2>{ja ? "最近の操作" : "Recent operations"}</h2>
+          <h2>{t("Recent operations")}</h2>
           <Link to={base + "/history"}>
-            {ja ? "すべて見る" : "View all"}
+            {t("View all")}
             <ArrowRight size={14} />
           </Link>
         </div>
@@ -166,34 +137,33 @@ export function Summary({ data, base }: { data: Overview; base: string }) {
   );
 }
 
-function Trends({ stats, base, ja }: { stats: NonNullable<Overview["insights"]>; base: string; ja: boolean }) {
+function Trends({ stats, base, t }: { stats: NonNullable<Overview["insights"]>; base: string; t: T }) {
   const { days, events, total, verified, issues, until } = stats;
   const sum = (key: "joins" | "leaves") => days.reduce((n, d) => n + d[key], 0);
   const max = Math.max(1, ...days.map((d) => d.size));
   const figures: [string, string | number][] = [
-    [ja ? "参加" : "Joins", days.length ? sum("joins") : "—"],
-    [ja ? "退出" : "Leaves", days.length ? sum("leaves") : "—"],
-    [ja ? "認証率" : "Verified", total ? Math.round((verified * 100) / total) + "%" : "—"],
-    [ja ? "セキュリティ検知" : "Detections", events],
+    [t("Joining"), days.length ? sum("joins") : "—"],
+    [t("Leaves"), days.length ? sum("leaves") : "—"],
+    [t("Verified"), total ? Math.round((verified * 100) / total) + "%" : "—"],
+    [t("Security detections"), events],
   ];
   return (
     <section className="mt-8">
       <div className="section-title">
-        <h2>{ja ? "直近7日間" : "Last 7 days"}</h2>
+        <h2>{t("Last 7 days")}</h2>
         <Link to={base + "/stats"}>
-          {ja ? "統計" : "Statistics"}
+          {t("Statistics")}
           <ArrowRight size={14} />
         </Link>
       </div>
       {until && (
         <p role="status" className="notice warn mb-4">
-          {ja ? "認証を強化しています。終了予定: " : "Extra verification is on until "}
-          {new Date(until).toLocaleString()}
+          {t("Extra verification is on until {time}", { time: new Date(until).toLocaleString(t.lang) })}
         </p>
       )}
       <div className="panel grid gap-8 p-6 md:grid-cols-[1.4fr_1fr]">
         <div>
-          <h3 className="text-[13px] text-muted">{ja ? "メンバー数" : "Members"}</h3>
+          <h3 className="text-[13px] text-muted">{t("Members")}</h3>
           {days.length ? (
             <div className="mt-4 grid h-32 grid-cols-7 items-end gap-2">
               {days.map((d) => (
@@ -212,9 +182,7 @@ function Trends({ stats, base, ja }: { stats: NonNullable<Overview["insights"]>;
             </div>
           ) : (
             <p className="mt-4 text-sm leading-6 text-muted">
-              {ja
-                ? "Botが1日1回メンバー数を記録します。最初の記録までお待ちください。"
-                : "The bot records member counts once a day. The first one will appear here."}
+              {t("The bot records member counts once a day. The first one will appear here.")}
             </p>
           )}
         </div>
@@ -231,7 +199,7 @@ function Trends({ stats, base, ja }: { stats: NonNullable<Overview["insights"]>;
         <p className="notice warn mt-4">
           {issues.join(" / ")}{" "}
           <Link className="link" to={base + "/security"}>
-            {ja ? "設定を確認" : "Check settings"}
+            {t("Check settings")}
           </Link>
         </p>
       )}

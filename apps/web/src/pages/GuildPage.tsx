@@ -4,8 +4,8 @@ import { ChevronRight, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { ApiError, guildApi, type Detail, type Overview } from "../api";
-import { useI18n } from "../i18n";
-import { OperationView, Pager, Rows, type Execute } from "./dashboard/Operations";
+import { useLabels, OperationView, Pager, Rows, type Execute } from "./dashboard/Operations";
+import { useI18n, type T } from "../i18n";
 import { Summary } from "./dashboard/Overview";
 import { ApprovalSettings } from "./dashboard/ApprovalSettings";
 import { sections, isEditor } from "./dashboard/sections";
@@ -31,10 +31,8 @@ function Server({ id, section }: { id: string; section: string }) {
   );
 }
 
-const backLabel = (section: string, ja: boolean) => {
-  const entry = sections.find(([key]) => key === section)!;
-  return ja ? `${entry[1]}に戻る` : `Back to ${entry[2]}`;
-};
+const backLabel = (section: string, t: T) =>
+  t("Back to {page}", { page: t(sections.find(([key]) => key === section)![1]) });
 const pageNumber = (value: string | null) => (value && /^[1-9]\d{0,4}$/.test(value) ? Number(value) : 1);
 
 function useOperations(id: string, section: string) {
@@ -147,11 +145,10 @@ function useOperations(id: string, section: string) {
 function Guild({ id, section }: { id: string; section: string }) {
   const state = useOperations(id, section);
   const { data, error, selected, busy } = state;
-  const { lang, t, operationLabel } = useI18n();
-  const ja = lang === "ja";
+  const { t, label } = useLabels();
   const base = "/dashboard/" + id;
   const entry = sections.find(([key]) => key === section)!;
-  const title = entry[ja ? 1 : 2];
+  const title = t(entry[1]);
   const { data: guilds } = useServers();
   const guild = guilds?.find((g) => g.id === id) ?? (data && { id, name: data.server.name });
   if (error === 401)
@@ -173,18 +170,18 @@ function Guild({ id, section }: { id: string; section: string }) {
         lead={
           overview && data ? (
             <Link to={base + "/settings"} className="inline-flex items-center gap-1.5 hover:text-text">
-              {operationLabel("approval_mode")}: {operationLabel(data.mode)}
+              {label("approval_mode")}: {label(data.mode)}
               <ChevronRight size={14} />
             </Link>
           ) : (
-            entry[ja ? 4 : 5]
+            t(entry[3])
           )
         }
       >
         <button
           className="icon-button"
-          title={ja ? "最新の状態に更新" : "Refresh"}
-          aria-label={ja ? "最新の状態に更新" : "Refresh"}
+          title={t("Refresh")}
+          aria-label={t("Refresh")}
           disabled={busy || (!error && state.refreshing)}
           data-refresh
           onClick={() => state.reload()}
@@ -196,15 +193,15 @@ function Guild({ id, section }: { id: string; section: string }) {
         <div role="alert" className="notice danger">
           <p>
             {error === 429
-              ? t("common.rateLimit")
+              ? t("Too many requests. Try again in a minute.")
               : error === 403
-                ? ja
-                  ? "このサーバーを管理する権限が確認できませんでした。Discordで「サーバー管理」権限があるか確認してください。"
-                  : "We couldn't confirm that you can manage this server. Check that you have Manage Server in Discord."
-                : t("common.error")}
+                ? t(
+                    "We couldn't confirm that you can manage this server. Check that you have Manage Server in Discord.",
+                  )
+                : t("Could not load this. Please try again later.")}
           </p>
           <Link className="font-medium underline" to={selected ? location.pathname : "/dashboard"}>
-            {selected ? title : t("dash.servers")}
+            {selected ? title : t("Servers")}
           </Link>
         </div>
       ) : (
@@ -235,7 +232,7 @@ function Section({
   base: string;
 }) {
   const { selected, page, part, go, detail, busy, execute } = state;
-  const { lang } = useI18n();
+  const { t } = useI18n();
   const client = guildApi(id);
   if (selected)
     return detail?.id === selected ? (
@@ -245,7 +242,7 @@ function Section({
         execute={execute}
         busy={busy || state.refreshing}
         close={() => go("")}
-        back={backLabel(section, lang === "ja")}
+        back={backLabel(section, t)}
         page={part}
         change={(n) => go(selected, page, n)}
       />

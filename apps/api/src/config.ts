@@ -1,3 +1,4 @@
+import { t } from "@cordpilot/core";
 import { fileURLToPath } from "node:url";
 
 export interface Config {
@@ -12,7 +13,7 @@ export interface Config {
 export function loadConfig(env = process.env): Config {
   const required = (name: string) => {
     const v = env[name];
-    if (!v) throw new Error(`${name} が設定されていません`);
+    if (!v) throw new Error(t("{name} is not set", { name }));
     return v;
   };
   return {

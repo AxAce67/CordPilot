@@ -15,7 +15,7 @@ function read(file: File) {
   });
 }
 
-function Files({ value, patch, ja }: Editor) {
+function Files({ value, patch, t }: Editor) {
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
   const files = value.files ?? [];
@@ -39,7 +39,7 @@ function Files({ value, patch, ja }: Editor) {
   return (
     <div>
       <label>
-        {ja ? "添付ファイル" : "Attachments"} · 8 MiB
+        {t("Attachments")} · 8 MiB
         <input
           type="file"
           multiple
@@ -54,41 +54,37 @@ function Files({ value, patch, ja }: Editor) {
         <div className="line justify-between" key={i}>
           {f.name}
           <button type="button" disabled={busy} onClick={() => patch({ files: files.filter((_, j) => j !== i) })}>
-            {ja ? "外す" : "Remove"}
+            {t("Remove")}
           </button>
         </div>
       ))}
-      {error && (
-        <p role="alert">
-          {ja ? "読み込み失敗。合計8 MiB、10件までです。" : "Could not load files. Limit 10 files, 8 MiB total."}
-        </p>
-      )}
+      {error && <p role="alert">{t("Could not load files. Limit 10 files, 8 MiB total.")}</p>}
     </div>
   );
 }
 
 type Composer = Editor & { remember: (member: { id: string; username: string }) => void };
 function Blocks(props: Composer) {
-  const { value, patch, ja } = props;
+  const { value, patch, t } = props;
   const list = value.sections!;
   return (
     <div className="space-y-3">
       <label>
-        {ja ? "アクセント色" : "Accent"}{" "}
+        {t("Accent")}{" "}
         <input type="color" value={value.accent ?? "#808080"} onChange={(e) => patch({ accent: e.target.value })} />
       </label>
       {list.map((s, i) => (
         <div key={i}>
           <MessageText
             extra={(insert) => <Insert {...props} insert={insert} />}
-            label={(ja ? "テキスト " : "Text ") + (i + 1)}
+            label={t("Text {n}", { n: i + 1 })}
             value={s}
             limit={4000}
             change={(text) => patch({ sections: list.map((v, j) => (i === j ? text : v)) })}
           />
           {list.length > 1 && (
             <Order
-              ja={ja}
+              t={t}
               index={i}
               count={list.length}
               move={(d) => patch({ sections: order(list, i, d) })}
@@ -103,13 +99,13 @@ function Blocks(props: Composer) {
         disabled={list.length >= 8}
         onClick={() => patch({ sections: [...list, ""] })}
       >
-        {ja ? "区切りとテキストを追加" : "Add divider & text"}
+        {t("Add divider & text")}
       </Button>
     </div>
   );
 }
 
-function Delivery({ value: v, patch, ja }: Editor) {
+function Delivery({ value: v, patch, t }: Editor) {
   const sender = v.sender;
   const interactive = v.controls?.some((c) => c.type !== "link");
   return (
@@ -117,12 +113,8 @@ function Delivery({ value: v, patch, ja }: Editor) {
       <label className="check">
         <input type="checkbox" checked={!!v.mentions} onChange={(e) => patch({ mentions: e.target.checked })} />
         <span>
-          {ja ? "メンション通知を送る" : "Send mention notifications"}
-          <small>
-            {ja
-              ? "オフの場合、@everyone やロールへのメンションは表示だけで通知されません。"
-              : "When off, mentions render but nobody is notified."}
-          </small>
+          {t("Send mention notifications")}
+          <small>{t("When off, mentions render but nobody is notified.")}</small>
         </span>
       </label>
       <label className="check">
@@ -133,22 +125,14 @@ function Delivery({ value: v, patch, ja }: Editor) {
           onChange={(e) => patch({ sender: e.target.checked ? { username: "" } : undefined })}
         />
         <span>
-          {ja ? "送信者の名前とアイコンを変える" : "Custom sender name and icon"}
-          <small>
-            {interactive
-              ? ja
-                ? "ボタンやメニューがあるメッセージでは使えません。"
-                : "Not available with buttons or menus."
-              : ja
-                ? "Webhook経由で送信します。"
-                : "Sent through a webhook."}
-          </small>
+          {t("Custom sender name and icon")}
+          <small>{interactive ? t("Not available with buttons or menus.") : t("Sent through a webhook.")}</small>
         </span>
       </label>
       {sender && (
         <div className="grid grid-cols-2 gap-3">
           <label>
-            {ja ? "送信者名" : "Name"}
+            {t("Sender name")}
             <input
               maxLength={80}
               value={sender.username}
@@ -156,7 +140,7 @@ function Delivery({ value: v, patch, ja }: Editor) {
             />
           </label>
           <label>
-            {ja ? "アイコン画像のURL" : "Avatar URL"}
+            {t("Avatar URL")}
             <input
               type="url"
               placeholder="https://"
@@ -182,14 +166,14 @@ function Delivery({ value: v, patch, ja }: Editor) {
               }
             />
             <span>
-              {ja ? "日時を指定して送る" : "Schedule delivery"}
-              <small>{ja ? "毎日・毎週の繰り返しもできます。" : "Can repeat daily or weekly."}</small>
+              {t("Schedule delivery")}
+              <small>{t("Can repeat daily or weekly.")}</small>
             </span>
           </label>
           {v.at && (
             <div className="grid grid-cols-2 gap-3">
               <label>
-                {ja ? "送信日時" : "Send at"}{" "}
+                {t("Send at")}{" "}
                 <small className="inline text-muted">{Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
                 <input
                   type="datetime-local"
@@ -200,14 +184,14 @@ function Delivery({ value: v, patch, ja }: Editor) {
                 />
               </label>
               <label>
-                {ja ? "繰り返し" : "Repeat"}
+                {t("Repeat")}
                 <select
                   value={v.repeat ?? ""}
                   onChange={(e) => patch({ repeat: (e.target.value || undefined) as Publication["repeat"] })}
                 >
-                  <option value="">{ja ? "一度だけ" : "Once"}</option>
-                  <option value="daily">{ja ? "毎日" : "Daily"}</option>
-                  <option value="weekly">{ja ? "毎週" : "Weekly"}</option>
+                  <option value="">{t("Once")}</option>
+                  <option value="daily">{t("Daily")}</option>
+                  <option value="weekly">{t("Weekly")}</option>
                 </select>
               </label>
             </div>
@@ -218,24 +202,24 @@ function Delivery({ value: v, patch, ja }: Editor) {
   );
 }
 
-function Format({ value: v, patch, ja }: Editor) {
+function Format({ value: v, patch, t }: Editor) {
   const joined = v.sections?.join("\n\n") ?? "";
   const formats = [
     {
       v2: false,
-      label: ja ? "通常メッセージ" : "Message",
-      note: ja ? "本文・Embed・添付ファイル" : "Text, embeds and files",
+      label: t("Plain message"),
+      note: t("Text, embeds and files"),
       blocked: joined.length > 2000,
     },
     {
       v2: true,
-      label: ja ? "テキストブロック" : "Text blocks",
-      note: ja ? "区切り線で分けた長文（V2）" : "Long text with dividers (V2)",
+      label: t("Text blocks"),
+      note: t("Long text with dividers (V2)"),
       blocked: !!(v.embeds?.length || v.files?.length),
     },
   ];
   return (
-    <div className="format-choice" role="radiogroup" aria-label={ja ? "形式" : "Format"}>
+    <div className="format-choice" role="radiogroup" aria-label={t("Format")}>
       {formats.map((f) => (
         <button
           key={f.label}
@@ -261,33 +245,27 @@ function Format({ value: v, patch, ja }: Editor) {
 }
 
 export function Compose(props: Composer) {
-  const { value: v, patch, ja, data } = props;
+  const { value: v, patch, t, data } = props;
   return (
     <>
       <section className="compose-section">
-        <h2>{ja ? "送信先と形式" : "Destination & format"}</h2>
+        <h2>{t("Destination & format")}</h2>
         <fieldset disabled={!!v.edit}>
           <label>
-            {ja ? "送信先チャンネル" : "Channel"}
-            <ChannelPicker
-              announcement
-              data={data}
-              ja={ja}
-              value={v.channel}
-              change={(channel) => patch({ channel })}
-            />
+            {t("Channel")}
+            <ChannelPicker announcement data={data} t={t} value={v.channel} change={(channel) => patch({ channel })} />
           </label>
         </fieldset>
         <Format {...props} />
       </section>
       <section className="compose-section">
-        <h2>{ja ? "内容" : "Content"}</h2>
+        <h2>{t("Content")}</h2>
         {v.sections ? (
           <Blocks {...props} />
         ) : (
           <>
             <MessageText
-              label={ja ? "本文" : "Message"}
+              label={t("Message")}
               limit={2000}
               value={v.content ?? ""}
               change={(content) => patch({ content })}
@@ -299,11 +277,11 @@ export function Compose(props: Composer) {
         )}
       </section>
       <section className="compose-section">
-        <h2>{ja ? "ボタン・メニュー" : "Buttons & menus"}</h2>
+        <h2>{t("Buttons & menus")}</h2>
         <Controls {...props} />
       </section>
       <section className="compose-section">
-        <h2>{ja ? "送り方" : "Delivery"}</h2>
+        <h2>{t("When to send")}</h2>
         <Delivery {...props} />
       </section>
     </>

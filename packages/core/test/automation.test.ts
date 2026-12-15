@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
-import { automation, initial, reviewJoin, type Automation } from "../src/automation/schema";
+import { automation, initial as defaults, reviewJoin, type Automation } from "../src/automation/schema";
+
+const initial = defaults();
 import { automationPlan } from "../src/automation/config";
 import { backupSlot } from "../src/automation/backups";
 import { needsApproval, type Snapshot, type Ctx } from "../src";
@@ -73,6 +75,6 @@ it("refuses the same lobby twice and mentioning everyone", async () => {
     config: { ...initial, voiceOn: true, lobbies: [lobby, lobby], events: notices },
   });
   const issues = plan.issues.map((i) => i.message).join();
-  expect(issues).toContain("Duplicate lobby");
-  expect(issues).toContain("@everyone is not allowed");
+  expect(issues).toContain("入口のVCが重複しています");
+  expect(issues).toContain("@everyoneは指定できません");
 });

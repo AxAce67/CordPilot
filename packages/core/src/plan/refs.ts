@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { normalizeChannelName } from "./channels";
 import type { PlanContext } from "./context";
 import type { ChannelRef, RoleRef, Step } from "./types";
@@ -12,10 +13,11 @@ export function resolveRole(ctx: PlanContext, ref: string, label: string): RoleR
   }
   const role = ctx.unique(
     snap.roles.filter((r) => r.name === ref),
-    `${label}: ロール「${ref}」`,
+    t('{label}: role "{ref}"', { label, ref }),
   );
   if (role) return { kind: "role", id: role.id };
-  if (role === undefined) ctx.error(`${label}: ロール「${ref}」が存在せず、specでも定義されていません`);
+  if (role === undefined)
+    ctx.error(t('{label}: the role "{ref}" does not exist and is not defined in the spec', { label, ref }));
   return undefined;
 }
 
@@ -30,7 +32,7 @@ export function resolveChannel(
   const byId = ctx.snap.channels.find((c) => c.id === ref);
   if (byId) {
     if (fits(byId.type)) return { kind: "existing", id: byId.id };
-    ctx.error(`${label}: 「${byId.name}」はこの設定に使えない種類のチャンネルです`);
+    ctx.error(t('{label}: the type of channel of "{name}" can\'t be used here', { label, name: byId.name }));
     return undefined;
   }
   const matches = [
@@ -43,7 +45,7 @@ export function resolveChannel(
         : [],
     ),
   ];
-  const found = ctx.unique(matches, `${label}「${ref}」`);
-  if (found === undefined) ctx.error(`${label}: チャンネル「${ref}」が見つかりません`);
+  const found = ctx.unique(matches, t('{label} "{ref}"', { label, ref }));
+  if (found === undefined) ctx.error(t('{label}: the channel "{ref}" was not found', { label, ref }));
   return found?.ref;
 }

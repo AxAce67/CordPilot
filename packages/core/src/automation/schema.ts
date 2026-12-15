@@ -1,3 +1,4 @@
+import { currentLang, LANGS, t } from "../i18n";
 import { z } from "zod";
 const id = z.string().regex(/^\d{17,20}$/);
 const text = (n: number) =>
@@ -92,7 +93,7 @@ export const automation = z
         .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/)
         .optional(),
       color,
-      language: z.enum(["ja", "en"]),
+      language: z.enum(LANGS),
       denied: text(250),
       waiting: text(250),
     }),
@@ -103,22 +104,22 @@ export const automation = z
   .strict();
 export type Automation = z.infer<typeof automation>;
 export type Rule = Automation["rules"][number];
-export const initial: Automation = {
+export const initial = (): Automation => ({
   schedule: "off",
   keep: 7,
   rules: [],
   commands: [],
   lobbies: [],
   profile: {
-    language: "ja",
+    language: currentLang(),
     color: "#555555",
-    denied: "権限がありません。",
-    waiting: "しばらく待ってからお試しください。",
+    denied: t("You don't have permission."),
+    waiting: t("Please wait a moment and try again."),
   },
   workflowsOn: false,
   commandsOn: false,
   voiceOn: false,
-};
+});
 export const automationChange = z.object({ config: automation, previous: automation });
 export function matchesAge(hours: number, age: number) {
   return hours === 0 || age < hours * 3600000;

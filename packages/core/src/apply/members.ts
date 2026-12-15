@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Routes } from "discord-api-types/v10";
 import type { Handlers } from "./context";
 
@@ -41,6 +42,6 @@ export const memberSteps: Handlers<
       reason: why,
       body: { days: step.days, ...(step.roles.length ? { include_roles: step.roles } : {}), compute_prune_count: true },
     })) as { pruned: number | null };
-    return { output: `${res.pruned ?? step.count}人を整理しました` };
+    return { output: t("Members pruned: {count}", { count: res.pruned ?? step.count }) };
   },
 };

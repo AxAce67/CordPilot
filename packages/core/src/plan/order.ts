@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { compareRoles } from "../snapshot";
 import type { PlanContext } from "./context";
 import type { RoleRef, Step } from "./types";
@@ -49,7 +50,12 @@ export function planRoleOrder(ctx: PlanContext, declared: RoleRef[]): Step | und
   for (const role of moved) {
     const who = ctx.whoCannotManage(role);
     if (who) {
-      ctx.error(`ロール「${role.name}」は${who}の最上位ロール以上の位置にあるため並び替えできません`);
+      ctx.error(
+        t('The role "{name}" is at or above the highest role of {who}, so it can\'t be moved', {
+          name: role.name,
+          who,
+        }),
+      );
       return undefined;
     }
   }

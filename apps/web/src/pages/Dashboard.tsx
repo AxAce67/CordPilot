@@ -20,8 +20,8 @@ export function Dashboard() {
 }
 
 function Servers() {
-  const { t, lang } = useI18n();
-  const ja = lang === "ja";
+  const { t } = useI18n();
+
   const config = useConfig();
   const { data: guilds, error } = useServers();
   const [query, search] = useState("");
@@ -31,11 +31,11 @@ function Servers() {
     : [];
   return (
     <>
-      <PageHeader title={ja ? "サーバーを選ぶ" : "Choose a server"} lead={t("dash.servers.lead")}>
+      <PageHeader title={t("Choose a server")} lead={t("Servers where CordPilot is installed and you can manage.")}>
         {config && (
           <a href={inviteUrl(config.discordClientId)} className={buttonClass("secondary")}>
             <Plus size={15} />
-            {t("nav.invite")}
+            {t("Add to Discord")}
           </a>
         )}
       </PageHeader>
@@ -45,8 +45,8 @@ function Servers() {
             <Search size={15} />
             <input
               type="search"
-              aria-label={ja ? "検索" : "Search"}
-              placeholder={ja ? "サーバーを検索" : "Find a server"}
+              aria-label={t("Search")}
+              placeholder={t("Find a server")}
               value={query}
               onChange={(e) => search(e.target.value)}
             />
@@ -65,17 +65,13 @@ function Servers() {
         ) : (
           <div className="empty panel">
             {error ? (
-              t("common.error")
+              t("Could not load this. Please try again later.")
             ) : !guilds ? (
               <Pending />
             ) : guilds.length ? (
-              ja ? (
-                "一致するサーバーはありません"
-              ) : (
-                "No matching servers"
-              )
+              t("No matching servers")
             ) : (
-              t("dash.servers.empty")
+              t("No servers you can manage yet. Add the bot first.")
             )}
           </div>
         )}
@@ -83,13 +79,15 @@ function Servers() {
       {config && (
         <section className="panel mt-12 p-6">
           <div className="section-title">
-            <h2>{t("dash.connect.title")}</h2>
+            <h2>{t("Connect your AI")}</h2>
             <Link to="/docs">
-              {t("nav.docs")}
+              {t("Docs")}
               <ArrowUpRight size={14} />
             </Link>
           </div>
-          <p className="mb-4 text-sm leading-6 text-muted">{t("dash.connect.lead")}</p>
+          <p className="mb-4 text-sm leading-6 text-muted">
+            {t("Register this in your AI client. The first time, your browser asks you to sign in and allow access.")}
+          </p>
           <div className="switcher mb-3">
             {["Claude Code", "Codex"].map((name, i) => (
               <button key={name} aria-pressed={codex === !!i} onClick={() => setCodex(!!i)}>
@@ -102,8 +100,8 @@ function Servers() {
             code={
               (codex ? "codex mcp add cordpilot --url " : "claude mcp add --transport http cordpilot ") + config.mcpUrl
             }
-            copy={t("dash.copy")}
-            copied={t("dash.copied")}
+            copy={t("Copy")}
+            copied={t("Copied")}
           />
         </section>
       )}

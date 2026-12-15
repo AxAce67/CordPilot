@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { stableStringify } from "../util";
 import { createHash } from "node:crypto";
 import { PermissionFlagsBits as P } from "discord-api-types/v10";
@@ -20,13 +21,13 @@ function roleIds(button: Control) {
 export async function validatePost(ctx: Ctx, snap: AccessSnapshot, v: Publication) {
   const check = new PlanContext(snap);
   const channel = snap.channels.find((c) => c.id === v.channel && [0, 5].includes(c.type));
-  if (!channel) check.error("送信先が見つかりません");
+  if (!channel) check.error(t("The destination was not found"));
   let flags: bigint = P.SendMessages;
   if (v.embeds?.length) flags |= P.EmbedLinks;
   if (v.files?.length) flags |= P.AttachFiles;
   if (v.mentions) flags |= P.MentionEveryone;
   if (v.sender) flags |= P.ManageWebhooks;
-  if (channel && !canUseChannel(snap, channel.id, flags)) check.error("送信先での権限が不足しています");
+  if (channel && !canUseChannel(snap, channel.id, flags)) check.error(t("Permissions are missing in the destination"));
   const controls = v.controls ?? [];
   const ids = controls.flatMap(roleIds);
   if (ids.length) {
@@ -37,7 +38,8 @@ export async function validatePost(ctx: Ctx, snap: AccessSnapshot, v: Publicatio
       staff.add(gate.verified);
       if (gate.pending) staff.add(gate.pending);
     }
-    for (const id of ids) if (staff.has(id) || !canAssign(check, id)) check.error("付与できないロール " + id);
+    for (const id of ids)
+      if (staff.has(id) || !canAssign(check, id)) check.error(t("This role can't be given: {role}", { role: id }));
   }
   if (controls.some((c) => c.type === "ticket")) {
     const config = (await getModuleConfig(ctx, snap.guild.id, TICKET_MODULE)) as TicketsConfig | null;
@@ -46,7 +48,7 @@ export async function validatePost(ctx: Ctx, snap: AccessSnapshot, v: Publicatio
         c.type === "ticket" &&
         (!config?.enabled || !config.panels.some((p) => p.key === c.panel && p.types.includes(c.ticket)))
       )
-        check.error("受付の設定を確認してください");
+        check.error(t("Check the ticket settings"));
   }
   return check.issues;
 }
@@ -56,14 +58,17 @@ export async function publicationPlan(ctx: Ctx, actor: Actor, snap: AccessSnapsh
   const guildId = snap.guild.id;
   const issues = await validatePost(ctx, snap, input);
   if (input.at && Date.parse(input.at) <= Date.now())
-    issues.push({ level: "error", message: "予約日時を過ぎています" });
+    issues.push({ level: "error", message: t("The scheduled time has passed") });
   if (input.at && !actor.userId)
-    issues.push({ level: "warning", message: "予約投稿は、このMCPサーバーかAPIサーバーが起動している間に送られます" });
+    issues.push({
+      level: "warning",
+      message: t("Scheduled posts are sent while this MCP server or the API server is running"),
+    });
   let before: Publication | null = null;
   if (input.edit) {
     const old = await ownedPost(ctx, actor, guildId, input.edit);
     if (old.sender || old.channel !== input.channel || !!old.sections !== !!input.sections)
-      issues.push({ level: "error", message: "投稿先・形式・送信者は変更できません" });
+      issues.push({ level: "error", message: t("The channel, format and sender can't be changed") });
     before = { ...old, edit: input.edit, at: undefined, repeat: undefined };
   }
   const files = input.files?.map((f) => ({

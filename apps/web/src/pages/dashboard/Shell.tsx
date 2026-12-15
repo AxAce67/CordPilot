@@ -1,6 +1,6 @@
 import { SessionReads, sessionReads, useAccount } from "./reads";
 import { Sidebar } from "./Navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Navigate, Outlet } from "react-router";
 import { api, type Guild } from "../../api";
 import { useI18n } from "../../i18n";
@@ -27,7 +27,10 @@ export function Shell({
   pending?: number;
 }) {
   const { data: me, error: accountError } = useAccount();
-  const { t } = useI18n();
+  const { t, adopt } = useI18n();
+  useEffect(() => {
+    if (me) adopt(me.lang);
+  }, [me]);
   const [error, setError] = useState(false);
   const logout = () =>
     api.auth.signOut().then(
@@ -36,14 +39,14 @@ export function Shell({
     );
   if (accountError === 401)
     return <Navigate to={"/login?next=" + encodeURIComponent(location.pathname + location.search)} replace />;
-  if (accountError) return <div className="p-10 text-muted">{t("common.error")}</div>;
+  if (accountError) return <div className="p-10 text-muted">{t("Could not load this. Please try again later.")}</div>;
   return (
     <div className="console">
       <Sidebar guild={guild} active={section} pending={pending} me={me} logout={logout} />
       <main className="workspace-main">
         {error && (
           <p role="alert" className="notice danger mb-4">
-            {t("common.error")}
+            {t("Could not load this. Please try again later.")}
           </p>
         )}
         {children}

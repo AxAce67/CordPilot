@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { REST } from "@discordjs/rest";
 import type { Plan, Step } from "../plan";
 import { safeFailure } from "../util";
@@ -37,7 +38,7 @@ export async function applyPlan(rest: REST, plan: Plan, opts: ApplyOptions = {})
     try {
       await opts.onProgress?.(results);
     } catch {
-      return { ok: false, results, error: "進捗の保存に失敗したため処理を停止しました" };
+      return { ok: false, results, error: t("Stopped because the progress could not be saved") };
     }
   }
   return { ok: true, results };

@@ -77,6 +77,6 @@ function checkBotPermissions(ctx: PlanContext, steps: Step[]) {
       ((s.op === "create_channel" || s.op === "update_channel") && s.overwrites),
   );
   const touchesChannels = steps.some((s) => s.op.endsWith("_channel") || s.op === "reorder_channels");
-  if (touchesRoles) ctx.requirePermission(PermissionFlagsBits.ManageRoles, "ロールの管理 (ManageRoles)");
-  if (touchesChannels) ctx.requirePermission(PermissionFlagsBits.ManageChannels, "チャンネルの管理 (ManageChannels)");
+  if (touchesRoles) ctx.requirePermission(PermissionFlagsBits.ManageRoles, "Manage Roles (ManageRoles)");
+  if (touchesChannels) ctx.requirePermission(PermissionFlagsBits.ManageChannels, "Manage Channels (ManageChannels)");
 }

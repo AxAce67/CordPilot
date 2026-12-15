@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { inBackground } from "../background";
 import { deliveries, operations, posts } from "@cordpilot/db";
 import { Routes, type APIWebhook } from "discord-api-types/v10";
@@ -73,7 +74,7 @@ async function dispatch(ctx: Ctx, op: Operation, at: Date) {
       .update(deliveries)
       .set(nextAt ? { state: "queued", nextAt, updatedAt: new Date() } : { state: "failed", updatedAt: new Date() })
       .where(where);
-    throw new Error("配信を完了できませんでした。権限と投稿先を確認してください。");
+    throw new Error(t("Could not deliver this. Check the permissions and the channel."));
   }
 }
 
@@ -87,7 +88,7 @@ export async function publish(ctx: Ctx, op: Operation) {
     nextAt,
     state: v.at ? "queued" : "sending",
   });
-  if (v.at) return { output: "予約済み " + v.at };
+  if (v.at) return { output: t("Scheduled {time}", { time: v.at }) };
   return dispatch(ctx, op, nextAt);
 }
 
@@ -123,7 +124,7 @@ export function runDeliveries(ctx: Ctx, log: (message: string) => void) {
   const tick = () =>
     inBackground(
       deliverDue(ctx)
-        .catch(() => log("配信キューの処理に失敗しました"))
+        .catch(() => log(t("The delivery queue failed")))
         .finally(() => setTimeout(tick, 15000).unref()),
     );
   tick();

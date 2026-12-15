@@ -1,3 +1,4 @@
+import type { Lang } from "../../../packages/core/src/i18n/languages";
 import type { Publication } from "../../../packages/core/src/messages/schema";
 import type { StatusReport } from "../../api/src/status";
 import type { TicketsConfigInput } from "../../../packages/core/src/modules/tickets";
@@ -41,6 +42,7 @@ export interface Me {
   name: string;
   image: string | null;
   discordId: string;
+  lang: Lang | null;
 }
 
 export interface Guild {
@@ -76,6 +78,7 @@ export const api = {
   oauthClient: (clientId: string) =>
     request<OAuthClientInfo>(`/api/public/oauth-client?client_id=${encodeURIComponent(clientId)}`),
   me: () => request<Me>("/api/v1/me"),
+  saveLang: (lang: Lang) => request("/api/v1/me/language", { ...post({ lang }), method: "PUT" }),
   guilds: () => request<Guild[]>("/api/v1/guilds"),
   apps: () => request<ConnectedApp[]>("/api/v1/apps"),
   revokeApp: (id: string) => request("/api/v1/apps/" + encodeURIComponent(id) + "/revoke", post()),

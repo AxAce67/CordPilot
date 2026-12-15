@@ -1,3 +1,4 @@
+import { t, type Key } from "../i18n";
 import { PermissionFlagsBits } from "discord-api-types/v10";
 import { z } from "zod";
 import { has } from "../permissions";
@@ -94,17 +95,17 @@ export interface TargetMember {
   banned: boolean;
 }
 
-const REQUIRED: Record<Exclude<MemberAction["action"], "prune">, [bigint, string]> = {
-  add_roles: [PermissionFlagsBits.ManageRoles, "ロールの管理 (ManageRoles)"],
-  remove_roles: [PermissionFlagsBits.ManageRoles, "ロールの管理 (ManageRoles)"],
-  set_nickname: [PermissionFlagsBits.ManageNicknames, "ニックネームの管理 (ManageNicknames)"],
-  timeout: [PermissionFlagsBits.ModerateMembers, "メンバーをタイムアウト (ModerateMembers)"],
-  remove_timeout: [PermissionFlagsBits.ModerateMembers, "メンバーをタイムアウト (ModerateMembers)"],
-  kick: [PermissionFlagsBits.KickMembers, "メンバーをキック (KickMembers)"],
-  ban: [PermissionFlagsBits.BanMembers, "メンバーをBAN (BanMembers)"],
-  unban: [PermissionFlagsBits.BanMembers, "メンバーをBAN (BanMembers)"],
-  voice: [PermissionFlagsBits.MuteMembers, "メンバーをミュート (MuteMembers)"],
-  move_voice: [PermissionFlagsBits.MoveMembers, "メンバーを移動 (MoveMembers)"],
+const REQUIRED: Record<Exclude<MemberAction["action"], "prune">, [bigint, Key]> = {
+  add_roles: [PermissionFlagsBits.ManageRoles, "Manage Roles (ManageRoles)"],
+  remove_roles: [PermissionFlagsBits.ManageRoles, "Manage Roles (ManageRoles)"],
+  set_nickname: [PermissionFlagsBits.ManageNicknames, "Manage Nicknames (ManageNicknames)"],
+  timeout: [PermissionFlagsBits.ModerateMembers, "Timeout Members (ModerateMembers)"],
+  remove_timeout: [PermissionFlagsBits.ModerateMembers, "Timeout Members (ModerateMembers)"],
+  kick: [PermissionFlagsBits.KickMembers, "Kick Members (KickMembers)"],
+  ban: [PermissionFlagsBits.BanMembers, "Ban Members (BanMembers)"],
+  unban: [PermissionFlagsBits.BanMembers, "Ban Members (BanMembers)"],
+  voice: [PermissionFlagsBits.MuteMembers, "Mute Members (MuteMembers)"],
+  move_voice: [PermissionFlagsBits.MoveMembers, "Move Members (MoveMembers)"],
 };
 
 export function buildMemberPlan(
@@ -115,67 +116,76 @@ export function buildMemberPlan(
 ): Plan {
   const ctx = new PlanContext(snap);
   const steps: Step[] = [];
-  const required = new Map<bigint, string>();
+  const required = new Map<bigint, Key>();
 
   for (const a of actions) {
     if (a.action === "prune") {
-      required.set(PermissionFlagsBits.KickMembers, "メンバーをキック (KickMembers)");
+      required.set(PermissionFlagsBits.KickMembers, "Kick Members (KickMembers)");
       const roles = a.includeRoles.flatMap((ref) => {
         const role = snap.roles.find((r) => r.id === ref || r.name === ref);
-        if (!role) ctx.error(`ロール「${ref}」が見つかりません`);
+        if (!role) ctx.error(t('The role "{ref}" was not found', { ref }));
         return role ? [role.id] : [];
       });
       const count = pruneCounts.get(a.days) ?? 0;
-      if (count === 0) ctx.warn(`${a.days}日以上アクティブでないメンバーはいないためスキップします`);
+      if (count === 0)
+        ctx.warn(t("Nobody has been inactive for {days} days or more, so this is skipped", { days: a.days }));
       else steps.push({ op: "prune_members", days: a.days, roles, count, reason: a.reason });
       continue;
     }
     if (!a.user) {
-      ctx.error("user か select のどちらかを指定してください");
+      ctx.error(t("Set either user or select"));
       continue;
     }
-    const t = targets.get(a.user)!;
-    const user = `${t.username} (${t.userId})`;
+    const target = targets.get(a.user)!;
+    const user = `${target.username} (${target.userId})`;
     const reason = a.reason;
     required.set(...REQUIRED[a.action as keyof typeof REQUIRED]);
     if (a.action === "voice" && a.deafen !== undefined)
-      required.set(PermissionFlagsBits.DeafenMembers, "メンバーのスピーカーをミュート (DeafenMembers)");
+      required.set(PermissionFlagsBits.DeafenMembers, "Deafen Members (DeafenMembers)");
 
     if (a.action === "unban") {
-      if (!t.banned) ctx.warn(`${user}はBANされていないためスキップします`);
-      else steps.push({ op: "unban_member", userId: t.userId, user, reason });
+      if (!target.banned) ctx.warn(t("{user} is not banned, so this is skipped", { user }));
+      else steps.push({ op: "unban_member", userId: target.userId, user, reason });
       continue;
     }
-    if (!t.member) {
+    if (!target.member) {
       if (a.action === "ban")
         steps.push({
           op: "ban_member",
-          userId: t.userId,
+          userId: target.userId,
           user,
           deleteMessageSeconds: a.deleteMessageHours * 3600,
           reason,
         });
-      else ctx.error(`${user}はこのサーバーのメンバーではありません`);
+      else ctx.error(t("{user} is not a member of this server", { user }));
       continue;
     }
-    const m = t.member;
+    const m = target.member;
 
     if (a.action === "add_roles" || a.action === "remove_roles") {
       for (const ref of a.roles) {
         const byId = snap.roles.filter((r) => r.id === ref);
-        const role = ctx.unique(byId.length ? byId : snap.roles.filter((r) => r.name === ref), `ロール「${ref}」`);
-        if (role === undefined) ctx.error(`ロール「${ref}」が見つかりません`);
+        const role = ctx.unique(
+          byId.length ? byId : snap.roles.filter((r) => r.name === ref),
+          t('Role "{ref}"', { ref }),
+        );
+        if (role === undefined) ctx.error(t('The role "{ref}" was not found', { ref }));
         if (!role) continue;
         const blocker = ctx.whoCannotManage(role);
         if (role.id === snap.guild.id || role.managed)
-          ctx.error(`ロール「${role.name}」はメンバーに付け外しできません`);
+          ctx.error(t('The role "{name}" can\'t be given to or removed from members', { name: role.name }));
         else if (blocker)
-          ctx.error(`ロール「${role.name}」は${blocker}の最上位ロール以上の位置にあるため付け外しできません`);
+          ctx.error(
+            t('The role "{name}" is at or above the highest role of {who}, so it can\'t be given or removed', {
+              name: role.name,
+              who: blocker,
+            }),
+          );
         const adding = a.action === "add_roles";
         if (m.roles.includes(role.id) === adding) continue;
         steps.push({
           op: adding ? "add_member_role" : "remove_member_role",
-          userId: t.userId,
+          userId: target.userId,
           user,
           roleId: role.id,
           role: role.name,
@@ -186,12 +196,15 @@ export function buildMemberPlan(
     }
 
     if (a.action !== "voice" && a.action !== "move_voice") {
-      const blocker = ctx.whoCannotModerate(t.userId, m.roles);
+      const blocker = ctx.whoCannotModerate(target.userId, m.roles);
       if (blocker) {
         ctx.error(
-          t.userId === snap.guild.ownerId
-            ? `${user}はサーバーオーナーのため操作できません`
-            : `${user}のロールが${blocker}の最上位ロール以上のため操作できません`,
+          target.userId === snap.guild.ownerId
+            ? t("{user} owns the server, so nothing can be done to them", { user })
+            : t("{user} has a role at or above the highest role of {who}, so nothing can be done to them", {
+                user,
+                who: blocker,
+              }),
         );
         continue;
       }
@@ -200,28 +213,30 @@ export function buildMemberPlan(
     switch (a.action) {
       case "set_nickname":
         if ((m.nick ?? null) !== a.nickname)
-          steps.push({ op: "update_member", userId: t.userId, user, body: { nick: a.nickname }, reason });
+          steps.push({ op: "update_member", userId: target.userId, user, body: { nick: a.nickname }, reason });
         break;
       case "timeout": {
         const perms = snap.roles
           .filter((r) => m.roles.includes(r.id) || r.id === snap.guild.id)
           .reduce((acc, r) => acc | BigInt(r.permissions), 0n);
-        if (has(perms, PermissionFlagsBits.Administrator)) ctx.error(`${user}は管理者のためタイムアウトできません`);
-        else steps.push({ op: "update_member", userId: t.userId, user, body: {}, timeoutMinutes: a.minutes, reason });
+        if (has(perms, PermissionFlagsBits.Administrator))
+          ctx.error(t("{user} is an administrator, so they can't be timed out", { user }));
+        else
+          steps.push({ op: "update_member", userId: target.userId, user, body: {}, timeoutMinutes: a.minutes, reason });
         break;
       }
       case "remove_timeout":
         if (m.timedOutUntil && Date.parse(m.timedOutUntil) > Date.now())
-          steps.push({ op: "update_member", userId: t.userId, user, body: {}, timeoutMinutes: null, reason });
-        else ctx.warn(`${user}はタイムアウトされていないためスキップします`);
+          steps.push({ op: "update_member", userId: target.userId, user, body: {}, timeoutMinutes: null, reason });
+        else ctx.warn(t("{user} is not timed out, so this is skipped", { user }));
         break;
       case "kick":
-        steps.push({ op: "kick_member", userId: t.userId, user, reason });
+        steps.push({ op: "kick_member", userId: target.userId, user, reason });
         break;
       case "ban":
         steps.push({
           op: "ban_member",
-          userId: t.userId,
+          userId: target.userId,
           user,
           deleteMessageSeconds: a.deleteMessageHours * 3600,
           reason,
@@ -230,7 +245,7 @@ export function buildMemberPlan(
       case "voice":
         steps.push({
           op: "update_member",
-          userId: t.userId,
+          userId: target.userId,
           user,
           body: {
             ...(a.mute !== undefined ? { mute: a.mute } : {}),
@@ -241,19 +256,19 @@ export function buildMemberPlan(
         break;
       case "move_voice": {
         if (a.channel === null) {
-          steps.push({ op: "update_member", userId: t.userId, user, body: { channel_id: null }, reason });
+          steps.push({ op: "update_member", userId: target.userId, user, body: { channel_id: null }, reason });
           break;
         }
         const byId = snap.channels.filter((c) => c.id === a.channel);
-        const target = ctx.unique(
+        const channel = ctx.unique(
           (byId.length ? byId : snap.channels.filter((c) => c.name === a.channel)).filter(
             (c) => c.type === 2 || c.type === 13,
           ),
-          `ボイスチャンネル「${a.channel}」`,
+          t('Voice channel "{channel}"', { channel: a.channel }),
         );
-        if (target === undefined) ctx.error(`ボイスチャンネル「${a.channel}」が見つかりません`);
-        if (target)
-          steps.push({ op: "update_member", userId: t.userId, user, body: { channel_id: target.id }, reason });
+        if (channel === undefined) ctx.error(t('The voice channel "{channel}" was not found', { channel: a.channel }));
+        if (channel)
+          steps.push({ op: "update_member", userId: target.userId, user, body: { channel_id: channel.id }, reason });
         break;
       }
     }

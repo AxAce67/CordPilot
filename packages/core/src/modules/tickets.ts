@@ -1,3 +1,4 @@
+import { LANGS, matchLang, t, translate, type Key, type Lang } from "../i18n";
 import { buttonStyles, discordButtonStyle, surfaces, actions, type Template, type Surface } from "./templates";
 import { ChannelType, PermissionFlagsBits } from "discord-api-types/v10";
 import { z } from "zod";
@@ -95,7 +96,7 @@ const PanelSchema = z.object({
 export const TicketsConfigSchema = z.object({
   templates: Templates.optional(),
   enabled: z.boolean().default(true),
-  language: z.enum(["ja", "en"]).optional().describe("Language of shared messages; defaults to the server locale"),
+  language: z.enum(LANGS).optional().describe("Language of shared messages; defaults to the server locale"),
   logChannel: z.string().nullable().default(null).describe("Channel name or ID for ticket logs and transcripts"),
   types: z.array(TicketTypeSchema).min(1).max(25),
   panels: z.array(PanelSchema).max(10).default([]),
@@ -118,7 +119,7 @@ interface StoredPanel extends Omit<z.infer<typeof PanelSchema>, "channel"> {
 export interface TicketsConfig {
   templates?: Partial<Record<Surface, Template>>;
   enabled: boolean;
-  language: "ja" | "en";
+  language: Lang;
   logChannelId: string | null;
   types: StoredTicketType[];
   panels: StoredPanel[];
@@ -126,28 +127,33 @@ export interface TicketsConfig {
 
 export const TICKET_MODULE = "tickets";
 
-export function formatDuration(ms: number, lang: "ja" | "en"): string {
+export function formatDuration(ms: number, lang: Lang): string {
   const minutes = Math.max(1, Math.round(ms / 60_000));
-  if (minutes < 60) return lang === "ja" ? `${minutes}分` : `${minutes}m`;
   const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours < 24)
-    return lang === "ja" ? `${hours}時間${rest ? `${rest}分` : ""}` : `${hours}h${rest ? ` ${rest}m` : ""}`;
-  const days = Math.floor(hours / 24);
-  return lang === "ja"
-    ? `${days}日${hours % 24 ? `${hours % 24}時間` : ""}`
-    : `${days}d${hours % 24 ? ` ${hours % 24}h` : ""}`;
+  const parts: [number, Intl.NumberFormatOptions["unit"]][] =
+    hours < 24
+      ? [
+          [hours, "hour"],
+          [minutes % 60, "minute"],
+        ]
+      : [
+          [Math.floor(hours / 24), "day"],
+          [hours % 24, "hour"],
+        ];
+  return parts
+    .filter(([n]) => n)
+    .map(([n, unit]) => new Intl.NumberFormat(lang, { style: "unit", unit, unitDisplay: "short" }).format(n))
+    .join(" ");
 }
 
 interface PanelExtras {
-  lang: "ja" | "en";
+  lang: Lang;
   iconUrl?: string | null;
   stats?: { open: number; avgFirstResponseMs: number | null };
 }
 
 export function panelMessage(panel: StoredPanel, types: StoredTicketType[], extras: PanelExtras): ApiBody {
   const list = panel.types.flatMap((k) => types.find((t) => t.key === k) ?? []);
-  const ja = extras.lang === "ja";
   const emoji = (e?: string) => (e ? { emoji: { name: e } } : {});
   const action =
     panel.style === "select"
@@ -157,7 +163,7 @@ export function panelMessage(panel: StoredPanel, types: StoredTicketType[], extr
             {
               type: 3,
               custom_id: `tk:select:${panel.key}`,
-              placeholder: ja ? "お問い合わせの種類を選んでください" : "Choose a topic",
+              placeholder: translate(extras.lang, "Choose what you need help with"),
               options: list.map((t) => ({
                 label: t.label,
                 value: t.key,
@@ -178,12 +184,12 @@ export function panelMessage(panel: StoredPanel, types: StoredTicketType[], extr
           })),
         };
   const stats = extras.stats && [
-    ja ? `対応中 ${extras.stats.open}件` : `${extras.stats.open} open`,
+    translate(extras.lang, "{open} open", { open: extras.stats.open }),
     ...(extras.stats.avgFirstResponseMs !== null
       ? [
-          ja
-            ? `平均の初回返信 ${formatDuration(extras.stats.avgFirstResponseMs, "ja")}`
-            : `Avg first reply ${formatDuration(extras.stats.avgFirstResponseMs, "en")}`,
+          translate(extras.lang, "Average first reply {duration}", {
+            duration: formatDuration(extras.stats.avgFirstResponseMs, extras.lang),
+          }),
         ]
       : []),
   ];
@@ -238,7 +244,7 @@ export function buildTicketsPlan(snap: Snapshot, rawInput: unknown, current: Tic
         op: "set_module_config",
         module: TICKET_MODULE,
         config: null,
-        summary: ["チケット機能の設定を削除"],
+        summary: [t("Delete the ticket settings")],
       });
     return { guildId: snap.guild.id, steps, issues: ctx.issues };
   }
@@ -247,29 +253,33 @@ export function buildTicketsPlan(snap: Snapshot, rawInput: unknown, current: Tic
   const channel = (ref: string, types: number[], label: string) => {
     const c =
       snap.channels.find((x) => x.id === ref) ?? snap.channels.find((x) => x.name === ref && types.includes(x.type));
-    if (!c || !types.includes(c.type)) ctx.error(`${label}「${ref}」が見つかりません`);
+    if (!c || !types.includes(c.type)) ctx.error(t('{label} "{ref}" was not found', { label, ref }));
     return c && types.includes(c.type) ? c.id : null;
   };
   const role = (ref: string, label: string) => {
     const r = snap.roles.find((x) => x.id === ref || x.name === ref);
-    if (!r || r.id === snap.guild.id) ctx.error(`${label}: ロール「${ref}」が見つかりません`);
+    if (!r || r.id === snap.guild.id) ctx.error(t('{label}: the role "{ref}" was not found', { label, ref }));
     return r && r.id !== snap.guild.id ? r.id : null;
   };
 
   const keys = new Set<string>();
-  const types: StoredTicketType[] = input.types.map(({ category, parentChannel, staffRoles, ...t }) => {
-    const label = `チケットの種類「${t.label}」`;
-    if (keys.has(t.key)) ctx.error(`${label}: key「${t.key}」が重複しています`);
-    keys.add(t.key);
-    if (t.mode === "channel" && !category) ctx.error(`${label}: チャンネル方式では category が必要です`);
-    if (t.mode === "thread" && !parentChannel) ctx.error(`${label}: スレッド方式では parentChannel が必要です`);
+  const types: StoredTicketType[] = input.types.map(({ category, parentChannel, staffRoles, ...type }) => {
+    const label = t('Ticket type "{label}"', { label: type.label });
+    if (keys.has(type.key)) ctx.error(t('{label}: the key "{key}" is used twice', { label, key: type.key }));
+    keys.add(type.key);
+    if (type.mode === "channel" && !category)
+      ctx.error(t("{label}: category is required when tickets are channels", { label }));
+    if (type.mode === "thread" && !parentChannel)
+      ctx.error(t("{label}: parentChannel is required when tickets are threads", { label }));
     return {
-      ...t,
+      ...type,
       categoryId:
-        t.mode === "channel" && category ? channel(category, [ChannelType.GuildCategory], `${label}のカテゴリ`) : null,
+        type.mode === "channel" && category
+          ? channel(category, [ChannelType.GuildCategory], t("Category of {label}", { label }))
+          : null,
       parentChannelId:
-        t.mode === "thread" && parentChannel
-          ? channel(parentChannel, [ChannelType.GuildText], `${label}の親チャンネル`)
+        type.mode === "thread" && parentChannel
+          ? channel(parentChannel, [ChannelType.GuildText], t("Parent channel of {label}", { label }))
           : null,
       staffRoleIds: staffRoles.flatMap((r) => role(r, label) ?? []),
     };
@@ -277,26 +287,28 @@ export function buildTicketsPlan(snap: Snapshot, rawInput: unknown, current: Tic
 
   const panelKeys = new Set<string>();
   const panels: StoredPanel[] = input.panels.map(({ channel: ref, ...p }) => {
-    const label = `パネル「${p.title}」`;
-    if (panelKeys.has(p.key)) ctx.error(`${label}: key「${p.key}」が重複しています`);
+    const label = t('Panel "{title}"', { title: p.title });
+    if (panelKeys.has(p.key)) ctx.error(t('{label}: the key "{key}" is used twice', { label, key: p.key }));
     panelKeys.add(p.key);
-    for (const k of p.types) if (!keys.has(k)) ctx.error(`${label}: 種類「${k}」が定義されていません`);
+    for (const k of p.types)
+      if (!keys.has(k)) ctx.error(t('{label}: the type "{type}" is not defined', { label, type: k }));
     if (p.style === "buttons" && p.types.length > 5)
-      ctx.error(`${label}: ボタンは5個までです。style を select にしてください`);
+      ctx.error(t("{label}: there can be up to 5 buttons. Set style to select", { label }));
     const imageProblem = p.image ? checkMediaUrl(p.image) : undefined;
     if (imageProblem) ctx.error(`${label}: ${imageProblem}`);
-    return { ...p, channelId: channel(ref, TEXT, `${label}のチャンネル`) ?? "" };
+    return { ...p, channelId: channel(ref, TEXT, t("Channel of {label}", { label })) ?? "" };
   });
 
   const config: TicketsConfig = {
     ...(input.templates ? { templates: input.templates } : {}),
     enabled: input.enabled,
-    language: input.language ?? (String(snap.guild.raw.preferred_locale ?? "").startsWith("ja") ? "ja" : "en"),
-    logChannelId: input.logChannel === null ? null : channel(input.logChannel, TEXT, "ログチャンネル"),
+    language: input.language ?? matchLang(String(snap.guild.raw.preferred_locale ?? "")) ?? "en",
+    logChannelId: input.logChannel === null ? null : channel(input.logChannel, TEXT, t("Log channel")),
     types,
     panels,
   };
-  if (!config.logChannelId) ctx.warn("ログチャンネルがないため、作成・クローズの記録と会話記録はログに残りません");
+  if (!config.logChannelId)
+    ctx.warn(t("Without a log channel, opened and closed tickets and transcripts are not logged"));
 
   for (const panel of panels) {
     const body = panelMessage(panel, types, {
@@ -335,22 +347,22 @@ export function buildTicketsPlan(snap: Snapshot, rawInput: unknown, current: Tic
         messageId: prev.messageId,
       });
 
-  const needs: [bigint, string][] = [
-    [PermissionFlagsBits.ViewChannel, "チャンネルを見る"],
-    [PermissionFlagsBits.SendMessages, "メッセージの送信"],
-    [PermissionFlagsBits.EmbedLinks, "埋め込みリンク"],
-    [PermissionFlagsBits.AttachFiles, "ファイルを添付"],
-    [PermissionFlagsBits.ReadMessageHistory, "メッセージ履歴を読む"],
+  const needs: [bigint, Key][] = [
+    [PermissionFlagsBits.ViewChannel, "View Channel"],
+    [PermissionFlagsBits.SendMessages, "Send Messages"],
+    [PermissionFlagsBits.EmbedLinks, "Embed Links"],
+    [PermissionFlagsBits.AttachFiles, "Attach Files"],
+    [PermissionFlagsBits.ReadMessageHistory, "Read Message History"],
   ];
   if (types.some((t) => t.mode === "channel"))
     needs.push(
-      [PermissionFlagsBits.ManageChannels, "チャンネルの管理"],
-      [PermissionFlagsBits.ManageRoles, "ロールの管理"],
+      [PermissionFlagsBits.ManageChannels, "Manage Channels"],
+      [PermissionFlagsBits.ManageRoles, "Manage Roles"],
     );
   if (types.some((t) => t.mode === "thread"))
     needs.push(
-      [PermissionFlagsBits.CreatePrivateThreads, "プライベートスレッドの作成"],
-      [PermissionFlagsBits.ManageThreads, "スレッドの管理"],
+      [PermissionFlagsBits.CreatePrivateThreads, "Create Private Threads"],
+      [PermissionFlagsBits.ManageThreads, "Manage Threads"],
     );
   for (const [flag, name] of needs) ctx.requirePermission(flag, name);
 
@@ -360,18 +372,41 @@ export function buildTicketsPlan(snap: Snapshot, rawInput: unknown, current: Tic
 }
 
 function summarizeTickets(config: TicketsConfig, snap: Snapshot): string[] {
-  const name = (id: string | null) => (id ? (snap.channels.find((c) => c.id === id)?.name ?? id) : "なし");
+  const name = (id: string | null) => (id ? (snap.channels.find((c) => c.id === id)?.name ?? id) : t("none"));
   const role = (id: string) => snap.roles.find((r) => r.id === id)?.name ?? id;
   return [
-    `${config.enabled ? "有効" : "無効"}、言語 ${config.language}、ログ #${name(config.logChannelId)}`,
+    t("{state}, language {language}, log #{channel}", {
+      state: config.enabled ? t("on") : t("off"),
+      language: config.language,
+      channel: name(config.logChannelId),
+    }),
     ...config.types.map(
-      (t) =>
-        `種類「${t.label}」(${t.key}): ${t.mode === "channel" ? `カテゴリ ${name(t.categoryId)}` : `スレッド in #${name(t.parentChannelId)}`}、` +
-        `担当 ${t.staffRoleIds.map(role).join(", ")}、フォーム${t.form.length}問、1人${t.maxOpenPerUser}件まで` +
-        (t.inactiveHours ? `、${t.inactiveHours}時間無活動でクローズ` : "") +
-        (t.transcriptToOpener ? "" : "、会話記録のDMなし"),
+      (type) =>
+        t('Type "{label}" ({key}): {place}, ', {
+          label: type.label,
+          key: type.key,
+          place:
+            type.mode === "channel"
+              ? t("category {category}", { category: name(type.categoryId) })
+              : t("threads in #{channel}", { channel: name(type.parentChannelId) }),
+        }) +
+        t("staff {roles}, {count} form questions, up to {max} per person", {
+          roles: type.staffRoleIds.map(role).join(", "),
+          count: type.form.length,
+          max: type.maxOpenPerUser,
+        }) +
+        (type.inactiveHours ? t(", closes after {hours} h without activity", { hours: type.inactiveHours }) : "") +
+        (type.transcriptToOpener ? "" : t(", no transcript by DM")),
     ),
-    ...Object.entries(config.templates ?? {}).map(([key, value]) => `テンプレート ${key}: ${stableStringify(value)}`),
-    ...config.panels.map((p) => `パネル「${p.title}」 #${name(p.channelId)}: ${p.types.join(", ")}`),
+    ...Object.entries(config.templates ?? {}).map(([key, value]) =>
+      t("Template {key}: {value}", { key, value: stableStringify(value) }),
+    ),
+    ...config.panels.map((p) =>
+      t('Panel "{title}" #{channel}: {types}', {
+        title: p.title,
+        channel: name(p.channelId),
+        types: p.types.join(", "),
+      }),
+    ),
   ];
 }

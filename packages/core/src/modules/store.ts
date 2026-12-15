@@ -1,3 +1,4 @@
+import { currentLang } from "../i18n";
 import { guilds, moduleConfigs, tickets } from "@cordpilot/db";
 import { and, desc, eq } from "drizzle-orm";
 import { readAccess, type Actor, type Ctx } from "../access";
@@ -65,6 +66,6 @@ export async function listTickets(
 export async function getTicketStats(ctx: Ctx, actor: Actor, guildId: string, days = 30) {
   await readAccess(ctx, actor, guildId);
   const stats = await ticketStats(ctx.db, guildId, days);
-  const fmt = (ms: number | null) => (ms === null ? null : formatDuration(ms, "ja"));
+  const fmt = (ms: number | null) => (ms === null ? null : formatDuration(ms, currentLang()));
   return { ...stats, avgFirstResponse: fmt(stats.avgFirstResponseMs), avgResolution: fmt(stats.avgResolutionMs) };
 }

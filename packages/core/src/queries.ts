@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import {
   PermissionFlagsBits,
   Routes,
@@ -64,7 +65,7 @@ export async function listInvites(ctx: Ctx, actor: Actor, guildId: string) {
 export async function listWebhooks(ctx: Ctx, actor: Actor, guildId: string) {
   const snap = await loadAccess(ctx, actor, guildId);
   if (snap.actor && !has(BigInt(snap.actor.permissions), PermissionFlagsBits.ManageWebhooks))
-    throw new AccessDenied("ManageWebhooks 権限が必要です");
+    throw new AccessDenied(t("You need the ManageWebhooks permission"));
   const channelName = new Map(snap.channels.map((c) => [c.id, c.name]));
   const hooks = (await ctx.rest.get(Routes.guildWebhooks(guildId))) as APIWebhook[];
   return hooks
@@ -102,7 +103,7 @@ export async function listEventUsers(ctx: Ctx, actor: Actor, guildId: string, ev
   const snap = await loadAccess(ctx, actor, guildId);
   const event = (await ctx.rest.get(Routes.guildScheduledEvent(guildId, eventId))) as APIGuildScheduledEvent;
   if (event.channel_id && !canUseChannel(snap, event.channel_id))
-    throw new AccessDenied("このイベントのチャンネルを見る権限がありません");
+    throw new AccessDenied(t("You can't see the channel of this event"));
   const users = (await ctx.rest.get(Routes.guildScheduledEventUsers(guildId, eventId), {
     query: new URLSearchParams({ limit: "100", with_member: "true" }),
   })) as APIGuildScheduledEventUser[];
@@ -150,7 +151,7 @@ export async function listMessages(ctx: Ctx, actor: Actor, guildId: string, chan
     threads.map((t) => ({ id: t.id, parentId: t.parent_id ?? null })),
     channel,
   );
-  if (!channelId) throw new AccessDenied(`チャンネル「${channel}」が見つかりません`);
+  if (!channelId) throw new AccessDenied(t('The channel "{channel}" was not found', { channel }));
   const messages = (await ctx.rest.get(Routes.channelMessages(channelId), {
     query: new URLSearchParams({ limit: String(limit) }),
   })) as APIMessage[];
@@ -220,7 +221,7 @@ export async function inspectPermissions(ctx: Ctx, actor: Actor, guildId: string
       administratorRoles: granted.filter((r) => isAdministratorRole(snap, r.id)).map((r) => r.name),
     };
   }
-  throw new AccessDenied("channel・role・member・permission のいずれかを指定してください");
+  throw new AccessDenied(t("Set channel, role, member or permission"));
 }
 
 export async function listMembers(ctx: Ctx, actor: Actor, guildId: string, select: MemberSelector, limit = 50) {
@@ -243,7 +244,7 @@ export async function listMembers(ctx: Ctx, actor: Actor, guildId: string, selec
 export async function listBans(ctx: Ctx, actor: Actor, guildId: string) {
   const snap = await loadAccess(ctx, actor, guildId);
   if (snap.actor && !has(BigInt(snap.actor.permissions), PermissionFlagsBits.BanMembers))
-    throw new AccessDenied("BanMembers 権限が必要です");
+    throw new AccessDenied(t("You need the BanMembers permission"));
   const bans = (await ctx.rest.get(Routes.guildBans(guildId), {
     query: new URLSearchParams({ limit: "100" }),
   })) as APIBan[];
@@ -256,23 +257,23 @@ async function resolveSubject(ctx: Ctx, snap: AccessSnapshot, q: InspectQuery) {
     ? (snap.channels.find((c) => c.id === q.channel) ??
       snap.channels.find((c) => c.name === q.channel || c.name === normalizeChannelName(q.channel!, c.type)))
     : undefined;
-  if (q.channel && !channel) throw new AccessDenied(`チャンネル「${q.channel}」が見つかりません`);
+  if (q.channel && !channel) throw new AccessDenied(t('The channel "{channel}" was not found', { channel: q.channel }));
   const role = q.role
     ? (snap.roles.find((r) => r.id === q.role) ??
       snap.roles.find((r) => r.name === q.role || (q.role === "@everyone" && r.id === guildId)))
     : undefined;
-  if (q.role && !role) throw new AccessDenied(`ロール「${q.role}」が見つかりません`);
+  if (q.role && !role) throw new AccessDenied(t('The role "{role}" was not found', { role: q.role }));
 
   let subject: Subject | undefined;
   let who: string | undefined;
   if (q.member) {
     const m = (await ctx.rest.get(Routes.guildMember(guildId, q.member)).catch(() => null)) as APIGuildMember | null;
-    if (!m) throw new AccessDenied(`メンバー ${q.member} が見つかりません`);
+    if (!m) throw new AccessDenied(t("The member {member} was not found", { member: q.member }));
     subject = { userId: q.member, roleIds: m.roles };
     who = m.user.username;
   } else if (role) {
     subject = { roleIds: role.id === guildId ? [] : [role.id] };
-    who = `ロール「${role.name}」のみを持つメンバー`;
+    who = t('Members with only the role "{name}"', { name: role.name });
   }
   return { channel, subject, who };
 }
@@ -287,7 +288,7 @@ export async function comparePermissions(
   return Promise.all(
     [{ role: q.left, channel: q.channel }, q].map(async (query) => {
       const { channel, subject } = await resolveSubject(ctx, snap, query);
-      if (!subject) throw new AccessDenied("比較対象がありません");
+      if (!subject) throw new AccessDenied(t("There is nothing to compare with"));
       return fromBits(channel ? channelPermissions(snap, subject, channel) : guildPermissions(snap, subject));
     }),
   );
@@ -296,7 +297,7 @@ export async function comparePermissions(
 export async function channelView(ctx: Ctx, actor: Actor, guildId: string, q: { member: string } | { role: string }) {
   const snap = await loadAccess(ctx, actor, guildId);
   const { subject, who } = await resolveSubject(ctx, snap, q);
-  if (!subject || !who) throw new AccessDenied("対象が見つかりません");
+  if (!subject || !who) throw new AccessDenied(t("It was not found"));
   const channels = snap.channels.flatMap((c) => {
     if (c.type === 4) return [];
     const bits = channelPermissions(snap, subject, c);

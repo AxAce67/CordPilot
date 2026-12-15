@@ -1,4 +1,4 @@
-import { readAutomation, type Automation, type Ctx } from "@cordpilot/core";
+import { readAutomation, translate, type Automation, type Ctx } from "@cordpilot/core";
 import { executions, guildCommands as commands } from "@cordpilot/db";
 import { and, eq, lt } from "drizzle-orm";
 import { ApplicationCommandOptionType, MessageFlags, type Guild, type ChatInputCommandInteraction } from "discord.js";
@@ -23,7 +23,7 @@ export async function syncCommands(ctx: Ctx, g: Guild, c: Automation) {
           {
             type: ApplicationCommandOptionType.String as const,
             name: "text",
-            description: c.profile.language === "ja" ? "入力" : "Text",
+            description: translate(c.profile.language, "Input"),
             maxLength: 300,
             required: true,
           },

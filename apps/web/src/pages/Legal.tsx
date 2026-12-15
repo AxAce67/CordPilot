@@ -1,17 +1,15 @@
-import { useEffect } from "react";
+import { use, useEffect } from "react";
 import { Link } from "react-router";
 import { GITHUB, Page } from "../components/layout";
-import { useI18n } from "../i18n";
-import en from "../legal/en";
-import ja from "../legal/ja";
-import { CONTACT } from "../legal/types";
+import { translated, useI18n } from "../i18n";
+import { CONTACT, type LegalText } from "../legal/types";
 
 const UPDATED = "2026-12-16";
-const TEXTS = { ja, en };
+const load = translated(import.meta.glob<{ default: LegalText }>(["../legal/*.ts", "!../legal/types.ts"]));
 
 export function Legal({ policy }: { policy: "terms" | "privacy" }) {
-  const { t, lang } = useI18n();
-  const text = TEXTS[lang];
+  const { t } = useI18n();
+  const text = use(load(t.lang));
   const doc = text[policy];
   const other = policy === "terms" ? "privacy" : "terms";
   useEffect(() => {
@@ -34,7 +32,7 @@ export function Legal({ policy }: { policy: "terms" | "privacy" }) {
         </aside>
         <article className="max-w-[720px] min-w-0">
           <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.02em]">{doc.title}</h1>
-          <p className="mt-2 text-[13px] text-muted">{t("legal.updated", { date: UPDATED })}</p>
+          <p className="mt-2 text-[13px] text-muted">{t("Last updated: {date}", { date: UPDATED })}</p>
           <p className="mt-6 text-[15px] leading-relaxed">{doc.lead}</p>
           <ol className="mt-10 space-y-9">
             {doc.sections.map((s, i) => (

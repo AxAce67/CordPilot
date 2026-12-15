@@ -1,3 +1,4 @@
+import { lookup, type Key } from "../../i18n";
 import { MemberPicker } from "./MemberPicker";
 import { Link } from "react-router";
 import { guildApi } from "../../api";
@@ -5,8 +6,20 @@ import { useLabels } from "./Operations";
 import { useEffect, useState } from "react";
 import { Channel, Review, type Props } from "./Fields";
 
+const LABELS: Record<string, Key> = {
+  warn: "Warning",
+  warning: "Warning",
+  note: "Note",
+  revoke: "Revoked",
+  ban_member: "Ban",
+  unban_member: "Unban",
+  kick_member: "Kick",
+  timeout: "Timeout",
+  remove_timeout: "Timeout removed",
+};
+
 export function Moderation(props: Props) {
-  const { id, ja } = props;
+  const { id, t } = props;
   const { date } = useLabels();
   const [rows, set] = useState<Awaited<ReturnType<ReturnType<typeof guildApi>["moderation"]>> | null>();
   useEffect(() => {
@@ -25,18 +38,6 @@ export function Moderation(props: Props) {
       live = false;
     };
   }, [id]);
-  const labels: Record<string, string> = {
-    warn: "警告",
-    note: "メモ",
-    revoke: "取り消し",
-    ban_member: "BAN",
-    unban_member: "BAN解除",
-    kick_member: "キック",
-    timeout: "タイムアウト",
-    remove_timeout: "解除",
-    warning: "警告",
-    automod: "AutoMod",
-  };
   return (
     <div className="sections">
       <div className="split">
@@ -45,20 +46,18 @@ export function Moderation(props: Props) {
       </div>
       <section>
         <div className="section-title">
-          <h2>{ja ? "自分が行った対応" : "Your moderation actions"}</h2>
+          <h2>{t("Your moderation actions")}</h2>
         </div>
         {rows === null ? (
-          <p className="notice danger">{ja ? "取得できませんでした" : "Could not load log"}</p>
+          <p className="notice danger">{t("Could not load log")}</p>
         ) : (
           rows && (
             <div className={rows.length ? "records" : undefined}>
-              {!rows.length && (
-                <p className="empty panel">{ja ? "適用済みの操作はありません" : "No applied actions"}</p>
-              )}
+              {!rows.length && <p className="empty panel">{t("No applied actions")}</p>}
               {rows.map((r) => (
                 <Link className="backup-row justify-between" key={r.id} to={"?op=" + r.id}>
                   <span>
-                    <strong className="font-medium">{ja ? (labels[r.kind] ?? r.kind) : r.kind}</strong>{" "}
+                    <strong className="font-medium">{lookup(t, LABELS, r.kind)}</strong>{" "}
                     <span className="text-muted">· {r.target}</span>
                   </span>
                   <time className="text-muted">{date(r.createdAt)}</time>
@@ -72,7 +71,7 @@ export function Moderation(props: Props) {
   );
 }
 
-function MemberAction({ data, ja, plan, id }: Props) {
+function MemberAction({ data, t, plan, id }: Props) {
   const [action, choose] = useState("timeout");
   const [channel, select] = useState("");
   const [user, target] = useState("");
@@ -87,47 +86,45 @@ function MemberAction({ data, ja, plan, id }: Props) {
         else plan({ action, user, reason, minutes: Number(f.get("minutes")) }, "timeout");
       }}
     >
-      <h2>{ja ? "メンバー対応" : "Member action"}</h2>
+      <h2>{t("Member action")}</h2>
       <p className="text-muted">
-        {ja ? "警告の記録やロールの変更は " : "For warnings and roles, use "}
         <Link className="link" to={"/dashboard/" + id + "/members"}>
-          {ja ? "メンバー" : "Members"}
+          {t("For warnings and roles, use the Members page.")}
         </Link>
-        {ja ? " から行えます。" : "."}
       </p>
       <label>
-        {ja ? "操作" : "Action"}
+        {t("Action")}
         <select value={action} onChange={(e) => choose(e.target.value)}>
-          <option value="timeout">{ja ? "タイムアウト" : "Timeout"}</option>
-          <option value="remove_timeout">{ja ? "タイムアウトを解除" : "Remove timeout"}</option>
-          <option value="warning">{ja ? "チャンネルに警告を投稿" : "Post a warning"}</option>
+          <option value="timeout">{t("Timeout")}</option>
+          <option value="remove_timeout">{t("Remove timeout")}</option>
+          <option value="warning">{t("Post a warning")}</option>
         </select>
       </label>
       <div className="field">
-        <span>{ja ? "対象のメンバー" : "Member"}</span>
-        <MemberPicker id={id} ja={ja} value={user} change={target} label={ja ? "対象のメンバー" : "Member"} />
+        <span>{t("Member")}</span>
+        <MemberPicker id={id} t={t} value={user} change={target} label={t("Member")} />
       </div>
       {action === "timeout" && (
         <label>
-          {ja ? "時間（分）" : "Minutes"}
+          {t("Minutes")}
           <input name="minutes" required type="number" min={1} max={40320} defaultValue={10} />
         </label>
       )}
       {action === "warning" && (
         <label>
-          {ja ? "投稿先（閲覧者全員に公開、通知なし）" : "Visible to channel readers, no ping"}
-          <Channel {...{ data, ja }} value={channel} change={select} />
+          {t("Visible to channel readers, no ping")}
+          <Channel {...{ data, t }} value={channel} change={select} />
         </label>
       )}
       <label>
-        {ja ? "理由・警告文" : "Reason or warning"}
+        {t("Reason or warning")}
         <textarea name="reason" required maxLength={400} />
       </label>
-      <Review ja={ja} disabled={!user} />
+      <Review t={t} disabled={!user} />
     </form>
   );
 }
-function AutoMod({ data, ja, plan }: Props) {
+function AutoMod({ data, t, plan }: Props) {
   const [spam, rule] = useState("spam");
   const existing = data.automod.find((r) => r.trigger.type === spam);
   const [logs, change] = useState<Record<string, string>>({});
@@ -138,7 +135,7 @@ function AutoMod({ data, ja, plan }: Props) {
     return (
       <section>
         <h2>Discord AutoMod</h2>
-        <p>{ja ? "ルールの取得にはBotのサーバー管理権限が必要です。" : "The bot needs Manage Server to read rules."}</p>
+        <p>{t("The bot needs Manage Server to read rules.")}</p>
       </section>
     );
   return (
@@ -167,26 +164,20 @@ function AutoMod({ data, ja, plan }: Props) {
       }}
     >
       <h2>Discord AutoMod</h2>
-      <p className="text-muted">
-        {ja
-          ? "Discordに組み込まれた自動検閲です。Botが止まっていても働きます。"
-          : "Discord's built-in filter. Works even when the bot is offline."}
-      </p>
+      <p className="text-muted">{t("Discord's built-in filter. Works even when the bot is offline.")}</p>
       <label>
-        {ja ? "ルール" : "Rule"}
+        {t("Rule")}
         <select value={spam} onChange={(e) => rule(e.target.value)}>
-          <option value="spam">{ja ? "スパム" : "Spam"}</option>
-          <option value="mention_spam">{ja ? "大量メンション" : "Mention spam"}</option>
+          <option value="spam">{t("Spam")}</option>
+          <option value="mention_spam">{t("Mention spam")}</option>
         </select>
       </label>
       <p className="text-muted text-xs">
-        {existing
-          ? (ja ? "既存のルール「" : "Editing \u201c") + name + (ja ? "」を編集します。" : "\u201d.")
-          : (ja ? "まだありません。「" : "Not set up. Creates \u201c") + name + (ja ? "」を作成します。" : "\u201d.")}
+        {existing ? t("Editing “{name}”.", { name }) : t("Not set up. Creates “{name}”.", { name })}
       </p>
       {spam !== "spam" && (
         <label>
-          {ja ? "メンション上限" : "Mention limit"}
+          {t("Mention limit")}
           <input
             name="limit"
             required
@@ -199,7 +190,7 @@ function AutoMod({ data, ja, plan }: Props) {
       )}
       <label key={spam} className="check">
         <input type="checkbox" name="enabled" defaultChecked={existing?.enabled ?? true} />
-        {ja ? "ルールを有効にする" : "Enable rule"}
+        {t("Enable rule")}
       </label>
       <label key={"block" + spam} className="check">
         <input
@@ -208,18 +199,14 @@ function AutoMod({ data, ja, plan }: Props) {
           required={!log && !timeout}
           defaultChecked={existing ? existing.actions.some((a) => a.type === "block") : true}
         />
-        {ja ? "該当メッセージをブロック" : "Block matching messages"}
+        {t("Block matching messages")}
       </label>
       <label>
-        {ja ? "管理者用ログの送信先" : "Admin alert channel"}
-        <Channel {...{ data, ja }} value={log} change={(value) => change({ ...logs, [spam]: value })} optional />
+        {t("Admin alert channel")}
+        <Channel {...{ data, t }} value={log} change={(value) => change({ ...logs, [spam]: value })} optional />
       </label>
-      {timeout && (
-        <p className="text-muted">
-          {ja ? "既存のタイムアウトを維持" : "Keeping timeout"} · {timeout.seconds} {ja ? "秒" : "s"}
-        </p>
-      )}
-      <Review ja={ja} />
+      {timeout && <p className="text-muted">{t("Keeping timeout · {seconds} s", { seconds: timeout.seconds })}</p>}
+      <Review t={t} />
     </form>
   );
 }

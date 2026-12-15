@@ -1,13 +1,13 @@
 import { ArrowRight, Check, Plus } from "lucide-react";
-import type { ReactNode } from "react";
+import { use, type ReactNode } from "react";
 import { Link } from "react-router";
 import { inviteUrl } from "../api";
 import { BotMessage, Buttons, DButton, Embed } from "../components/discord";
 import { Page, useConfig } from "../components/layout";
 import { DiscordIcon, Mark } from "../components/ui";
 import { BrandMark, type BrandName } from "../components/brands";
-import { useI18n } from "../i18n";
-import { HOME } from "./home/content";
+import { translated, useI18n } from "../i18n";
+import type { HomeContent } from "./home/content";
 import { ApprovalDm, CapabilityCards, DashboardMock, DiscordFrame, FlowDiagram } from "./home/Scenes";
 import { Setup } from "./home/Setup";
 import { HeroDemo } from "./home/HeroDemo";
@@ -47,9 +47,11 @@ function Section({ id, title, lead, children }: { id?: string; title: string; le
   );
 }
 
+const load = translated(import.meta.glob<{ default: HomeContent }>("./home/content/*.ts"));
+
 export function Home() {
-  const { lang, t } = useI18n();
-  const c = HOME[lang];
+  const { t } = useI18n();
+  const c = use(load(t.lang));
   const config = useConfig();
   const invite = config ? inviteUrl(config.discordClientId) : undefined;
 
@@ -57,7 +59,7 @@ export function Home() {
     <div className="flex flex-wrap items-center gap-3">
       <a href={invite ?? "#setup"} className="action">
         {invite && <DiscordIcon className="size-5" />}
-        {invite ? c.hero.invite : t("nav.setup")}
+        {invite ? c.hero.invite : t("Get started")}
         {!invite && <ArrowRight size={18} />}
       </a>
       <Link to="/dashboard" className="action subtle">
@@ -78,9 +80,7 @@ export function Home() {
               <p className="lp-lead mt-6">{c.hero.lead}</p>
               <div className="mt-9">{ctas}</div>
               <p className="mt-6 text-sm text-muted">
-                {lang === "ja"
-                  ? "無料・APIキー不要。Claude Code、Codex、Claudeアプリで使えます。"
-                  : "Free, no API key. Works with Claude Code, Codex and the Claude app."}
+                {t("Free, no API key. Works with Claude Code, Codex and the Claude app.")}
               </p>
             </div>
             <HeroDemo chat={c.chat} />

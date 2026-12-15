@@ -15,8 +15,7 @@ export function MessageText({
   limit: number;
   extra?: (insert: (s: string) => void) => ReactNode;
 }) {
-  const { lang } = useI18n();
-  const ja = lang === "ja";
+  const { t } = useI18n();
   const ref = useRef<HTMLTextAreaElement>(null);
   const wrap = (left: string, right = "", insert = false) => {
     const el = ref.current!;
@@ -32,13 +31,13 @@ export function MessageText({
     });
   };
   const tools = [
-    [Bold, ja ? "太字" : "Bold", "**", "**"],
-    [Italic, ja ? "斜体" : "Italic", "*", "*"],
-    [Underline, ja ? "下線" : "Underline", "__", "__"],
-    [Strikethrough, ja ? "取り消し線" : "Strike", "~~", "~~"],
-    [Code, ja ? "コード" : "Code", "`", "`"],
-    [Quote, ja ? "引用" : "Quote", "> ", ""],
-    [Link2, ja ? "リンク" : "Link", "[", "](https://)"],
+    [Bold, t("Bold"), "**", "**"],
+    [Italic, t("Italic"), "*", "*"],
+    [Underline, t("Underline"), "__", "__"],
+    [Strikethrough, t("Strike"), "~~", "~~"],
+    [Code, t("Code"), "`", "`"],
+    [Quote, t("Quote"), "> ", ""],
+    [Link2, t("Link"), "[", "](https://)"],
   ] as const;
   return (
     <div className="space-y-1.5 min-w-0">

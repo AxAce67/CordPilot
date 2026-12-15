@@ -20,7 +20,7 @@ function copy(s: Structure, template: boolean, keep?: Set<string | undefined>): 
     }),
   );
 }
-function Restore({ ja, plan, data, source, template }: Props & { source: Structure; template: boolean }) {
+function Restore({ t, plan, data, source, template }: Props & { source: Structure; template: boolean }) {
   const items = flatten(source);
   const live = flatten(data);
   const signature = (x: (typeof items)[number]) =>
@@ -29,15 +29,15 @@ function Restore({ ja, plan, data, source, template }: Props & { source: Structu
   const byName = new Map(live.map((x) => [signature(x), x]));
   function describe(item: (typeof items)[number]) {
     const current = (!template && item.id ? byId.get(item.id) : undefined) ?? byName.get(signature(item));
-    if (!current) return ja ? "新規" : "New";
+    if (!current) return t("New");
     const changed = Object.keys(item).filter(
       (k) =>
         k !== "id" &&
         k !== "channels" &&
         stableStringify(Reflect.get(item, k)) !== stableStringify(Reflect.get(current, k)),
     );
-    if (!changed.length) return ja ? "同名・同IDの候補あり" : "Existing match";
-    return (ja ? "変更項目 · " : "Changes · ") + changed.join(", ");
+    if (!changed.length) return t("Existing match");
+    return t("Changes: {items}", { items: changed.join(", ") });
   }
   const [selected, set] = useState(() => new Set(items));
   const filter = (x: (typeof items)[number]) => selected.has(x);
@@ -53,18 +53,16 @@ function Restore({ ja, plan, data, source, template }: Props & { source: Structu
     plan(copy(spec, template, new Set(byId.keys())));
   };
   const groups = [
-    { title: ja ? "ロール" : "Roles", rows: source.roles },
-    { title: ja ? "チャンネル" : "Channels", rows: source.channels },
+    { title: t("Roles"), rows: source.roles },
+    { title: t("Channels"), rows: source.channels },
     ...source.categories.map((c) => ({ title: c.name, rows: [c, ...(c.channels ?? [])] })),
   ];
   return (
     <Group
-      title={ja ? "復元する項目" : "Choose items to restore"}
-      description={
-        ja
-          ? "選択した項目をIDまたは名前で照合します。必要な親カテゴリも含まれます。次の画面で権限や変更内容を確認してください。"
-          : "Match by ID or name, including required parent categories. Review permissions and changes on the next screen."
-      }
+      title={t("Choose items to restore")}
+      description={t(
+        "Match by ID or name, including required parent categories. Review permissions and changes on the next screen.",
+      )}
     >
       <label className="check">
         <input
@@ -72,7 +70,7 @@ function Restore({ ja, plan, data, source, template }: Props & { source: Structu
           checked={selected.size === items.length}
           onChange={(e) => set(new Set(e.target.checked ? items : []))}
         />
-        {ja ? "すべて選択" : "Select all"} · {selected.size}/{items.length}
+        {t("Select all")} · {selected.size}/{items.length}
       </label>
       <div className="max-h-80 overflow-y-auto space-y-4">
         {groups.map(
@@ -100,13 +98,13 @@ function Restore({ ja, plan, data, source, template }: Props & { source: Structu
         )}
       </div>
       <Button disabled={!selected.size} onClick={preview}>
-        {ja ? "復元の差分を確認" : "Review restore changes"}
+        {t("Review restore changes")}
       </Button>
     </Group>
   );
 }
 export function Backups(props: Props) {
-  const { ja, data, id } = props;
+  const { t, data, id } = props;
   const [guild, select] = useState(id);
   const { data: guilds = [], error: serverError } = useServers();
   const [list, show] = useState<Entry[]>([]),
@@ -156,12 +154,10 @@ export function Backups(props: Props) {
   return (
     <fieldset disabled={busy} className="stack">
       <Group
-        title={ja ? "保存済みの構成" : "Saved structures"}
-        description={
-          ja
-            ? "ロール、カテゴリ、チャンネル、権限を保存します。投稿やメンバー一覧は含みません。別サーバーからはIDと個人別の権限を除いてコピーします。"
-            : "Includes roles, categories, channels and permissions. No posts or member lists. Cross-server copies omit IDs and individual overrides."
-        }
+        title={t("Saved structures")}
+        description={t(
+          "Includes roles, categories, channels and permissions. No posts or member lists. Cross-server copies omit IDs and individual overrides.",
+        )}
       >
         <div className="flex flex-wrap gap-2">
           <Button
@@ -170,27 +166,25 @@ export function Backups(props: Props) {
               if (
                 !list.length ||
                 (await ask({
-                  title: ja ? "今すぐ保存しますか？" : "Save a backup now?",
-                  body: ja
-                    ? "保存する世代数の上限を超える場合は、最も古い世代が削除されます。"
-                    : "If this exceeds the retention limit, the oldest copy is removed.",
-                  action: ja ? "保存する" : "Save",
+                  title: t("Save a backup now?"),
+                  body: t("If this exceeds the retention limit, the oldest copy is removed."),
+                  action: t("Save"),
                 }))
               )
                 void act(async () => show(await guildApi(id).backups(true)));
             }}
           >
-            {ja ? "今すぐ保存" : "Save now"}
+            {t("Save now")}
           </Button>
           <Button variant="secondary" onClick={() => download(false)}>
-            {ja ? "JSONで書き出す" : "Export JSON"}
+            {t("Export JSON")}
           </Button>
           <Button variant="secondary" onClick={() => download(true)}>
-            {ja ? "テンプレートとして書き出す" : "Export as template"}
+            {t("Export as template")}
           </Button>
         </div>
         <label>
-          {ja ? "どのサーバーの構成を使うか" : "Restore from"}
+          {t("Restore from")}
           <select value={guild} onChange={(e) => select(e.target.value)}>
             {guilds.map((g) => (
               <option key={g.id} value={g.id}>
@@ -200,7 +194,7 @@ export function Backups(props: Props) {
           </select>
         </label>
         <div className="records">
-          {!list.length && <p className="empty">{ja ? "保存された構成はありません。" : "No saved snapshots."}</p>}
+          {!list.length && <p className="empty">{t("No saved snapshots.")}</p>}
           {list.map((r) => (
             <button
               type="button"
@@ -211,24 +205,17 @@ export function Backups(props: Props) {
                 act(async () => load({ spec: await guildApi(guild).backup(r.id), template: guild !== id, key: r.id }))
               }
             >
-              <span>{new Date(r.created).toLocaleString()}</span>
-              <span className="status">
-                {r.slot.length === 36 ? (ja ? "手動" : "Manual") : ja ? "定期" : "Scheduled"}
-              </span>
-              <span className="ml-auto text-muted">{ja ? "内容を見る" : "View"}</span>
+              <span>{new Date(r.created).toLocaleString(t.lang)}</span>
+              <span className="status">{r.slot.length === 36 ? t("Manual") : t("Automatic")}</span>
+              <span className="ml-auto text-muted">{t("View")}</span>
               <ChevronRight size={15} className="text-muted" />
             </button>
           ))}
         </div>
       </Group>
-      <Group
-        title={ja ? "JSONから読み込む" : "Import JSON"}
-        description={
-          ja ? "書き出したJSONやテンプレートから復元します。" : "Restore from an exported JSON file or template."
-        }
-      >
+      <Group title={t("Import JSON")} description={t("Restore from an exported JSON file or template.")}>
         <label>
-          {ja ? "ファイル" : "File"}
+          {t("File")}
           <input
             type="file"
             accept=".json"
@@ -261,7 +248,7 @@ export function Backups(props: Props) {
       </Group>
       {(error || serverError) && (
         <p role="alert" className="notice danger">
-          {ja ? "管理者権限またはファイルの形式を確認してください。" : "Check admin permissions or file format."}
+          {t("Check admin permissions or file format.")}
         </p>
       )}
       {saved && <Restore {...props} key={saved.key} source={saved.spec} template={saved.template} />}

@@ -1,4 +1,4 @@
-import { logActivity, readPolicy, type Ctx, type Policy, type Rule } from "@cordpilot/core";
+import { matchLang, translate, logActivity, readPolicy, type Ctx, type Policy, type Rule } from "@cordpilot/core";
 import { detections } from "@cordpilot/db";
 import { eq } from "drizzle-orm";
 import {
@@ -56,7 +56,11 @@ async function respond(ctx: Ctx, v: Policy, i: Incident, rule: Rule) {
           rule +
           " / " +
           action +
-          "\n誤検知の場合は運営にご連絡ください。Please contact staff to appeal.",
+          "\n" +
+          translate(
+            matchLang(i.member!.guild.preferredLocale) ?? "en",
+            "If this is a mistake, please contact the server staff.",
+          ),
         allowedMentions: { parse: [] },
       }),
     );

@@ -52,15 +52,22 @@ export function Consent() {
     );
   };
 
-  if (!client) return <AuthShell>{t("common.loading")}</AuthShell>;
+  if (!client) return <AuthShell>{t("Loading…")}</AuthShell>;
   return (
     <AuthShell>
-      <h1 className="text-xl font-semibold tracking-tight">{t("consent.title")}</h1>
-      <p className="mt-1.5 text-sm text-muted">{t("consent.wants", { name: client.name })}</p>
+      <h1 className="text-xl font-semibold tracking-tight">{t("Allow access?")}</h1>
+      <p className="mt-1.5 text-sm text-muted">
+        {t("{name} wants to use CordPilot with your account.", { name: client.name })}
+      </p>
       <div className="mt-5 rounded-md border border-border bg-bg p-4 text-sm">
-        <p className="font-medium">{t("consent.can")}</p>
+        <p className="font-medium">{t("If you allow it, this app can")}</p>
         <ul className="mt-2.5 space-y-2">
-          {(["consent.can.1", "consent.can.2"] as const).map((k) => (
+          {(
+            [
+              "Read the structure of Discord servers you manage",
+              "Prepare changes and apply them once you approve",
+            ] as const
+          ).map((k) => (
             <li key={k} className="flex gap-2">
               <Check className="mt-0.5 size-4 shrink-0 text-brand" />
               {t(k)}
@@ -68,17 +75,19 @@ export function Consent() {
           ))}
         </ul>
       </div>
-      <p className="mt-4 text-xs leading-relaxed text-muted">{t("consent.never")}</p>
-      {redirectHost && <p className="mt-2 text-xs text-muted">{t("consent.redirect", { host: redirectHost })}</p>}
+      <p className="mt-4 text-xs leading-relaxed text-muted">
+        {t("It can never do anything you cannot do in Discord. Check the client and its permissions.")}
+      </p>
+      {redirectHost && <p className="mt-2 text-xs text-muted">{t("Returns to: {host}", { host: redirectHost })}</p>}
       <div className="mt-6 grid grid-cols-2 gap-3">
         <Button variant="secondary" disabled={busy} onClick={() => decide(false)}>
-          {t("consent.deny")}
+          {t("Deny")}
         </Button>
         <Button disabled={busy} onClick={() => decide(true)}>
-          {t("consent.allow")}
+          {t("Allow")}
         </Button>
       </div>
-      {error && <p className="mt-3 text-sm text-danger">{t("common.error")}</p>}
+      {error && <p className="mt-3 text-sm text-danger">{t("Could not load this. Please try again later.")}</p>}
     </AuthShell>
   );
 }

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { channelPermissions } from "../effective";
 import { PermissionFlagsBits as P, Routes, type APIGuildMember } from "discord-api-types/v10";
 import { z } from "zod";
@@ -156,13 +157,13 @@ function gateSteps(ctx: PlanContext<Snapshot>, next: Stored | null, current: Sto
   if (old?.messageId && old.channelId !== v?.channelId)
     steps.push({ op: "delete_panel_message", panelKey: "verify", channelId: old.channelId, messageId: old.messageId });
   if (!v) return;
-  if (requiresWeb(v) && !turnstileReady()) ctx.error("Turnstile keys are required / Turnstile の設定が必要です");
+  if (requiresWeb(v) && !turnstileReady()) ctx.error(t("Verification on the web needs Turnstile keys"));
   const reserved = [v.verified, v.pending].filter(Boolean);
   if (
     new Set(reserved).size !== reserved.length ||
     [next.joinRole, ...(next.panels[0]?.roleIds ?? [])].some((r) => r && reserved.includes(r))
   )
-    ctx.error("認証専用のロールを選択してください / Reserve distinct verification roles");
+    ctx.error(t("Choose separate roles that are only used for verification"));
   const body = {
     embeds: [
       {
@@ -209,13 +210,15 @@ export function communityPlan(snap: Snapshot, raw: unknown, current: Stored | nu
   const gate = next?.verification;
   if (gate) ids.push(gate.verified, ...(gate.pending ? [gate.pending] : []));
   if (ids.length || current?.joinRole || old) ctx.requirePermission(P.ManageRoles, "Manage Roles");
-  for (const id of ids) if (staff.has(id) || !canAssign(ctx, id)) ctx.error("自動付与できないロールです " + id);
+  for (const id of ids)
+    if (staff.has(id) || !canAssign(ctx, id))
+      ctx.error(t("This role can't be given automatically: {role}", { role: id }));
   for (const item of [gate, panel, next?.welcome, next?.leave]) {
     if (!item) continue;
     ctx.requirePermission(P.SendMessages, "Send Messages");
     ctx.requirePermission(P.EmbedLinks, "Embed Links");
     const c = snap.channels.find((c) => c.id === item.channelId && c.type === 0);
-    if (!c) ctx.error("テキストチャンネルを指定してください");
+    if (!c) ctx.error(t("Choose a text channel"));
     else if (gate && item === gate) {
       if (
         !has(
@@ -223,20 +226,20 @@ export function communityPlan(snap: Snapshot, raw: unknown, current: Stored | nu
           P.ViewChannel | P.ReadMessageHistory,
         )
       )
-        ctx.error("未認証メンバーが認証パネルを読めません / Check unverified channel access");
+        ctx.error(t("Unverified members can't read the verification panel"));
       if (
         !has(
           channelPermissions(snap, { userId: snap.bot.userId, roleIds: snap.bot.roleIds ?? [] }, c),
           P.ViewChannel | P.SendMessages | P.EmbedLinks,
         )
       )
-        ctx.error("Botの投稿権限が不足しています / Check bot channel access");
+        ctx.error(t("The bot can't post in this channel"));
     }
   }
   if (old?.messageId && old.channelId !== panel?.channelId)
     steps.push({ op: "delete_panel_message", channelId: old.channelId, messageId: old.messageId, panelKey: old.key });
   if (panel) {
-    if (panel.roleIds.length > roleLimit(panel.style)) ctx.error("ボタンは5個までです");
+    if (panel.roleIds.length > roleLimit(panel.style)) ctx.error(t("There can be up to 5 buttons"));
     const base = { panelKey: panel.key, channelId: panel.channelId, body: panelBody(panel, snap) };
     if (old?.messageId && old.channelId === panel.channelId) {
       panel.messageId = old.messageId;

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { lockdowns } from "@cordpilot/db";
 import { and, eq } from "drizzle-orm";
 import { PermissionFlagsBits as P, Routes, type APIChannel } from "discord-api-types/v10";
@@ -25,12 +26,18 @@ export async function planLocks(ctx: Ctx, snap: Snapshot, plan: Plan, channels: 
     const c = snap.channels.find((c) => c.id === channelId && [0, 5].includes(c.type));
     const entry = saved.find((x) => x.channelId === channelId);
     if (!c || !!entry !== unlock) {
-      plan.issues.push({ level: "error", message: "ロック状態を再確認してください " + channelId });
+      plan.issues.push({
+        level: "error",
+        message: t("Check whether the channel is locked: {channel}", { channel: channelId }),
+      });
       continue;
     }
     const original = entry ? entry.original : overwrite(c.overwrites, snap.guild.id);
     if (c.overwrites.some((o) => o.id !== snap.guild.id && BigInt(o.allow) & sent))
-      plan.issues.push({ level: "warning", message: "#" + c.name + " 個別の投稿許可は維持されます" });
+      plan.issues.push({
+        level: "warning",
+        message: t("{name}: separate permissions to post are kept", { name: "#" + c.name }),
+      });
     plan.steps.push({ op: "lockdown", channelId, unlock, original });
   }
 }
@@ -38,11 +45,12 @@ export async function applyLock(ctx: Ctx, guildId: string, step: Extract<Step, {
   const { original, channelId, unlock } = step;
   const channel = (await ctx.rest.get(Routes.channel(channelId))) as APIChannel;
   if (!("guild_id" in channel) || channel.guild_id !== guildId || !("permission_overwrites" in channel))
-    throw Error("チャンネルを確認できません");
+    throw Error(t("The channel could not be checked"));
   const now = overwrite(channel.permission_overwrites ?? [], guildId);
   const locked = blocked(original);
   const equals = (bits: Bits | null) => stableStringify(now) === stableStringify(bits);
-  if (!equals(original) && !(unlock && equals(locked))) throw Error("権限が変更されたため上書きを中止しました");
+  if (!equals(original) && !(unlock && equals(locked)))
+    throw Error(t("The permissions changed, so overwriting was stopped"));
   const path = Routes.channelPermission(channelId, guildId);
   if (!unlock) {
     await ctx.db.insert(lockdowns).values({ guildId, channelId, original });

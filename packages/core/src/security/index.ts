@@ -1,3 +1,4 @@
+import { t, type Key } from "../i18n";
 import { intentStatus } from "./intents";
 import { describeChanges } from "../plan/describe";
 import { detections } from "@cordpilot/db";
@@ -51,47 +52,52 @@ export async function securityOverview(ctx: Ctx, actor: Actor, guild: string, da
 }
 function configure(plan: Plan, snap: Snapshot, v: Policy, current: Policy) {
   const error = (message: string) => plan.issues.push({ level: "error", message });
-  const check = (flag: bigint, key: string) => {
-    if (!has(BigInt(snap.bot.permissions), flag)) error("Botに必要な権限: " + key);
+  const check = (flag: bigint, key: Key) => {
+    if (!has(BigInt(snap.bot.permissions), flag))
+      error(t("The bot needs these permissions: {permissions}", { permissions: t(key) }));
   };
   const active = (Object.keys(options) as Rule[]).filter((k) => v[k] !== "off");
   const actions = active.map((k) => v[k]);
-  if (actions.includes("timeout")) check(P.ModerateMembers, "Moderate Members");
-  if (actions.includes("kick")) check(P.KickMembers, "Kick Members");
-  if (actions.includes("ban")) check(P.BanMembers, "Ban Members");
+  if (actions.includes("timeout")) check(P.ModerateMembers, "Timeout Members (ModerateMembers)");
+  if (actions.includes("kick")) check(P.KickMembers, "Kick Members (KickMembers)");
+  if (actions.includes("ban")) check(P.BanMembers, "Ban Members (BanMembers)");
   if (
     actions.includes("delete") ||
     (v.clean && !["off", "monitor"].includes(v.honeypot)) ||
     (["spam", "invite", "phishing", "mentions", "honeypot"] as const).some((k) => !["monitor", "off"].includes(v[k]))
   )
-    check(P.ManageMessages, "Manage Messages");
-  if (v.nuke !== "off") check(P.ViewAuditLog, "View Audit Log");
-  if (v.phishing !== "off" && !v.domains.length) error("ブロック対象のドメインが必要です");
-  if (v.honeypot !== "off" && !v.trap) error("投稿禁止チャンネルを選択してください");
-  if (v.trap === "new" && v.honeypot === "off") error("検知方法を選択してください");
+    check(P.ManageMessages, "Manage Messages (ManageMessages)");
+  if (v.nuke !== "off") check(P.ViewAuditLog, "View Audit Log (ViewAuditLog)");
+  if (v.phishing !== "off" && !v.domains.length) error(t("Add domains to block"));
+  if (v.honeypot !== "off" && !v.trap) error(t("Choose the do-not-post channel"));
+  if (v.trap === "new" && v.honeypot === "off") error(t("Choose what to detect"));
   if (v.trap && v.trap !== "new" && (v.trap === v.log || v.channels.includes(v.trap)))
-    error("通知先や除外チャンネルを投稿禁止にはできません");
+    error(t("Notification and exempt channels can't be the do-not-post channel"));
   for (const id of [v.trap, v.log, ...v.channels])
     if (id && id !== "new" && !snap.channels.some((c) => c.id === id && c.type === 0))
-      error("テキストチャンネルを確認してください " + id);
+      error(t("Check the text channel {channel}", { channel: id }));
   for (const c of snap.channels.filter((c) => c.id === v.log || c.id === v.trap)) {
     const perms = channelPermissions(snap, { userId: snap.bot.userId, roleIds: snap.bot.roleIds ?? [] }, c);
-    if (!has(perms, P.ViewChannel | P.SendMessages)) error("Botが投稿できません #" + c.name);
-    if (c.id === v.trap && !has(perms, P.EmbedLinks)) error("BotにEmbed Linksが必要です #" + c.name);
+    if (!has(perms, P.ViewChannel | P.SendMessages)) error(t("The bot can't post in #{channel}", { channel: c.name }));
+    if (c.id === v.trap && !has(perms, P.EmbedLinks))
+      error(t("The bot needs Embed Links in #{channel}", { channel: c.name }));
     if (c.id === v.log && has(channelPermissions(snap, { roleIds: [] }, c), P.ViewChannel))
-      plan.issues.push({ level: "warning", message: "通知先は @everyone に公開されています #" + c.name });
+      plan.issues.push({
+        level: "warning",
+        message: t("@everyone can see the notification channel #{channel}", { channel: c.name }),
+      });
   }
   if (v.roles.some((id) => id === snap.guild.id || !snap.roles.some((r) => r.id === id)))
-    error("除外ロールを確認してください");
+    error(t("Check the exempt roles"));
   if (v.trap === "new") {
-    check(P.ManageChannels, "Manage Channels");
+    check(P.ManageChannels, "Manage Channels (ManageChannels)");
     plan.steps.push({
       op: "create_channel",
-      name: "投稿禁止",
+      name: t("do-not-post"),
       ref: "security-trap",
       parent: null,
       type: 0,
-      body: { topic: "投稿禁止 / Do not post here" },
+      body: { topic: t("Do not post here") },
     });
   }
   if (v.honeypot !== "off" && v.trap && (v.trap !== current.trap || current.honeypot === "off"))
@@ -111,13 +117,13 @@ export async function securityPlan(ctx: Ctx, _actor: Actor, snap: Snapshot, raw:
   const plan: Plan = { guildId, steps: [], issues: [] };
   if (input.action !== "configure") {
     if (!has(BigInt(snap.bot.permissions), P.ManageRoles))
-      plan.issues.push({ level: "error", message: "BotにManage Rolesが必要です" });
+      plan.issues.push({ level: "error", message: t("The bot needs Manage Roles") });
     await planLocks(ctx, snap, plan, input.channels, input.action === "unlock");
     return { plan, input, before: { action: input.action === "lock" ? "unlock" : "lock", channels: input.channels } };
   }
   const current = await readPolicy(ctx, guildId);
   if (input.previous && stableStringify(input.previous) !== stableStringify(current))
-    throw new AccessDenied("設定が変更されました。再読み込みしてください");
+    throw new AccessDenied(t("The settings were changed. Please reload"));
   configure(plan, snap, input.config, current);
   return { plan, input: { ...input, previous: current }, before: { action: "configure", config: current } };
 }

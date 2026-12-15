@@ -1,3 +1,4 @@
+import { type T } from "../../i18n";
 import { Verification } from "./Verification";
 import { MessageText } from "../../components/MessageText";
 import { useState } from "react";
@@ -7,50 +8,41 @@ import { Channel, Group, SaveBar, type Props } from "./Fields";
 
 type Config = Props["data"]["community"];
 type Panel = Config["panels"][number];
-type Editor = Pick<Props, "data" | "ja"> & { config: Config; set: (config: Config) => void };
+type Editor = Pick<Props, "data" | "t"> & { config: Config; set: (config: Config) => void };
 
-function issue({ data, ja, config }: Omit<Editor, "set">) {
+function issue({ data, t, config }: Omit<Editor, "set">) {
   const v = config.verification;
-  if (v && requiresWeb(v) && !data.webReady)
-    return ja
-      ? "Web認証には運営者によるTurnstileキーの設定が必要です。"
-      : "Web verification requires Turnstile keys on the server.";
-  if (v && (!v.verified || !v.channelId))
-    return ja ? "認証チャンネルと認証済みロールを選択してください。" : "Select a channel and verified role.";
+  if (v && requiresWeb(v) && !data.webReady) return t("Web verification requires Turnstile keys on the server.");
+  if (v && (!v.verified || !v.channelId)) return t("Select a channel and verified role.");
   const panel = config.panels[0];
-  if (panel && !panel.roleIds.length)
-    return ja ? "パネルに表示するロールを選んでください。" : "Select at least one role.";
+  if (panel && !panel.roleIds.length) return t("Select at least one role.");
   if (panel && panel.roleIds.length > roleLimit(panel.style))
-    return ja
-      ? "ボタンは5個までです。選択メニューに切り替えるか、ロールを減らしてください。"
-      : "Switch to a menu or select up to five buttons.";
+    return t("Switch to a menu or select up to five buttons.");
   if ([config.joinRole, ...(panel?.roleIds ?? [])].some((id) => id && !data.assignable.includes(id)))
-    return ja
-      ? "自動ロールに付与できない項目があります。選択を解除してください。"
-      : "Remove unavailable roles in Auto roles.";
+    return t("Remove unavailable roles in Auto roles.");
   const channels = [...data.channels, ...data.categories.flatMap((c) => c.channels ?? [])];
   for (const [key, item] of [
-    [ja ? "参加" : "Join", config.welcome],
-    [ja ? "退出" : "Leave", config.leave],
-    [ja ? "ロール" : "Roles", panel],
+    [t("Join"), config.welcome],
+    [t("Leave"), config.leave],
+    [t("Roles"), panel],
   ] as const) {
     if (!item) continue;
     if (!channels.some((c) => c.id === item.channelId && c.type === "text"))
-      return ja ? key + "の投稿先を選んでください。" : "Choose a channel for " + key + ".";
-    if (!item.title.trim()) return ja ? key + "のタイトルを入力してください。" : "Enter a title for " + key + ".";
+      return t("Choose a channel for {key}.", { key });
+    if (!item.title.trim()) return t("Enter a title for {key}.", { key });
   }
 }
 
 export function Community({
   data,
-  ja,
+  t,
   roles,
   plan,
   id,
   verification,
 }: Props & { roles: boolean; verification: boolean }) {
   const [config, set] = useState(data.community);
-  const error = issue({ data, ja, config });
+  const error = issue({ data, t, config });
   const dirty = JSON.stringify(config) !== JSON.stringify(data.community);
   return (
     <form
@@ -61,25 +53,19 @@ export function Community({
       }}
     >
       {verification ? (
-        <Verification {...{ config, set, data, id, ja }} />
+        <Verification {...{ config, set, data, id, t }} />
       ) : roles ? (
-        <Roles {...{ data, ja, config, set }} />
+        <Roles {...{ data, t, config, set }} />
       ) : (
-        <Notices {...{ data, ja, config, set }} />
+        <Notices {...{ data, t, config, set }} />
       )}
-      <SaveBar ja={ja} dirty={dirty} error={error} discard={() => set(data.community)} />
-      {!roles && (
-        <p className="text-muted text-xs">
-          {ja
-            ? "入退室の検知にはBotの Server Members Intent が必要です。"
-            : "Join and leave events require the Server Members Intent."}
-        </p>
-      )}
+      <SaveBar t={t} dirty={dirty} error={error} discard={() => set(data.community)} />
+      {!roles && <p className="text-muted text-xs">{t("Join and leave events require the Server Members Intent.")}</p>}
     </form>
   );
 }
 
-function Roles({ data, ja, config, set }: Editor) {
+function Roles({ data, t, config, set }: Editor) {
   const panel = config.panels[0];
   const choices = data.roles.filter((r) => data.assignable.includes(r.id!));
   const update = (value: Partial<Panel>) => {
@@ -89,21 +75,17 @@ function Roles({ data, ja, config, set }: Editor) {
     <div className="role-settings">
       <label className="setting-row">
         <span>
-          <strong>{ja ? "参加時に付与" : "Role on join"}</strong>
-          <small>
-            {ja
-              ? "サーバーに参加したメンバー全員に自動で付与します。"
-              : "Automatically give this role to every new member."}
-          </small>
+          <strong>{t("Role on join")}</strong>
+          <small>{t("Automatically give this role to every new member.")}</small>
         </span>
         <select
           value={config.joinRole ?? ""}
           onChange={(e) => set({ ...config, joinRole: e.target.value || undefined })}
         >
-          <option value="">{ja ? "なし" : "None"}</option>
+          <option value="">{t("None")}</option>
           {config.joinRole && !data.assignable.includes(config.joinRole) && (
             <option disabled value={config.joinRole}>
-              {ja ? "付与不可" : "Unavailable"} · {config.joinRole}
+              {t("Unavailable")} · {config.joinRole}
             </option>
           )}
           {choices.map((r) => (
@@ -115,12 +97,8 @@ function Roles({ data, ja, config, set }: Editor) {
       </label>
       <label className="setting-row">
         <span>
-          <strong>{ja ? "メンバーによるロール選択" : "Self-assignable roles"}</strong>
-          <small>
-            {ja
-              ? "Discordに選択パネルを投稿し、メンバーが自分でロールを追加・解除できるようにします。"
-              : "Post a panel where members can add or remove their own roles."}
-          </small>
+          <strong>{t("Self-assignable roles")}</strong>
+          <small>{t("Post a panel where members can add or remove their own roles.")}</small>
         </span>
         <input
           role="switch"
@@ -134,7 +112,7 @@ function Roles({ data, ja, config, set }: Editor) {
                     data.community.panels[0] ?? {
                       key: "roles",
                       channelId: "",
-                      title: ja ? "ロールを選択" : "Choose a role",
+                      title: t("Choose a role"),
                       roleIds: [],
                       style: "buttons",
                     },
@@ -145,26 +123,21 @@ function Roles({ data, ja, config, set }: Editor) {
         />
       </label>
       <p className="setting-note">
-        {ja
-          ? "管理権限を持つロールとチケット担当は対象外です。非公開チャンネルの閲覧範囲も確認してください。"
-          : "Privileged and ticket staff roles are excluded. Check private channel access before assigning roles."}
+        {t("Privileged and ticket staff roles are excluded. Check private channel access before assigning roles.")}
       </p>
       {panel && (
         <div className="split">
-          <Group
-            title={ja ? "選択パネル" : "Role panel"}
-            description={ja ? "メンバーが押してロールを選ぶメッセージです。" : "The message members use to pick roles."}
-          >
+          <Group title={t("Role panel")} description={t("The message members use to pick roles.")}>
             <label>
-              {ja ? "投稿先" : "Channel"}
-              <Channel {...{ data, ja }} value={panel.channelId} change={(channelId) => update({ channelId })} />
+              {t("Channel")}
+              <Channel {...{ data, t }} value={panel.channelId} change={(channelId) => update({ channelId })} />
             </label>
             <label>
-              {ja ? "タイトル" : "Title"}
+              {t("Title")}
               <input required maxLength={256} value={panel.title} onChange={(e) => update({ title: e.target.value })} />
             </label>
             <MessageText
-              label={ja ? "説明" : "Description"}
+              label={t("Description")}
               limit={4096}
               value={panel.description ?? ""}
               change={(description) => update({ description: description || undefined })}
@@ -178,7 +151,7 @@ function Roles({ data, ja, config, set }: Editor) {
                     aria-pressed={panel.style === style}
                     onClick={() => update({ style })}
                   >
-                    {style === "buttons" ? (ja ? "ボタン" : "Buttons") : ja ? "選択メニュー" : "Menu"}
+                    {style === "buttons" ? t("Buttons") : t("Menu")}
                   </button>
                 ))}
               </div>
@@ -186,10 +159,10 @@ function Roles({ data, ja, config, set }: Editor) {
                 {panel.roleIds.length} / {roleLimit(panel.style)}
               </span>
             </div>
-            <RolePicker {...{ panel, choices, ja, update }} />
+            <RolePicker {...{ panel, choices, t, update }} />
           </Group>
           <aside className="live-preview">
-            <RolePreview {...{ panel, choices, ja }} />
+            <RolePreview {...{ panel, choices, t }} />
           </aside>
         </div>
       )}
@@ -197,8 +170,8 @@ function Roles({ data, ja, config, set }: Editor) {
   );
 }
 
-type Picker = { panel: Panel; choices: Props["data"]["roles"]; ja: boolean };
-function RolePicker({ panel, choices, ja, update }: Picker & { update: (patch: Partial<Panel>) => void }) {
+type Picker = { panel: Panel; choices: Props["data"]["roles"]; t: T };
+function RolePicker({ panel, choices, t, update }: Picker & { update: (patch: Partial<Panel>) => void }) {
   const [query, filter] = useState("");
   const rows = choices.filter((r) => r.name.toLowerCase().includes(query.trim().toLowerCase()));
   const remove = (id: string) => update({ roleIds: panel.roleIds.filter((v) => v !== id) });
@@ -207,8 +180,8 @@ function RolePicker({ panel, choices, ja, update }: Picker & { update: (patch: P
       {choices.length > 5 && (
         <input
           type="search"
-          aria-label={ja ? "ロール検索" : "Search roles"}
-          placeholder={ja ? "ロールを検索" : "Search roles"}
+          aria-label={t("Search roles")}
+          placeholder={t("Search roles")}
           value={query}
           onChange={(e) => filter(e.target.value)}
         />
@@ -217,11 +190,11 @@ function RolePicker({ panel, choices, ja, update }: Picker & { update: (patch: P
         .filter((id) => !choices.some((r) => r.id === id))
         .map((id) => (
           <button type="button" className="link block" key={id} onClick={() => remove(id)}>
-            {ja ? "付与不可のロールを外す" : "Remove unavailable role"} · {id}
+            {t("Remove unavailable role")} · {id}
           </button>
         ))}
       <div className="checklist">
-        {!rows.length && <p className="p-3 text-muted">{ja ? "該当するロールがありません" : "No matching roles"}</p>}
+        {!rows.length && <p className="p-3 text-muted">{t("No matching roles")}</p>}
         {rows.map((r) => {
           const checked = panel.roleIds.includes(r.id!);
           return (
@@ -242,15 +215,15 @@ function RolePicker({ panel, choices, ja, update }: Picker & { update: (patch: P
   );
 }
 
-function RolePreview({ panel, choices, ja }: Picker) {
+function RolePreview({ panel, choices, t }: Picker) {
   const labels = panel.roleIds.map((id) => choices.find((r) => r.id === id)?.name ?? id);
   return (
-    <Group title={ja ? "Discordでの表示" : "Discord preview"}>
+    <Group title={t("Discord preview")}>
       <div className="rounded-lg p-4" style={{ background: D.bg }}>
-        <BotMessage time={ja ? "プレビュー" : "Preview"}>
+        <BotMessage time={t("Preview")}>
           <Embed color={D.sidebar} title={panel.title} description={panel.description} />
           {labels.length === 0 ? (
-            <p>{ja ? "選んだロールがここに表示されます。" : "Selected roles will appear here."}</p>
+            <p>{t("Selected roles will appear here.")}</p>
           ) : panel.style === "buttons" ? (
             <Buttons>
               {labels.slice(0, 5).map((label, i) => (
@@ -271,7 +244,7 @@ function RolePreview({ panel, choices, ja }: Picker) {
     </Group>
   );
 }
-function Notices({ data, ja, config, set }: Editor) {
+function Notices({ data, t, config, set }: Editor) {
   const [event, choose] = useState<"welcome" | "leave" | "dm">("welcome");
   const note = config[event];
   const patch = (delta: Partial<NonNullable<Config["welcome"]>>) => set({ ...config, [event]: { ...note, ...delta } });
@@ -281,36 +254,20 @@ function Notices({ data, ja, config, set }: Editor) {
       <div className="switcher">
         {(["welcome", "leave", "dm"] as const).map((k) => (
           <button type="button" key={k} aria-pressed={event === k} onClick={() => choose(k)}>
-            {k === "dm"
-              ? ja
-                ? "歓迎DM"
-                : "Welcome DM"
-              : ja
-                ? k === "welcome"
-                  ? "参加"
-                  : "退出"
-                : k === "welcome"
-                  ? "Join"
-                  : "Leave"}
-            {config[k] && <span className="on-dot" aria-label={ja ? "オン" : "On"} />}
+            {k === "dm" ? t("Welcome DM") : k === "welcome" ? t("Joined") : t("Left")}
+            {config[k] && <span className="on-dot" aria-label={t("On")} />}
           </button>
         ))}
       </div>
       <label className="setting-row">
         <span>
-          <strong>{ja ? "通知を送る" : "Send notification"}</strong>
+          <strong>{t("Send notification")}</strong>
           <small>
             {event === "dm"
-              ? ja
-                ? "参加したメンバー本人にDMを送ります。"
-                : "Send a direct message to each new member."
+              ? t("Send a direct message to each new member.")
               : event === "welcome"
-                ? ja
-                  ? "メンバーの参加をチャンネルで知らせます。"
-                  : "Announce new members in a channel."
-                : ja
-                  ? "メンバーの退出をチャンネルで知らせます。"
-                  : "Announce departures in a channel."}
+                ? t("Announce new members in a channel.")
+                : t("Announce departures in a channel.")}
           </small>
         </span>
         <input
@@ -323,14 +280,7 @@ function Notices({ data, ja, config, set }: Editor) {
               [event]: e.target.checked
                 ? {
                     ...(event === "dm" ? {} : { channelId: "" }),
-                    title:
-                      event !== "leave"
-                        ? ja
-                          ? "ようこそ、{user} さん"
-                          : "Welcome, {user}"
-                        : ja
-                          ? "{user} さんが退出しました"
-                          : "{user} left",
+                    title: event !== "leave" ? t("Welcome, {user}") : t("{user} left"),
                     description: "",
                     color: "#777777",
                   }
@@ -341,37 +291,36 @@ function Notices({ data, ja, config, set }: Editor) {
       </label>
       {note && (
         <div className="split">
-          <Group title={ja ? "メッセージの内容" : "Message"}>
+          <Group title={t("Message")}>
             {"channelId" in note && (
               <label>
-                {ja ? "投稿先" : "Channel"}
+                {t("Channel")}
                 <Channel
                   data={data}
-                  ja={ja}
+                  t={t}
                   value={String(note.channelId)}
                   change={(channelId) => patch({ channelId })}
                 />
               </label>
             )}
             <label>
-              {ja ? "タイトル" : "Title"}
+              {t("Title")}
               <input required maxLength={256} value={note.title} onChange={(e) => patch({ title: e.target.value })} />
             </label>
             <MessageText
-              label={ja ? "本文" : "Message"}
+              label={t("Message")}
               limit={3500}
               value={note.description}
               change={(description) => patch({ description })}
             />
             <p className="text-muted text-xs">
-              {ja ? "使える置き換え: " : "Placeholders: "}
-              <code>{"{user}"}</code> {ja ? "メンバー" : "member"} · <code>{"{server}"}</code>{" "}
-              {ja ? "サーバー名" : "server"} · <code>{"{count}"}</code> {ja ? "メンバー数" : "member count"}
+              {t("Placeholders:")} <code>{"{user}"}</code> {t("member")} · <code>{"{server}"}</code> {t("server")} ·{" "}
+              <code>{"{count}"}</code> {t("member count")}
             </p>
             <details className="more-options" open={!!(note.image || note.link)}>
-              <summary>{ja ? "画像・リンク・色" : "Image, link and color"}</summary>
+              <summary>{t("Image, link and color")}</summary>
               <label>
-                {ja ? "画像URL" : "Image URL"}
+                {t("Image URL")}
                 <input
                   type="url"
                   pattern="https://.+"
@@ -384,16 +333,14 @@ function Notices({ data, ja, config, set }: Editor) {
                 <input
                   type="checkbox"
                   checked={!!note.link}
-                  onChange={(e) =>
-                    patch({ link: e.target.checked ? { label: ja ? "詳しく見る" : "Learn more", url: "" } : undefined })
-                  }
+                  onChange={(e) => patch({ link: e.target.checked ? { label: t("Learn more"), url: "" } : undefined })}
                 />
-                {ja ? "リンクボタン" : "Link button"}
+                {t("Link button")}
               </label>
               {note.link && (
                 <>
                   <label>
-                    {ja ? "ボタン名" : "Label"}
+                    {t("Button label")}
                     <input
                       required
                       maxLength={80}
@@ -415,15 +362,15 @@ function Notices({ data, ja, config, set }: Editor) {
                 </>
               )}
               <label>
-                {ja ? "色" : "Color"}{" "}
+                {t("Color")}{" "}
                 <input type="color" value={note.color} onChange={(e) => patch({ color: e.target.value })} />
               </label>
             </details>
           </Group>
           <div className="live-preview min-w-0">
-            <Group title={ja ? "Discordでの表示" : "Discord preview"}>
+            <Group title={t("Discord preview")}>
               <div className="rounded-lg p-4" style={{ background: D.bg }}>
-                <BotMessage time={ja ? "プレビュー" : "Preview"}>
+                <BotMessage time={t("Preview")}>
                   <Embed {...renderNotice(note, "sora", "Community")} color={note.color} />
                   {note.image?.startsWith("https://") && (
                     <img className="mt-2 max-h-48 rounded" referrerPolicy="no-referrer" src={note.image} alt="" />

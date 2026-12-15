@@ -1,3 +1,4 @@
+import { lookup, type Key, type T } from "../../../i18n";
 import { ask } from "../../../components/confirm";
 import { useEffect, useState } from "react";
 import { guildApi, type DeliveryHistory } from "../../../api";
@@ -5,8 +6,8 @@ import { Button } from "../../../components/ui";
 import { MessageSchema, type Publication } from "./types";
 import { Pending } from "../Pending";
 
-type Open = { ja: boolean; open: (v: Publication) => void };
-export function JsonEditor({ ja, open, value }: Open & { value: Publication }) {
+type Open = { t: T; open: (v: Publication) => void };
+export function JsonEditor({ t, open, value }: Open & { value: Publication }) {
   const [text, set] = useState(JSON.stringify(value, null, 2));
   const [error, fail] = useState("");
   const load = () => {
@@ -32,12 +33,11 @@ export function JsonEditor({ ja, open, value }: Open & { value: Publication }) {
       </label>
       {error && (
         <p role="alert" className="notice danger">
-          {ja ? "この項目を確認してください: " : "Check these fields: "}
-          {error}
+          {t("Check these fields:")} {error}
         </p>
       )}
       <div className="flex gap-2 flex-wrap">
-        <Button onClick={load}>{ja ? "読み込む" : "Import"}</Button>
+        <Button onClick={load}>{t("Import")}</Button>
         <Button
           variant="secondary"
           onClick={() => {
@@ -48,7 +48,7 @@ export function JsonEditor({ ja, open, value }: Open & { value: Publication }) {
             setTimeout(() => URL.revokeObjectURL(a.href), 1000);
           }}
         >
-          {ja ? "書き出す" : "Export"}
+          {t("Export")}
         </Button>
       </div>
     </div>
@@ -62,7 +62,7 @@ function saved(key: string): Entry[] {
   return rows;
 }
 
-export function Library({ ja, open, value, storage }: Open & { value: Publication; storage: string }) {
+export function Library({ t, open, value, storage }: Open & { value: Publication; storage: string }) {
   const [name, set] = useState("");
   const [entries, list] = useState<Entry[]>([]);
   const [error, fail] = useState(false);
@@ -94,60 +94,55 @@ export function Library({ ja, open, value, storage }: Open & { value: Publicatio
     ]);
   return (
     <div className="stack max-w-xl">
-      <p className="text-muted">
-        {ja
-          ? "このブラウザに保存します。テンプレートには予約日時・編集対象を含めません。"
-          : "Saved in this browser. Templates exclude schedules and edit targets."}
-      </p>
+      <p className="text-muted">{t("Saved in this browser. Templates exclude schedules and edit targets.")}</p>
       <label>
-        {ja ? "保存する名前" : "Name"}
-        <input
-          placeholder={ja ? "例: 週次のお知らせ" : "e.g. Weekly update"}
-          value={name}
-          onChange={(e) => set(e.target.value)}
-        />
+        {t("Name")}
+        <input placeholder={t("e.g. Weekly update")} value={name} onChange={(e) => set(e.target.value)} />
       </label>
       <div className="flex flex-wrap gap-2">
-        {[false, true].map((t) => (
-          <Button key={String(t)} disabled={!name.trim()} variant={t ? "secondary" : "primary"} onClick={() => save(t)}>
-            {t ? (ja ? "テンプレートに保存" : "Save template") : ja ? "下書きに保存" : "Save draft"}
+        {[false, true].map((template) => (
+          <Button
+            key={String(template)}
+            disabled={!name.trim()}
+            variant={template ? "secondary" : "primary"}
+            onClick={() => save(template)}
+          >
+            {template ? t("Save template") : t("Save draft")}
           </Button>
         ))}
       </div>
       {error && (
         <p role="alert" className="notice danger">
-          {ja ? "端末の保存容量やブラウザの設定を確認してください。" : "Check browser storage and available space."}
+          {t("Check browser storage and available space.")}
         </p>
       )}
-      {entries.length === 0 && (
-        <p className="empty">{ja ? "保存したメッセージはまだありません。" : "Nothing saved yet."}</p>
-      )}
+      {entries.length === 0 && <p className="empty">{t("Nothing saved yet.")}</p>}
       <div>
         {entries.map((row, i) => (
           <div key={i} className="line">
             <span className="status" data-tone={row.template ? "info" : undefined}>
-              {row.template ? (ja ? "テンプレート" : "Template") : ja ? "下書き" : "Draft"}
+              {row.template ? t("Template") : t("Draft")}
             </span>
-            <button className="name" title={ja ? "作成画面で開く" : "Open in composer"} onClick={() => open(row.value)}>
+            <button className="name" title={t("Open in composer")} onClick={() => open(row.value)}>
               {row.name}
             </button>
-            <button onClick={() => update([{ ...row, name: row.name + (ja ? " のコピー" : " copy") }, ...entries])}>
-              {ja ? "複製" : "Duplicate"}
+            <button onClick={() => update([{ ...row, name: t("{name} copy", { name: row.name }) }, ...entries])}>
+              {t("Duplicate")}
             </button>
             <button
               onClick={async () => {
                 if (
                   await ask({
-                    title: ja ? `「${row.name}」を削除しますか？` : `Delete “${row.name}”?`,
-                    body: ja ? "この端末に保存した内容が消えます。" : "Removes it from this browser.",
-                    action: ja ? "削除する" : "Delete",
+                    title: t("Delete “{name}”?", { name: row.name }),
+                    body: t("Removes it from this browser."),
+                    action: t("Delete"),
                     danger: true,
                   })
                 )
                   update(entries.filter((_, j) => j !== i));
               }}
             >
-              {ja ? "削除" : "Delete"}
+              {t("Delete")}
             </button>
           </div>
         ))}
@@ -156,7 +151,9 @@ export function Library({ ja, open, value, storage }: Open & { value: Publicatio
   );
 }
 
-export function History({ ja, open, id, go }: Open & { id: string; go: (id: string) => void }) {
+const STATES: Record<string, Key> = { queued: "Queued", failed: "Delivery failed", sending: "Sending" };
+
+export function History({ t, open, id, go }: Open & { id: string; go: (id: string) => void }) {
   const [history, set] = useState<DeliveryHistory>();
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
@@ -182,19 +179,18 @@ export function History({ ja, open, id, go }: Open & { id: string; go: (id: stri
     if (!v) throw Error();
     open({ ...v, at: undefined, repeat: undefined, edit });
   };
-  const states: Record<string, string> = { queued: "予約中", failed: "配信失敗", sending: "送信中" };
-  const empty = <p className="text-muted">{ja ? "まだありません。" : "Nothing yet."}</p>;
+  const empty = <p className="text-muted">{t("Nothing yet.")}</p>;
   return (
     <fieldset disabled={busy} className="space-y-4">
       {error && (
         <p role="alert" className="notice danger">
-          {ja ? "操作できませんでした。再読み込みしてください。" : "Request failed. Reload and try again."}
+          {t("Request failed. Reload and try again.")}
         </p>
       )}
       {!history && !error && <Pending />}
       {history && (
         <>
-          <h2>{ja ? "予約配信" : "Scheduled"}</h2>
+          <h2>{t("Scheduled posts")}</h2>
           {history.jobs.length === 0 && empty}
           {history.jobs.map((j) => (
             <div className="line flex-wrap" key={j.id}>
@@ -204,24 +200,21 @@ export function History({ ja, open, id, go }: Open & { id: string; go: (id: stri
                     className="status"
                     data-tone={j.state === "failed" ? "danger" : j.state === "queued" ? "info" : undefined}
                   >
-                    {ja ? states[j.state] : j.state}
+                    {lookup(t, STATES, j.state)}
                   </span>{" "}
-                  {new Date(j.at).toLocaleString()}{" "}
-                  {j.repeat && (ja ? (j.repeat === "daily" ? "毎日" : "毎週") : j.repeat)}
+                  {new Date(j.at).toLocaleString(t.lang)} {j.repeat && t(j.repeat === "daily" ? "Daily" : "Weekly")}
                 </small>
                 <p>{j.title}</p>
               </div>
-              <button onClick={() => go(j.id)}>{ja ? "詳細" : "Details"}</button>
+              <button onClick={() => go(j.id)}>{t("Details")}</button>
               {j.state === "queued" && (
                 <button
                   onClick={async () => {
                     if (
                       await ask({
-                        title: ja ? "以降の配信を停止しますか？" : "Stop future deliveries?",
-                        body: ja
-                          ? `「${j.title}」の予約は送信されなくなります。`
-                          : `“${j.title}” will no longer be sent.`,
-                        action: ja ? "停止する" : "Stop",
+                        title: t("Stop future deliveries?"),
+                        body: t("“{title}” will no longer be sent.", { title: j.title }),
+                        action: t("Stop"),
                         danger: true,
                       })
                     )
@@ -231,12 +224,12 @@ export function History({ ja, open, id, go }: Open & { id: string; go: (id: stri
                       });
                   }}
                 >
-                  {ja ? "停止" : "Stop"}
+                  {t("Stop")}
                 </button>
               )}
             </div>
           ))}
-          <h2 className="pt-5">{ja ? "送信履歴" : "Sent"}</h2>
+          <h2 className="pt-5">{t("Sent")}</h2>
           {!history.sent.length && empty}
           {history.sent.map((s) => (
             <div key={s.messageId} className="space-y-1 border-b border-border pb-3">
@@ -249,15 +242,13 @@ export function History({ ja, open, id, go }: Open & { id: string; go: (id: stri
                 {s.title}
               </a>
               <div className="line flex-wrap">
-                <small className="text-muted">{new Date(s.at).toLocaleString()}</small>
-                <button onClick={() => run(() => edit(s.id))}>{ja ? "複製" : "Duplicate"}</button>
-                {!s.custom && (
-                  <button onClick={() => run(() => edit(s.id, s.messageId))}>{ja ? "編集" : "Edit"}</button>
-                )}
+                <small className="text-muted">{new Date(s.at).toLocaleString(t.lang)}</small>
+                <button onClick={() => run(() => edit(s.id))}>{t("Duplicate")}</button>
+                {!s.custom && <button onClick={() => run(() => edit(s.id, s.messageId))}>{t("Edit")}</button>}
                 {Object.entries({
-                  pin_message: ja ? "ピン留め" : "Pin",
-                  unpin_message: ja ? "ピン解除" : "Unpin",
-                  delete_messages: ja ? "削除" : "Delete",
+                  pin_message: t("Pin"),
+                  unpin_message: t("Unpin"),
+                  delete_messages: t("Delete"),
                 }).map(([key, label]) => (
                   <button
                     key={key}

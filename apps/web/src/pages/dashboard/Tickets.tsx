@@ -3,13 +3,14 @@ import { useState } from "react";
 import { useAccount, useGuildReads, useRead } from "./reads";
 import { Pending } from "./Pending";
 import { guildApi } from "../../api";
-import { useI18n } from "../../i18n";
+import { lookup, type Key } from "../../i18n";
 import { TicketEditor } from "../TicketEditor";
 import { Pager, useLabels } from "./Operations";
 
+const LABELS: Record<string, Key> = { open: "In progress", closed: "Closed", deleted: "Deleted", all: "All" };
+
 export function Tickets({ id, version, onPlan }: { id: string; version: number; onPlan: (op: string) => void }) {
-  const { ja, date } = useLabels();
-  const { t } = useI18n();
+  const { t, date } = useLabels();
   const { data: me } = useAccount();
   const reads = useGuildReads();
   const [saving, wait] = useState(false);
@@ -29,19 +30,13 @@ export function Tickets({ id, version, onPlan }: { id: string; version: number; 
   const [status, filter] = useState("open");
   const [page, change] = useState(1);
   const { data: list, error: listError } = useRead(reads.tickets, status + "/" + page, version);
-  const labels: Record<string, string> = ja
-    ? { open: "対応中", closed: "終了", deleted: "削除済み", all: "すべて" }
-    : { open: "Open", closed: "Closed", deleted: "Deleted", all: "All" };
   return (
     <div className="sections">
       {stats && (
         <dl className="metrics">
-          {(ja
-            ? ["受付 · 30日", "終了 · 30日", "初回返信（分）", "平均評価"]
-            : ["Opened · 30d", "Closed · 30d", "First reply (min)", "Rating"]
-          ).map((title, i) => (
+          {(["Opened · 30 days", "Closed · 30 days", "First reply (min)", "Rating"] as const).map((title, i) => (
             <div key={title}>
-              <dt>{title}</dt>
+              <dt>{t(title)}</dt>
               <dd>
                 {
                   [
@@ -56,10 +51,10 @@ export function Tickets({ id, version, onPlan }: { id: string; version: number; 
           ))}
         </dl>
       )}
-      {(failed || statsError) && <p role="alert">{t("common.error")}</p>}
+      {(failed || statsError) && <p role="alert">{t("Could not load this. Please try again later.")}</p>}
       <section>
         <div className="section-title">
-          <h2>{ja ? "問い合わせ" : "Requests"}</h2>
+          <h2>{t("Requests")}</h2>
           <div className="switcher">
             {["open", "closed", "all"].map((key) => (
               <button
@@ -70,27 +65,25 @@ export function Tickets({ id, version, onPlan }: { id: string; version: number; 
                   change(1);
                 }}
               >
-                {labels[key]}
+                {t(LABELS[key]!)}
               </button>
             ))}
           </div>
         </div>
         {listError ? (
-          <p role="alert">{t("common.error")}</p>
+          <p role="alert">{t("Could not load this. Please try again later.")}</p>
         ) : !list ? (
           <Pending />
         ) : (
           <>
             <div className="records">
-              {!list.rows.length && (
-                <p className="empty">{ja ? "該当するチケットはありません" : "No matching tickets"}</p>
-              )}
+              {!list.rows.length && <p className="empty">{t("No matching tickets")}</p>}
               {!!list.rows.length && (
                 <div className="record record-head">
-                  <span>{ja ? "番号・種類" : "Ticket"}</span>
-                  <span>{ja ? "担当" : "Assignment"}</span>
-                  <span>{ja ? "状態" : "Status"}</span>
-                  <span>{ja ? "作成日時" : "Created"}</span>
+                  <span>{t("Ticket")}</span>
+                  <span>{t("Assignment")}</span>
+                  <span>{t("Status")}</span>
+                  <span>{t("Created")}</span>
                 </div>
               )}
               {list.rows.map((ticket) => {
@@ -111,7 +104,7 @@ export function Tickets({ id, version, onPlan }: { id: string; version: number; 
                           className="link py-1"
                           onClick={() => assign(ticket.number, !ticket.claimedBy)}
                         >
-                          {ticket.claimedBy ? (ja ? "自分（外れる）" : "You (release)") : ja ? "担当する" : "Claim"}
+                          {ticket.claimedBy ? t("You (release)") : t("Claim")}
                         </button>
                       ) : (
                         <span className="break-all text-muted">{ticket.claimedBy}</span>
@@ -119,7 +112,7 @@ export function Tickets({ id, version, onPlan }: { id: string; version: number; 
                     </span>
                     <span>
                       <span className="status" data-tone={ticket.status === "open" ? "warn" : undefined}>
-                        {labels[ticket.status]}
+                        {lookup(t, LABELS, ticket.status)}
                       </span>
                     </span>
                     <span className="text-muted">{stamp}</span>
@@ -129,7 +122,7 @@ export function Tickets({ id, version, onPlan }: { id: string; version: number; 
                         href={`https://discord.com/channels/${id}/${ticket.channelId}`}
                         target="_blank"
                         rel="noreferrer"
-                        aria-label={(ja ? "Discordで開く " : "Open in Discord ") + "#" + ticket.number}
+                        aria-label={t("Open #{number} in Discord", { number: ticket.number })}
                       >
                         <ArrowUpRight size={16} />
                       </a>
@@ -143,7 +136,7 @@ export function Tickets({ id, version, onPlan }: { id: string; version: number; 
         )}
       </section>
       <section className="ticket-settings">
-        <h2>{ja ? "受付の設定" : "Intake settings"}</h2>
+        <h2>{t("Intake settings")}</h2>
         <TicketEditor id={id} onPlan={onPlan} />
       </section>
     </div>

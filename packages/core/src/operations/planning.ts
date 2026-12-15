@@ -1,3 +1,4 @@
+import { currentLang, t } from "../i18n";
 import { automationPlan } from "../automation/config";
 import { staffPlan } from "../staff/cases";
 import { securityPlan } from "../security";
@@ -5,12 +6,11 @@ import { publicationPlan } from "../messages/plan";
 import { assignmentPlan } from "../modules/assignment";
 import { reviewPlan } from "../modules/admissions";
 import { stableStringify } from "../util";
-import { AccessDenied, requireAdmin } from "../access";
+import { AccessDenied, requireAdmin, type Actor, type Ctx } from "../access";
 import { CommunitySchema, communityPlan, readCommunity, staffRoles } from "../modules/community";
 import { approvalModes, operations } from "@cordpilot/db";
 import { Routes, type APIGuildMember } from "discord-api-types/v10";
 import { z } from "zod";
-import type { Actor, Ctx } from "../access";
 import { readApprovalMode } from "../approval";
 import { formatPlan } from "../format";
 import { exportSpec } from "../spec-export";
@@ -89,7 +89,7 @@ export const planners: Record<string, Planner> = {
         const saved = CommunitySchema.parse(current ?? { panels: [] });
         if (saved.verification || CommunitySchema.nullable().parse(config)?.verification) requireAdmin(snap);
         if (previous && stableStringify(previous) !== stableStringify(saved))
-          throw new AccessDenied("設定が変更されました。再読み込みしてください");
+          throw new AccessDenied(t("The settings were changed. Please reload"));
         return {
           plan: communityPlan(snap, config, current, await staffRoles(ctx, snap.guild.id)),
           input: { module, config, previous: saved },
@@ -173,7 +173,7 @@ export async function createOperation(
       source: actor.source,
       kind,
       input: built.input,
-      plan,
+      plan: { ...plan, lang: currentLang() },
       preview: formatPlan(plan, snap),
       revertOf: revertOf ?? null,
       status: plan.steps.length === 0 || hasErrors(plan) ? "superseded" : "planned",

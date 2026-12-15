@@ -6,6 +6,7 @@ import {
   type Actor,
   type Ctx,
   type planServerSpec,
+  t,
 } from "@cordpilot/core";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -29,9 +30,10 @@ export function createKit(server: McpServer, ctx: Ctx, actor: Actor, log: (e: un
       try {
         return await fn(args);
       } catch (e) {
-        if (e instanceof z.ZodError) return text(`入力が不正です:\n${z.prettifyError(e)}`, true);
+        if (e instanceof z.ZodError)
+          return text(t("The input is not valid:\n{issues}", { issues: z.prettifyError(e) }), true);
         if (e instanceof AccessDenied || e instanceof IntentRequired)
-          return text(`アクセスできません: ${e.message}`, true);
+          return text(t("No access: {message}", { message: e.message }), true);
         log(safeFailure(e));
         return text(safeFailure(e), true);
       }
@@ -41,8 +43,10 @@ export function createKit(server: McpServer, ctx: Ctx, actor: Actor, log: (e: un
     return text(
       `${r.preview}\n\n` +
         (applicable
-          ? `operation_id: ${r.operationId}\nユーザーの承認を得てから apply_changes を呼んでください。`
-          : "この計画は適用できません。"),
+          ? t("operation_id: {operationId}\nGet the user's approval before calling apply_changes.", {
+              operationId: r.operationId,
+            })
+          : t("This plan can't be applied.")),
     );
   };
   return { server, ctx, actor, tool, planned };

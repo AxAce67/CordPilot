@@ -5,7 +5,8 @@ import { api, type ConnectedApp } from "../api";
 import { ask } from "../components/confirm";
 import { applyTheme, savedTheme, type Theme } from "../components/layout";
 import { buttonClass } from "../components/ui";
-import { useI18n } from "../i18n";
+import { LanguageSelect } from "../components/LanguageSelect";
+import { useI18n, type T } from "../i18n";
 import { Pending } from "./dashboard/Pending";
 import { useAccount } from "./dashboard/reads";
 import { PageHeader, Shell } from "./dashboard/Shell";
@@ -60,25 +61,23 @@ function AppIcon({ app }: { app: ConnectedApp }) {
   return <span className="app-icon">{Array.from(app.name)[0]?.toUpperCase()}</span>;
 }
 
-function Apps({ ja, date }: { ja: boolean; date: (v: string) => string }) {
+function Apps({ t, date }: { t: T; date: (v: string) => string }) {
   const [apps, setApps] = useState<ConnectedApp[]>();
   const [error, setError] = useState(false);
   const load = () => api.apps().then(setApps, () => setError(true));
   useEffect(() => void load(), []);
   const revoke = async (app: ConnectedApp) => {
     const ok = await ask({
-      title: ja ? `「${app.name}」の接続を解除しますか？` : `Disconnect ${app.name}?`,
-      body: ja
-        ? "このアプリからはすぐにCordPilotを使えなくなります。もう一度使うときは、アプリから接続し直してください。"
-        : "The app loses access immediately. Connect again from the app to use it later.",
-      action: ja ? "解除する" : "Disconnect",
+      title: t("Disconnect {name}?", { name: app.name }),
+      body: t("The app loses access immediately. Connect again from the app to use it later."),
+      action: t("Disconnect"),
       danger: true,
     });
     if (!ok) return;
     setError(false);
     api.revokeApp(app.id).then(load, () => setError(true));
   };
-  if (error) return <Row label={ja ? "読み込めませんでした" : "Could not load apps"} />;
+  if (error) return <Row label={t("Could not load apps")} />;
   if (!apps)
     return (
       <div className="settings-row">
@@ -88,10 +87,10 @@ function Apps({ ja, date }: { ja: boolean; date: (v: string) => string }) {
   if (!apps.length)
     return (
       <Row
-        label={ja ? "接続中のアプリはありません" : "No connected apps"}
+        label={t("No connected apps")}
         hint={
           <Link to="/docs" className="underline">
-            {ja ? "AIアプリから接続する方法" : "How to connect an AI app"}
+            {t("How to connect an AI app")}
           </Link>
         }
       />
@@ -105,26 +104,25 @@ function Apps({ ja, date }: { ja: boolean; date: (v: string) => string }) {
           <span className="truncate">{app.name}</span>
         </span>
       }
-      hint={
-        (ja ? "許可: " : "Connected ") +
-        date(app.granted) +
-        (app.lastUsed ? (ja ? " · 最後の利用: " : " · Last used ") + date(app.lastUsed) : "")
-      }
+      hint={[
+        t("Connected: {date}", { date: date(app.granted) }),
+        ...(app.lastUsed ? [t("Last used: {date}", { date: date(app.lastUsed) })] : []),
+      ].join(" · ")}
     >
       <button className={buttonClass("secondary", "sm")} onClick={() => revoke(app)}>
-        {ja ? "解除" : "Disconnect"}
+        {t("Disconnect")}
       </button>
     </Row>
   ));
 }
 
 export function Account() {
-  const { lang, setLang } = useI18n();
-  const ja = lang === "ja";
+  const { t } = useI18n();
+
   const { data: me } = useAccount();
   const [theme, setTheme] = useState(savedTheme);
   const [error, setError] = useState(false);
-  const date = (v: string) => new Date(v).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
+  const date = (v: string) => new Date(v).toLocaleString(t.lang, { dateStyle: "medium", timeStyle: "short" });
   const logout = () =>
     api.auth.signOut().then(
       () => location.assign("/"),
@@ -132,16 +130,13 @@ export function Account() {
     );
   return (
     <Shell>
-      <PageHeader
-        title={ja ? "アカウント設定" : "Account settings"}
-        lead={ja ? "すべてのサーバーに共通の設定です" : "Settings shared across all your servers"}
-      />
+      <PageHeader title={t("Account settings")} lead={t("Settings shared across all your servers")} />
       {error && (
         <p role="alert" className="notice danger mb-4">
-          {ja ? "ログアウトできませんでした" : "Could not log out"}
+          {t("Could not log out")}
         </p>
       )}
-      <Section title={ja ? "Discordアカウント" : "Discord account"}>
+      <Section title={t("Discord account")}>
         <Row
           label={
             <span className="flex items-center gap-3">
@@ -159,44 +154,32 @@ export function Account() {
         >
           <button className={buttonClass("secondary", "sm")} onClick={logout}>
             <LogOut size={14} />
-            {ja ? "ログアウト" : "Log out"}
+            {t("Log out")}
           </button>
         </Row>
       </Section>
       <Section
-        title={ja ? "接続中のAIアプリ" : "Connected AI apps"}
-        lead={
-          ja
-            ? "CordPilotへの接続を許可したアプリです。AIに任せる範囲は、サーバーごとの「サーバー設定」で決めます。"
-            : "Apps you allowed to use CordPilot. What the AI may do is set per server under Server settings."
-        }
+        title={t("Connected AI apps")}
+        lead={t("Apps you allowed to use CordPilot. What the AI may do is set per server under Server settings.")}
       >
-        <Apps ja={ja} date={date} />
+        <Apps t={t} date={date} />
       </Section>
-      <Section title={ja ? "表示" : "Appearance"} lead={ja ? "このブラウザに保存されます" : "Saved in this browser"}>
-        <Row label={ja ? "言語" : "Language"}>
-          <Choice
-            label={ja ? "言語" : "Language"}
-            value={lang}
-            change={setLang}
-            options={[
-              ["ja", "日本語"],
-              ["en", "English"],
-            ]}
-          />
+      <Section title={t("Appearance")} lead={t("Saved in this browser")}>
+        <Row label={t("Language")}>
+          <LanguageSelect />
         </Row>
-        <Row label={ja ? "テーマ" : "Theme"}>
+        <Row label={t("Theme")}>
           <Choice
-            label={ja ? "テーマ" : "Theme"}
+            label={t("Theme")}
             value={theme}
-            change={(t: Theme) => {
-              setTheme(t);
-              applyTheme(t);
+            change={(next: Theme) => {
+              setTheme(next);
+              applyTheme(next);
             }}
             options={[
-              ["light", ja ? "ライト" : "Light"],
-              ["dark", ja ? "ダーク" : "Dark"],
-              ["system", ja ? "システム" : "System"],
+              ["light", t("Light")],
+              ["dark", t("Dark")],
+              ["system", t("System")],
             ]}
           />
         </Row>

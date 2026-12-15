@@ -14,29 +14,29 @@ import {
 import { Link } from "react-router";
 import type { guildApi, Detail, Operation } from "../../api";
 import { Button } from "../../components/ui";
-import { useI18n } from "../../i18n";
+import { lookup, useI18n, type Key, type T } from "../../i18n";
+import { OPERATION } from "./labels";
 
 export function useLabels() {
-  const { lang, operationLabel } = useI18n();
-  const ja = lang === "ja";
+  const { t } = useI18n();
   return {
-    ja,
-    label: operationLabel,
-    date: (value: string) => new Date(value).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" }),
+    t,
+    label: (key: string) => lookup(t, OPERATION, key),
+    date: (value: string) => new Date(value).toLocaleString(t.lang, { dateStyle: "medium", timeStyle: "short" }),
   };
 }
 
 export function Pager({ page, more, change }: { page: number; more: boolean; change: (n: number) => void }) {
-  const { ja } = useLabels();
+  const { t } = useLabels();
   if (!more && page === 1) return null;
   return (
     <div className="mt-3 flex items-center gap-4 text-sm">
       <Button variant="secondary" size="sm" disabled={page === 1} onClick={() => change(page - 1)}>
-        {ja ? "前へ" : "Previous"}
+        {t("Previous")}
       </Button>
       {page}
       <Button variant="secondary" size="sm" disabled={!more} onClick={() => change(page + 1)}>
-        {ja ? "次へ" : "Next"}
+        {t("Next")}
       </Button>
     </div>
   );
@@ -72,26 +72,20 @@ export function Status({ status }: { status: string }) {
 }
 
 export function Rows({ rows, path, pending = false }: { rows: Operation[]; path: string; pending?: boolean }) {
-  const { ja, label, date } = useLabels();
+  const { t, label, date } = useLabels();
   if (!rows.length)
     return (
       <p className="empty panel">
-        {pending
-          ? ja
-            ? "承認待ちの変更はありません"
-            : "No pending approvals"
-          : ja
-            ? "まだ操作はありません。変更を適用するとここに記録されます。"
-            : "No operations yet. Applied changes will be listed here."}
+        {pending ? t("No pending approvals") : t("No operations yet. Applied changes will be listed here.")}
       </p>
     );
   return (
     <div className="records">
       <div className="record record-head">
-        <span>{ja ? "操作" : "Operation"}</span>
-        <span>{ja ? "依頼元" : "Source"}</span>
-        <span>{ja ? "状態" : "Status"}</span>
-        <span>{pending ? (ja ? "承認期限" : "Expires") : ja ? "日時" : "Created"}</span>
+        <span>{t("Operation")}</span>
+        <span>{t("Source")}</span>
+        <span>{t("Status")}</span>
+        <span>{pending ? t("Expires") : t("Created")}</span>
       </div>
       {rows.map((op) => {
         const stamp = date(pending && op.approvalExpiresAt ? op.approvalExpiresAt : op.createdAt);
@@ -122,13 +116,12 @@ function parsePreview(preview: string) {
   const blocks: Block[] = [];
   let current: Change | undefined;
   for (const line of preview.split("\n")) {
-    if (!line.trim() || line.startsWith("サーバー: ")) continue;
-    const detail = /^\s/.test(line) || /^[+-] 権限 /.test(line);
+    if (!line.trim()) continue;
+    const detail = /^\s/.test(line);
     if (detail && current) current.details.push(line.trim());
-    else if (line.startsWith("[エラー]")) blocks.push({ kind: "error", text: line.slice(5).trim() });
-    else if (line.startsWith("[注意]")) blocks.push({ kind: "warning", text: line.slice(4).trim() });
-    else if (/^(変更|危険な変更|その他) \d+件/.test(line) || line === "変更はありません。")
-      blocks.push({ kind: "heading", text: line.replace(/:$/, "") });
+    else if (line.startsWith("[x] ")) blocks.push({ kind: "error", text: line.slice(4) });
+    else if (line.startsWith("[!] ")) blocks.push({ kind: "warning", text: line.slice(4) });
+    else if (line.startsWith("# ")) blocks.push({ kind: "heading", text: line.slice(2) });
     else {
       const sign = "+~-↕".includes(line[0]!) && line[1] === " " ? line[0]! : "";
       current = { sign, text: sign ? line.slice(2) : line, details: [] };
@@ -137,21 +130,21 @@ function parsePreview(preview: string) {
   }
   return blocks;
 }
-const SIGNS: Record<string, [string, string, string]> = {
-  "+": ["追加", "Add", "ok"],
-  "~": ["変更", "Change", "warn"],
-  "-": ["削除", "Remove", "danger"],
-  "↕": ["並び替え", "Reorder", "info"],
+const SIGNS: Record<string, [Key, string]> = {
+  "+": ["Added", "ok"],
+  "~": ["Changed", "warn"],
+  "-": ["Remove", "danger"],
+  "↕": ["Reorder", "info"],
 };
-function PlanChanges({ preview, ja }: { preview: string; ja: boolean }) {
+function PlanChanges({ preview, t }: { preview: string; t: T }) {
   return (
     <div className="plan-changes">
       {parsePreview(preview).map((b, i) =>
         b.kind === "change" ? (
           <div key={i} className="plan-change" data-sign={b.change.sign || undefined}>
             {SIGNS[b.change.sign] && (
-              <span className="status" data-tone={SIGNS[b.change.sign]![2]}>
-                {SIGNS[b.change.sign]![ja ? 0 : 1]}
+              <span className="status" data-tone={SIGNS[b.change.sign]![1]}>
+                {t(SIGNS[b.change.sign]![0])}
               </span>
             )}
             <div className="min-w-0">
@@ -201,7 +194,7 @@ export function OperationView({
   page: number;
   change: (page: number) => void;
 }) {
-  const { ja, label, date } = useLabels();
+  const { t, label, date } = useLabels();
   const pending = op.status === "awaiting_approval";
   const expired = !op.approvalExpiresAt || Date.parse(op.approvalExpiresAt) <= Date.now();
   const mode = op.kind === "approval_mode";
@@ -222,12 +215,8 @@ export function OperationView({
       <div className="callout warn">
         <p>
           {mode
-            ? ja
-              ? "承認モードを緩める変更は、DiscordのDMで承認してください。"
-              : "Approve less restrictive settings in your Discord DMs."
-            : ja
-              ? `この変更はあなたの承認を待っています。期限: ${date(op.approvalExpiresAt!)}`
-              : `This change is waiting for your approval until ${date(op.approvalExpiresAt!)}.`}
+            ? t("Approve less restrictive settings in your Discord DMs.")
+            : t("This change is waiting for your approval until {date}.", { date: date(op.approvalExpiresAt!) })}
         </p>
         <div className="flex flex-wrap gap-2">
           {!mode && (
@@ -236,18 +225,16 @@ export function OperationView({
               onClick={() =>
                 confirm(
                   {
-                    title: ja ? "承認して適用しますか？" : "Approve and apply?",
-                    body: ja
-                      ? "この変更はすぐにDiscordへ反映されます。"
-                      : "The change is applied to Discord right away.",
-                    action: ja ? "承認して適用" : "Approve and apply",
+                    title: t("Approve and apply?"),
+                    body: t("The change is applied to Discord right away."),
+                    action: t("Approve and apply"),
                   },
                   () => client.decision(op.id, true),
                 )
               }
             >
               <Check size={15} />
-              {ja ? "承認して適用" : "Approve and apply"}
+              {t("Approve and apply")}
             </Button>
           )}
           <Button
@@ -256,32 +243,26 @@ export function OperationView({
             onClick={() =>
               confirm(
                 {
-                  title: ja ? "この変更を却下しますか？" : "Decline this change?",
-                  body: ja ? "サーバーには何も反映されません。" : "Nothing is changed on the server.",
-                  action: ja ? "却下する" : "Decline",
+                  title: t("Decline this change?"),
+                  body: t("Nothing is changed on the server."),
+                  action: t("Decline"),
                   danger: true,
                 },
                 () => client.decision(op.id, false),
               )
             }
           >
-            {ja ? "却下" : "Decline"}
+            {t("Decline")}
           </Button>
         </div>
       </div>
     ) : pending ? (
-      <p className="notice">
-        {ja
-          ? "承認期限が切れました。必要な場合は、もう一度変更案を作ってください。"
-          : "Approval expired. Create the plan again if you still need it."}
-      </p>
+      <p className="notice">{t("Approval expired. Create the plan again if you still need it.")}</p>
     ) : op.status === "planned" ? (
       <div className="callout apply-callout">
         <p>
-          <strong className="block">{ja ? "まだ適用していません" : "Not applied yet"}</strong>
-          {ja
-            ? "下の内容でよければ適用してください。適用した後も、操作履歴から取り消せます。"
-            : "Apply if the changes below look right. You can revert it later from History."}
+          <strong className="block">{t("Not applied yet")}</strong>
+          {t("Apply if the changes below look right. You can revert it later from History.")}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -290,44 +271,30 @@ export function OperationView({
             onClick={() =>
               confirm(
                 {
-                  title: ja ? "この変更案を破棄しますか？" : "Discard this plan?",
-                  body: ja
-                    ? "サーバーには何も反映されません。破棄した変更案は元に戻せません。"
-                    : "Nothing is changed on the server. This can't be undone.",
-                  action: ja ? "破棄する" : "Discard",
+                  title: t("Discard this plan?"),
+                  body: t("Nothing is changed on the server. This can't be undone."),
+                  action: t("Discard"),
                   danger: true,
                 },
                 () => client.discard(op.id),
               )
             }
           >
-            {ja ? "破棄" : "Discard"}
+            {t("Discard")}
           </Button>
           <Button disabled={busy} onClick={() => execute(() => client.apply(op.id))}>
             <Check size={15} />
-            {ja ? "適用する" : "Apply"}
+            {t("Apply")}
           </Button>
         </div>
       </div>
     ) : op.status === "applied" || op.status === "discarded" ? (
       <div className={"callout " + (op.status === "applied" ? "ok" : "neutral")}>
         <p>
-          <strong className="block">
-            {op.status === "applied"
-              ? ja
-                ? "Discordに反映しました"
-                : "Applied to Discord"
-              : ja
-                ? "変更案を破棄しました"
-                : "Plan discarded"}
-          </strong>
+          <strong className="block">{op.status === "applied" ? t("Applied to Discord") : t("Plan discarded")}</strong>
           {op.status === "applied"
-            ? ja
-              ? "問題があれば「元に戻す」から取り消せます。取り消す内容を確認してから適用します。"
-              : "Use Undo if something is wrong. You review the revert before it runs."
-            : ja
-              ? "サーバーには何も反映していません。"
-              : "Nothing was changed on the server."}
+            ? t("Use Undo if something is wrong. You review the revert before it runs.")
+            : t("Nothing was changed on the server.")}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={close}>
@@ -337,7 +304,7 @@ export function OperationView({
           {op.status === "applied" && (
             <Button variant="ghost" disabled={busy} onClick={revert}>
               <Undo2 size={15} />
-              {ja ? "元に戻す" : "Undo"}
+              {t("Undo")}
             </Button>
           )}
         </div>
@@ -352,7 +319,7 @@ export function OperationView({
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-xl font-semibold">
-            {op.revertOf ? (ja ? "取り消し: " : "Revert: ") + label(op.kind) : label(op.kind)}
+            {op.revertOf ? t("Revert: {change}", { change: label(op.kind) }) : label(op.kind)}
           </h2>
           <Status status={op.status} />
         </div>
@@ -365,25 +332,25 @@ export function OperationView({
       {op.error && <p className="notice danger">{op.error}</p>}
       {op.publication && (
         <div className="space-y-3">
-          <Preview value={op.publication} ja={ja} />
+          <Preview value={op.publication} t={t} />
           <Link
             className="link inline-block text-[13px]"
             to={"/dashboard/" + location.pathname.split("/")[2] + "/messages?from=" + op.id}
           >
-            {ja ? "エディタで開いて修正" : "Open in editor"}
+            {t("Open in editor")}
           </Link>
         </div>
       )}
       <section className="panel overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-          <h3 className="font-semibold">{ja ? "変更内容" : "Changes"}</h3>
+          <h3 className="font-semibold">{t("Changes")}</h3>
           {op.progress.total > 0 && ["applying", "applied", "failed"].includes(op.status) && (
             <span className="text-[13px] text-muted tabular-nums">
-              {ja ? "完了" : "Done"} {op.progress.done} / {op.progress.total}
+              {t("Done")} {op.progress.done} / {op.progress.total}
             </span>
           )}
         </div>
-        <PlanChanges preview={op.preview} ja={ja} />
+        <PlanChanges preview={op.preview} t={t} />
       </section>
       <Pager page={page} more={page < op.previewPages} change={change} />
       {op.outputs.length > 0 && (
@@ -397,12 +364,10 @@ export function OperationView({
         <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
           <Button variant="secondary" disabled={busy} onClick={revert}>
             <Undo2 size={15} />
-            {ja ? "取り消し案を作る" : "Prepare a revert"}
+            {t("Prepare a revert")}
           </Button>
           <span className="text-[13px] text-muted">
-            {ja
-              ? "途中まで反映された変更を元に戻します。内容を確認してから適用します。"
-              : "Undo the partly applied changes. You review it before it runs."}
+            {t("Undo the partly applied changes. You review it before it runs.")}
           </span>
         </div>
       )}

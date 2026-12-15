@@ -1,10 +1,18 @@
-import { backgroundSettled, safeFailure } from "@cordpilot/core";
+import {
+  backgroundSettled,
+  safeFailure,
+  t,
+  census,
+  expireAdmissions,
+  createRest,
+  matchLang,
+  withLang,
+} from "@cordpilot/core";
 import { automate } from "./automation";
 import { customCommand } from "./automation/commands";
 import { roomInteraction } from "./automation/voice";
 import { protect } from "./security/runtime";
 import { communityEvent, roleInteraction } from "./community";
-import { census, expireAdmissions, createRest } from "@cordpilot/core";
 import { createDb, guilds, runMigrations } from "@cordpilot/db";
 import { observe } from "./activity";
 import { Partials, Client, Events, type Guild } from "discord.js";
@@ -21,7 +29,7 @@ const SWEEP_MS = 60_000;
 const PANEL_STATS_MS = 10 * 60_000;
 
 const token = process.env.DISCORD_TOKEN;
-if (!token) throw new Error("DISCORD_TOKEN が設定されていません");
+if (!token) throw new Error(t("DISCORD_TOKEN is not set"));
 
 const db = createDb();
 await runMigrations();
@@ -36,14 +44,15 @@ const flushCounts = measure(core, client);
 const ticketRuntime = new TicketRuntime(client, db, caps);
 
 client.on(Events.InteractionCreate, (interaction) => {
-  void (async () => {
+  const lang = matchLang(interaction.locale) ?? "en";
+  void withLang(lang, async () => {
     if (interaction.isChatInputCommand() && interaction.commandName !== "ticket" && interaction.inCachedGuild())
       return customCommand(core, interaction);
     if (await roomInteraction(core, interaction)) return;
     if (await roleInteraction(core, interaction)) return;
     if (interaction.isButton() && (await handleApproval(core, interaction))) return;
     await handleTicketInteraction(ticketRuntime, interaction);
-  })().catch((e) => console.error("interaction failed", safeFailure(e)));
+  }).catch((e) => console.error("interaction failed", safeFailure(e)));
 });
 
 client.on(

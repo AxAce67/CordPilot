@@ -1,3 +1,4 @@
+import type { Lang } from "../i18n";
 export type RoleRef = { kind: "role"; id: string } | { kind: "newRole"; name: string };
 
 export type OverwriteTarget = RoleRef | { kind: "member"; id: string };
@@ -174,6 +175,8 @@ export interface Plan {
   guildId: string;
   steps: Step[];
   issues: Issue[];
+  /** Steps contain texts in this language, so the plan has to be rebuilt in it to compare them. */
+  lang?: Lang;
 }
 
 export function hasErrors(plan: Plan): boolean {

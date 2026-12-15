@@ -39,18 +39,22 @@ export function Management({ version, ...props }: PageProps & { version: number 
   useEffect(() => {
     prepareEditor(reads, section);
   }, [reads, section, version]);
-  if (error) return <p role="alert">{error === 429 ? t("common.rateLimit") : t("common.managementError")}</p>;
+  if (error)
+    return (
+      <p role="alert">
+        {error === 429 ? t("Too many requests. Try again in a minute.") : t("Check your permissions and form values.")}
+      </p>
+    );
   if (!data) return <Pending />;
   return <Editor {...props} key={loaded} data={data} refreshing={pending} />;
 }
 
 function Editor({ id, section, go, data, refreshing }: PageProps & { data: ManagementData; refreshing: boolean }) {
-  const { t, lang } = useI18n();
-  const ja = lang === "ja";
+  const { t } = useI18n();
 
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
-  const message = t("common.managementError");
+  const message = t("Check your permissions and form values.");
   const plan = async (value: unknown, kind = "structure") => {
     wait(true);
     fail("");
@@ -61,7 +65,7 @@ function Editor({ id, section, go, data, refreshing }: PageProps & { data: Manag
     } catch (e) {
       fail(
         e instanceof ApiError && e.status === 429
-          ? t("common.rateLimit")
+          ? t("Too many requests. Try again in a minute.")
           : message + (e instanceof ApiError && e.status === 400 ? " " + e.message : ""),
       );
       window.scrollTo(0, 0);
@@ -73,10 +77,10 @@ function Editor({ id, section, go, data, refreshing }: PageProps & { data: Manag
   if (section === "messages")
     return (
       <Suspense fallback={<Pending />}>
-        <Messages {...{ data, id, ja, go }} />
+        <Messages {...{ data, id, t, go }} />
       </Suspense>
     );
-  const props = { data, ja, plan, id };
+  const props = { data, t, plan, id };
   return (
     <Busy.Provider value={busy}>
       <fieldset disabled={busy || refreshing} className="manage min-w-0">

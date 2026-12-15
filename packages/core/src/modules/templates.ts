@@ -16,25 +16,29 @@ export function isRatingButton(action: TicketButton): action is (typeof ratingAc
   return action.startsWith("rate");
 }
 
-type Label = { ja: string; en: string; style: ButtonStyleName };
-const labels: Record<Exclude<TicketButton, (typeof ratingActions)[number]>, Label> = {
-  close: { ja: "クローズ", en: "Close", style: "danger" },
-  claim: { ja: "担当する", en: "Claim", style: "primary" },
-  unclaim: { ja: "担当をやめる", en: "Unclaim", style: "secondary" },
-  closeRequest: { ja: "解決を確認", en: "Ask if resolved", style: "secondary" },
-  transcript: { ja: "会話記録", en: "Transcript", style: "secondary" },
-  resolved: { ja: "解決した", en: "Yes, resolved", style: "success" },
-  notYet: { ja: "まだ解決していない", en: "Not yet", style: "secondary" },
-  reopen: { ja: "再オープン", en: "Reopen", style: "secondary" },
-  delete: { ja: "今すぐ削除", en: "Delete now", style: "danger" },
-  link: { ja: "チャンネルを開く", en: "Open channel", style: "secondary" },
-  comment: { ja: "一言を書く", en: "Add a comment", style: "secondary" },
-};
+const labels = {
+  close: { label: "Close", style: "danger" },
+  claim: { label: "Claim", style: "primary" },
+  unclaim: { label: "Unclaim", style: "secondary" },
+  closeRequest: { label: "Ask if resolved", style: "secondary" },
+  transcript: { label: "Transcript", style: "secondary" },
+  resolved: { label: "Yes, resolved", style: "success" },
+  notYet: { label: "Not yet", style: "secondary" },
+  reopen: { label: "Reopen", style: "secondary" },
+  delete: { label: "Delete now", style: "danger" },
+  link: { label: "Open channel", style: "secondary" },
+  comment: { label: "Add a comment", style: "secondary" },
+} as const satisfies Record<
+  Exclude<TicketButton, (typeof ratingActions)[number]>,
+  { label: string; style: ButtonStyleName }
+>;
 
-export function buttonDefault(action: TicketButton, lang: "ja" | "en") {
+type ButtonLabel = (typeof labels)[keyof typeof labels]["label"];
+
+export function buttonDefault(action: TicketButton, t: (label: ButtonLabel) => string) {
   if (isRatingButton(action)) return { label: action.slice(4), style: "secondary" as const };
-  const entry = labels[action];
-  return { label: entry[lang], style: entry.style };
+  const { label, style } = labels[action];
+  return { label: t(label), style };
 }
 
 export function discordButtonStyle(style: ButtonStyleName) {

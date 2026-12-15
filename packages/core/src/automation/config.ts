@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { describeChanges } from "../plan/describe";
 import { Routes, PermissionFlagsBits as P } from "discord-api-types/v10";
 import { executions } from "@cordpilot/db";
@@ -14,7 +15,7 @@ import { stableStringify } from "../util";
 import { actionsFor, initial, automationChange, automation, type Automation } from "./schema";
 export async function readAutomation(ctx: Ctx, guild: string) {
   const value = await getModuleConfig(ctx, guild, "automation");
-  return value ? automation.strip().parse(value) : initial;
+  return value ? automation.strip().parse(value) : initial();
 }
 export async function automationPage(ctx: Ctx, actor: Actor, guild: string) {
   requireAdmin(await readAccess(ctx, actor, guild));
@@ -50,36 +51,37 @@ function validate(c: Automation, snap: Snapshot, gate: boolean) {
   if (c.voiceOn) {
     if (!c.lobbies.length) check.error("Select a voice lobby");
     if (new Set(c.lobbies.map((l) => l.lobby)).size !== c.lobbies.length)
-      check.error("入口のVCが重複しています / Duplicate lobby");
+      check.error(t("The same lobby is used twice"));
     for (const l of c.lobbies) {
       channel(l.lobby, true);
       if (l.category && !snap.channels.some((t) => t.id === l.category && t.type === 4))
         check.error("Unknown category: " + l.category);
     }
-    check.requirePermission(P.ManageChannels | P.ManageRoles, "Manage Channels / Roles");
+    check.requirePermission(P.ManageChannels, "Manage Channels (ManageChannels)");
+    check.requirePermission(P.ManageRoles, "Manage Roles (ManageRoles)");
   }
   if (c.events) {
     channel(c.events.channel);
     if (c.events.role) role(c.events.role);
-    if (c.events.role === snap.guild.id) check.error("@everyoneは指定できません / @everyone is not allowed");
+    if (c.events.role === snap.guild.id) check.error(t("@everyone can't be used here"));
   }
   if (
     new Set(c.commands.map((r) => r.name)).size !== c.commands.length ||
     new Set(c.rules.map((r) => r.name)).size !== c.rules.length
   )
-    check.error("名前が重複しています / Duplicate name");
+    check.error(t("A name is used twice"));
   if (c.commandsOn)
     for (const cmd of c.commands) {
       if (cmd.role) role(cmd.role);
       if (cmd.channel) channel(cmd.channel);
     }
-  for (const { trigger: t, action: a, enabled } of c.rules) {
-    if (!actionsFor(t.type).includes(a.type)) check.error("Invalid trigger / action");
+  for (const { trigger, action: a, enabled } of c.rules) {
+    if (!actionsFor(trigger.type).includes(a.type)) check.error("Invalid trigger / action");
     if (!c.workflowsOn || !enabled) continue;
-    if (t.type === "keyword") channel(t.channel);
-    if (t.type === "role") role(t.role);
+    if (trigger.type === "keyword") channel(trigger.channel);
+    if (trigger.type === "role") role(trigger.role);
     if (a.type === "post") channel(a.channel);
-    if (a.type === "review" && !gate) check.error("参加認証を有効にしてください / Enable verification first");
+    if (a.type === "review" && !gate) check.error(t("Turn on verification first"));
   }
   return check.issues;
 }
@@ -89,7 +91,7 @@ export async function automationPlan(ctx: Ctx, _actor: Actor, snap: Snapshot, ra
     { config, previous } = input,
     guildId = snap.guild.id;
   if (stableStringify(previous) !== stableStringify(await readAutomation(ctx, guildId)))
-    throw new AccessDenied("設定が変わりました / Refresh settings");
+    throw new AccessDenied(t("The settings changed. Please reload"));
   const issues = validate(config, snap, !!(await readCommunity(ctx, guildId))?.verification);
   const summary = describeChanges("automation", previous, config, snap);
   const plan: Plan = {

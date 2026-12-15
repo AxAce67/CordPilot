@@ -3,7 +3,8 @@ import { BookOpen, Check, ChevronsUpDown, Inbox, LogOut, Menu, Search, Server, U
 import { Link } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import { type Guild, type Me } from "../../api";
-import { LangSwitch, ThemeSwitch } from "../../components/layout";
+import { LanguageSelect } from "../../components/LanguageSelect";
+import { ThemeSwitch } from "../../components/layout";
 import { Logo, Mark } from "../../components/ui";
 import { useI18n } from "../../i18n";
 import { ChannelIcon, channelGroups, Dialog, Filter } from "./Channels";
@@ -21,28 +22,28 @@ export function ServerIcon({ guild }: { guild: Guild }) {
   );
 }
 function SearchPanel({ id, close }: { id: string; close: () => void }) {
-  const ja = useI18n().lang === "ja";
+  const { t } = useI18n();
   const [q, set] = useState("");
   const { data, error } = useRead(useGuildReads().management, undefined);
   const match = (name: string) => name.toLowerCase().includes(q.trim().toLowerCase());
   const base = "/dashboard/" + id;
-  const pages = sections.filter(([key, j, e]) => match([key, j, e].join(" ")));
+  const pages = sections.filter(([key, name]) => match([key, name, t(name)].join(" ")));
   const channels = data
     ? channelGroups(data).flatMap((g) =>
         g.channels.filter((c) => match(g.name + " #" + c.name)).map((c) => ({ ...c, parent: g.name })),
       )
     : [];
   return (
-    <Dialog title={ja ? "クイック検索" : "Quick search"} close={close}>
-      <Filter q={q} set={set} label={ja ? "機能・チャンネルを検索" : "Search tools or channels"} />
+    <Dialog title={t("Quick search")} close={close}>
+      <Filter q={q} set={set} label={t("Search tools or channels")} />
       <div className="cp-list" onClick={close}>
-        {pages.map(([key, j, e, Icon]) => (
+        {pages.map(([key, name, Icon]) => (
           <Link key={key} to={base + (key ? "/" + key : "")}>
             <Icon size={17} />
-            {ja ? j : e}
+            {t(name)}
           </Link>
         ))}
-        {!!channels.length && <h3>{ja ? "チャンネル" : "Channels"}</h3>}
+        {!!channels.length && <h3>{t("Channels")}</h3>}
         {channels.map((c) => (
           <Link key={c.id} to={base + "/server?channel=" + c.id}>
             <ChannelIcon type={c.type} />
@@ -51,11 +52,11 @@ function SearchPanel({ id, close }: { id: string; close: () => void }) {
           </Link>
         ))}
         {error ? (
-          <p>{ja ? "チャンネルを取得できません" : "Could not load channels"}</p>
+          <p>{t("Could not load channels")}</p>
         ) : !data ? (
           <p>…</p>
         ) : (
-          !channels.length && !pages.length && <p>{ja ? "該当なし" : "No results"}</p>
+          !channels.length && !pages.length && <p>{t("No results")}</p>
         )}
       </div>
     </Dialog>
@@ -73,15 +74,15 @@ function AccountMenu({ me, logout }: { me: Me; logout: () => void }) {
       <div>
         <Link to="/dashboard/account">
           <UserCog size={14} />
-          {t("nav.account")}
+          {t("Account settings")}
         </Link>
         <Link to="/dashboard">
           <Server size={14} />
-          {t("dash.servers")}
+          {t("Servers")}
         </Link>
         <button onClick={logout}>
           <LogOut size={14} />
-          {t("nav.logout")}
+          {t("Sign out")}
         </button>
       </div>
     </details>
@@ -114,7 +115,7 @@ function GuildNav({
   pending?: number;
   close: () => void;
 }) {
-  const ja = useI18n().lang === "ja";
+  const { t } = useI18n();
   const reads = useGuildReads();
   const timer = useRef<number | undefined>(undefined);
   const cancel = () => window.clearTimeout(timer.current);
@@ -129,11 +130,11 @@ function GuildNav({
   };
   return (
     <nav className="cp-nav" ref={scrollHint}>
-      {navGroups.map(([j, e, keys]) => (
-        <div key={e}>
-          <p>{ja ? j : e}</p>
+      {navGroups.map(([group, keys]) => (
+        <div key={group}>
+          <p>{t(group)}</p>
           {keys.map((key) => {
-            const [, name, en, Icon] = sections.find((s) => s[0] === key)!;
+            const [, name, Icon] = sections.find((s) => s[0] === key)!;
             return (
               <Link
                 key={key}
@@ -149,7 +150,7 @@ function GuildNav({
                 to={"/dashboard/" + guild.id + (key ? "/" + key : "")}
               >
                 <Icon size={16} strokeWidth={1.75} />
-                <span className="flex-1">{ja ? name : en}</span>
+                <span className="flex-1">{t(name)}</span>
                 {key === "approvals" && !!pending && <small>{pending}</small>}
               </Link>
             );
@@ -166,7 +167,7 @@ function ServerNav({ close }: { close: () => void }) {
   return (
     <nav className="cp-nav" ref={scrollHint}>
       <div>
-        <p>{t("dash.servers")}</p>
+        <p>{t("Servers")}</p>
         {guilds?.map((g) => (
           <Link key={g.id} to={"/dashboard/" + g.id} onClick={close}>
             <ServerIcon guild={g} />
@@ -191,8 +192,8 @@ export function Sidebar({
   me?: Me;
   logout: () => void;
 }) {
-  const { lang, t } = useI18n();
-  const ja = lang === "ja";
+  const { t } = useI18n();
+
   const [modal, set] = useState<"search" | "nav" | "servers">();
   const { data: guilds = [] } = useServers();
   const close = () => set(undefined);
@@ -218,14 +219,14 @@ export function Sidebar({
           <button className="server-select" onClick={() => set("servers")}>
             <ServerIcon guild={server} />
             <span className="min-w-0 flex-1 text-left">
-              <small>{t("dash.server")}</small>
+              <small>{t("Server")}</small>
               <span className="block truncate">{server.name || "…"}</span>
             </span>
             <ChevronsUpDown size={14} className="text-muted" />
           </button>
           <button className="cp-search" onClick={() => set("search")}>
             <Search size={15} />
-            <span>{ja ? "機能・チャンネルを検索" : "Search"}</span>
+            <span>{t("Search tools or channels")}</span>
             <kbd>⌘K</kbd>
           </button>
         </>
@@ -235,21 +236,21 @@ export function Sidebar({
         <div className="rail-tools">
           <Link to="/docs" className="rail-link">
             <BookOpen size={16} strokeWidth={1.75} />
-            {t("nav.docs")}
+            {t("Docs")}
           </Link>
-          <LangSwitch />
+          <LanguageSelect compact />
           <ThemeSwitch />
         </div>
         {me && <AccountMenu me={me} logout={logout} />}
       </div>
     </div>
   );
-  const title = server?.name || (active === undefined ? t("dash.servers") : "");
+  const title = server?.name || (active === undefined ? t("Servers") : "");
   return (
     <>
       <aside className="workspace-rail">{body}</aside>
       <header className="mobile-bar">
-        <button aria-label={t("nav.dashboard")} onClick={() => set("nav")}>
+        <button aria-label={t("Dashboard")} onClick={() => set("nav")}>
           <Menu size={18} />
         </button>
         <Link to="/" aria-label="CordPilot">
@@ -263,7 +264,7 @@ export function Sidebar({
           </Link>
         )}
         {guild && (
-          <button aria-label={ja ? "検索" : "Search"} onClick={() => set("search")}>
+          <button aria-label={t("Search")} onClick={() => set("search")}>
             <Search size={17} />
           </button>
         )}
@@ -275,7 +276,7 @@ export function Sidebar({
       )}
       {modal === "search" && guild && <SearchPanel id={guild.id} close={close} />}
       {modal === "servers" && server && (
-        <Dialog title={t("dash.servers")} close={close}>
+        <Dialog title={t("Servers")} close={close}>
           <div className="cp-list">
             {[server, ...guilds.filter((g) => g.id !== server.id)].map((g) => (
               <Link key={g.id} to={"/dashboard/" + g.id} onClick={close}>
@@ -284,7 +285,7 @@ export function Sidebar({
                 {g.id === server.id && <Check size={15} className="ml-auto" />}
               </Link>
             ))}
-            <Link to="/dashboard">{ja ? "サーバー一覧へ" : "All servers"}</Link>
+            <Link to="/dashboard">{t("All servers")}</Link>
           </div>
         </Dialog>
       )}

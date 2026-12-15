@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { ChannelType, PermissionFlagsBits } from "discord-api-types/v10";
 import { ALL_PERMISSIONS, fromBits, has } from "./permissions";
 import type { SnapChannel, AccessSnapshot } from "./snapshot";
@@ -99,14 +100,16 @@ export function whoCan(snap: AccessSnapshot, channel: SnapChannel, flag: bigint)
     members,
     ...(deniedRoles.length
       ? {
-          note: `次のロールは上書きで拒否されていますが、許可する別のロールを持っていれば使えます: ${deniedRoles.join(", ")}`,
+          note: t("These roles are denied by overwrites, but members can use it if another role allows it: {roles}", {
+            roles: deniedRoles.join(", "),
+          }),
         }
       : {}),
   };
 }
 
 export const describePermissions = (bits: bigint) =>
-  bits === ALL_PERMISSIONS ? ["Administrator（全権限）"] : fromBits(bits);
+  bits === ALL_PERMISSIONS ? [t("Administrator (all permissions)")] : fromBits(bits);
 
 export function canUseChannel(snap: AccessSnapshot, id: string, flags = 0n) {
   const channel = snap.channels.find((ch) => ch.id === id);

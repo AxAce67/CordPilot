@@ -50,14 +50,20 @@ export function Login() {
 
   return (
     <AuthShell>
-      <h1 className="text-xl font-semibold tracking-tight">{t("login.title")}</h1>
-      <p className="mt-1.5 text-sm text-muted">{appName ? t("login.forApp", { name: appName }) : t("login.lead")}</p>
+      <h1 className="text-xl font-semibold tracking-tight">{t("Sign in")}</h1>
+      <p className="mt-1.5 text-sm text-muted">
+        {appName
+          ? t("{name} wants to connect to CordPilot. Sign in to continue.", { name: appName })
+          : t("Sign in with your Discord account.")}
+      </p>
       <Button onClick={signIn} disabled={busy} size="lg" className="mt-6 w-full">
         <DiscordIcon />
-        {t("login.discord")}
+        {t("Continue with Discord")}
       </Button>
-      {error && <p className="mt-3 text-sm text-danger">{t("common.error")}</p>}
-      <p className="mt-5 text-xs leading-relaxed text-muted">{t("login.note")}</p>
+      {error && <p className="mt-3 text-sm text-danger">{t("Could not load this. Please try again later.")}</p>}
+      <p className="mt-5 text-xs leading-relaxed text-muted">
+        {t("CordPilot reads the servers you are in to find the ones you can manage.")}
+      </p>
     </AuthShell>
   );
 }

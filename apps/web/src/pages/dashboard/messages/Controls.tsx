@@ -1,3 +1,4 @@
+import { type T } from "../../../i18n";
 import { useEffect, useState } from "react";
 import { guildApi, type TicketSettings } from "../../../api";
 import { Button } from "../../../components/ui";
@@ -6,12 +7,12 @@ import type { Control, Editor } from "./types";
 
 function Ticket({
   id,
-  ja,
+  t,
   c,
   change,
 }: {
   id: string;
-  ja: boolean;
+  t: T;
   c: Extract<Control, { type: "ticket" }>;
   change: (v: Control) => void;
 }) {
@@ -23,7 +24,7 @@ function Ticket({
   }, [id]);
   return (
     <select
-      aria-label={ja ? "受付" : "Panel"}
+      aria-label={t("Panel")}
       value={c.panel ? c.panel + ":" + c.ticket : ""}
       onChange={(e) => {
         const [panel, ticket] = e.target.value.split(":");
@@ -31,18 +32,12 @@ function Ticket({
       }}
     >
       <option value="" disabled>
-        {config?.panels.length
-          ? ja
-            ? "受付を選択"
-            : "Choose a panel"
-          : ja
-            ? "先に受付を設定してください"
-            : "Set up a panel first"}
+        {config?.panels.length ? t("Choose a panel") : t("Set up a panel first")}
       </option>
       {config?.panels.flatMap((p) =>
-        p.types.map((t) => (
-          <option key={p.key + ":" + t} value={p.key + ":" + t}>
-            {p.title} · {config.types.find((x) => x.key === t)?.label ?? t}
+        p.types.map((type) => (
+          <option key={p.key + ":" + type} value={p.key + ":" + type}>
+            {p.title} · {config.types.find((x) => x.key === type)?.label ?? type}
           </option>
         )),
       )}
@@ -50,15 +45,15 @@ function Ticket({
   );
 }
 
-export function Controls({ id, ja, value, patch, data }: Editor) {
+export function Controls({ id, t, value, patch, data }: Editor) {
   const list = value.controls ?? [];
   const roles = data.roles.flatMap((r) => (r.id && data.assignable.includes(r.id) ? [{ name: r.name, id: r.id }] : []));
   const names = {
-    link: ja ? "リンク" : "Link",
-    role: ja ? "ロールの切替" : "Toggle role",
-    agree: ja ? "規約に同意して付与" : "Accept rules & grant role",
-    ticket: ja ? "チケット作成" : "Open ticket",
-    menu: ja ? "ロール選択メニュー" : "Role menu",
+    link: t("Link"),
+    role: t("Toggle role"),
+    agree: t("Accept rules & grant role"),
+    ticket: t("Open ticket"),
+    menu: t("Role menu"),
   };
   const create = (type: Control["type"], label: string): Control => {
     switch (type) {
@@ -80,7 +75,7 @@ export function Controls({ id, ja, value, patch, data }: Editor) {
           <div className="space-y-2" key={i}>
             <div className="flex items-center gap-2">
               <select
-                aria-label={ja ? "種類" : "Type"}
+                aria-label={t("Type")}
                 value={c.type}
                 onChange={(e) => change(create(e.target.value as Control["type"], c.label))}
               >
@@ -91,7 +86,7 @@ export function Controls({ id, ja, value, patch, data }: Editor) {
                 ))}
               </select>
               <Order
-                ja={ja}
+                t={t}
                 index={i}
                 count={list.length}
                 move={(d) => patch({ controls: order(list, i, d) })}
@@ -99,7 +94,7 @@ export function Controls({ id, ja, value, patch, data }: Editor) {
               />
             </div>
             <input
-              placeholder={ja ? "表示名" : "Label"}
+              placeholder={t("Label")}
               value={c.label}
               maxLength={80}
               onChange={(e) => change({ ...c, label: e.target.value })}
@@ -112,15 +107,11 @@ export function Controls({ id, ja, value, patch, data }: Editor) {
                 onChange={(e) => change({ ...c, url: e.target.value })}
               />
             )}
-            {c.type === "ticket" && <Ticket {...{ ja, id, c, change }} />}
+            {c.type === "ticket" && <Ticket {...{ t, id, c, change }} />}
             {"role" in c && (
-              <select
-                aria-label={ja ? "ロール" : "Role"}
-                value={c.role}
-                onChange={(e) => change({ ...c, role: e.target.value })}
-              >
+              <select aria-label={t("Role")} value={c.role} onChange={(e) => change({ ...c, role: e.target.value })}>
                 <option value="" disabled>
-                  {ja ? "ロールを選択" : "Choose a role"}
+                  {t("Choose a role")}
                 </option>
                 {roles.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -158,7 +149,7 @@ export function Controls({ id, ja, value, patch, data }: Editor) {
         disabled={list.length >= 5}
         onClick={() => patch({ controls: [...list, create("link", "")] })}
       >
-        {ja ? "ボタン・メニューを追加" : "Add button or menu"}
+        {t("Add button or menu")}
       </Button>
     </div>
   );
@@ -166,11 +157,11 @@ export function Controls({ id, ja, value, patch, data }: Editor) {
 
 export function Insert({
   id,
-  ja,
+  t,
   data,
   insert,
   remember,
-}: { remember: (member: { id: string; username: string }) => void } & Pick<Editor, "id" | "ja" | "data"> & {
+}: { remember: (member: { id: string; username: string }) => void } & Pick<Editor, "id" | "t" | "data"> & {
     insert: (s: string) => void;
   }) {
   const [query, set] = useState("");
@@ -198,13 +189,9 @@ export function Insert({
   }, [id, query]);
   return (
     <details className="w-full px-2 text-xs">
-      <summary className="cursor-pointer py-1">{ja ? "メンション・チャンネル" : "Mentions & channels"}</summary>
+      <summary className="cursor-pointer py-1">{t("Mentions & channels")}</summary>
       <div className="grid gap-2 pb-2">
-        <input
-          placeholder={ja ? "メンバーを検索" : "Search members"}
-          value={query}
-          onChange={(e) => set(e.target.value)}
-        />
+        <input placeholder={t("Search members")} value={query} onChange={(e) => set(e.target.value)} />
         {members.map((m) => (
           <button
             className="text-left"
@@ -219,9 +206,9 @@ export function Insert({
             @{m.username}
           </button>
         ))}
-        <select value="" aria-label={ja ? "挿入" : "Insert"} onChange={(e) => insert(e.target.value)}>
+        <select value="" aria-label={t("Insert")} onChange={(e) => insert(e.target.value)}>
           <option value="" disabled>
-            {ja ? "ロール・チャンネル" : "Roles & channels"}
+            {t("Roles & channels")}
           </option>
           {data.roles.map((r) => (
             <option key={r.id} value={"<@&" + r.id + ">"}>

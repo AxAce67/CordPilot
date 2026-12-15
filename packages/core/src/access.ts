@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { DiscordAPIError, REST } from "@discordjs/rest";
 import type { Db } from "@cordpilot/db";
 import {
@@ -34,7 +35,7 @@ export const LOCAL_ACTOR: Actor = { userId: null, source: "mcp" };
 export class AccessDenied extends Error {}
 
 export function createRest(token = process.env.DISCORD_TOKEN): REST {
-  if (!token) throw new Error("DISCORD_TOKEN が設定されていません");
+  if (!token) throw new Error(t("DISCORD_TOKEN is not set"));
   return new REST({ version: "10" }).setToken(token);
 }
 
@@ -63,7 +64,7 @@ async function fetchBotGuilds(rest: REST) {
 
 export async function listGuilds(ctx: Ctx, actor: Actor) {
   if (!actor.userGuilds && (actor.userId !== null || actor.source !== "mcp"))
-    throw new AccessDenied("サーバー一覧を取得できません");
+    throw new AccessDenied(t("Could not get the servers"));
   if (!actor.userGuilds) return listBotGuilds(ctx.rest);
   const [botGuilds, userGuilds] = await Promise.all([listBotGuilds(ctx.rest, actor.fresh), actor.userGuilds()]);
   const manageable = new Set(
@@ -101,24 +102,24 @@ async function authorized<T extends AccessSnapshot>(
   guildId: string,
   fetch: (rest: REST, guild: string, user?: string) => Promise<T>,
 ) {
-  if (!actor.userId && (actor.source !== "mcp" || actor.userId !== null)) throw new AccessDenied("ログインが必要です");
+  if (!actor.userId && (actor.source !== "mcp" || actor.userId !== null)) throw new AccessDenied(t("Sign in first"));
   let snap: T;
   try {
     snap = await fetch(ctx.rest, guildId, actor.userId ?? undefined);
   } catch (e) {
     const notJoined: number[] = [RESTJSONErrorCodes.UnknownGuild, RESTJSONErrorCodes.MissingAccess];
     if (e instanceof DiscordAPIError && notJoined.includes(Number(e.code)))
-      throw new AccessDenied("Botがこのサーバーに参加していません");
+      throw new AccessDenied(t("The bot is not in this server"));
     throw e;
   }
   if (snap.actor === null || (actor.userId && snap.actor?.userId !== actor.userId))
-    throw new AccessDenied("このサーバーのメンバーではありません");
+    throw new AccessDenied(t("You are not a member of this server"));
   if (snap.actor && !canManageGuild(BigInt(snap.actor.permissions)))
-    throw new AccessDenied("このサーバーの「サーバー管理」権限がありません");
+    throw new AccessDenied(t("You need the Manage Server permission in this server"));
   return snap;
 }
 
 export function requireAdmin(snap: AccessSnapshot) {
   if (snap.actor === null || (snap.actor && !has(BigInt(snap.actor.permissions), PermissionFlagsBits.Administrator)))
-    throw new AccessDenied("管理者権限が必要です");
+    throw new AccessDenied(t("You need the Administrator permission"));
 }

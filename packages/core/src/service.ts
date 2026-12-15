@@ -1,8 +1,8 @@
+import { t } from "./i18n";
 import { exportSpec } from "./spec-export";
 import { normalizeChannelName } from "./plan/channels";
 import { canUseChannel } from "./effective";
-import type { Snapshot } from "./snapshot";
-import { CHANNEL_TYPE_TO_KIND } from "./snapshot";
+import { type Snapshot, CHANNEL_TYPE_TO_KIND } from "./snapshot";
 import { fromBits, type PermissionName } from "./permissions";
 import type { ApprovalMode } from "@cordpilot/db";
 import { AccessDenied, loadAccess, loadSnapshot, type Actor, type Ctx } from "./access";
@@ -38,11 +38,12 @@ export async function setApprovalMode(ctx: Ctx, actor: Actor, guildId: string, m
   const snap = await loadSnapshot(ctx, actor, guildId);
   return ctx.db.transaction(async (db) => {
     const scoped = { ...ctx, db };
-    if (!(await lockGuild(scoped, guildId))) throw new AccessDenied("別の操作を確認中です。再実行してください");
+    if (!(await lockGuild(scoped, guildId)))
+      throw new AccessDenied(t("Another operation is being checked. Please try again"));
     const current = await readApprovalMode(scoped, actor, guildId);
     if ((mode === "always" || mode === "auto") && !approverOf(actor))
       throw new AccessDenied(
-        "ローカル版でDM承認を使うには、.env の APPROVER_USER_ID に自分のDiscordユーザーIDを設定してください",
+        t("To approve by DM with the local version, set APPROVER_USER_ID in .env to your Discord user ID"),
       );
     if (!isLooser(mode, current)) {
       await storeApprovalMode(scoped, actor, guildId, mode);
@@ -61,14 +62,14 @@ export async function revertOperation(ctx: Ctx, actor: Actor, ref: OperationRef)
   const op = await ownedOperation(ctx, actor, ref);
   const snap = await loadSnapshot(ctx, actor, op.guildId);
   if (op.status !== "applied" && op.status !== "failed")
-    throw new AccessDenied(`適用済みの操作だけ元に戻せます (status: ${op.status})`);
+    throw new AccessDenied(t("Only applied operations can be undone (status: {status})", { status: op.status }));
   if (!op.before || !op.result)
-    throw new AccessDenied("この操作には適用前の状態が記録されていないため、元に戻せません");
+    throw new AccessDenied(t("This operation can't be undone because the earlier state was not recorded"));
   const revert = buildRevert(op.kind, op.plan as Plan, op.result as ApplyResult, op.before);
   const hasWork = Array.isArray(revert.input)
     ? revert.input.length > 0
     : Object.keys(revert.input as object).length > 0;
-  if (!hasWork) return { operationId: null, plan: null, preview: "元に戻せる変更はありません。", notes: revert.notes };
+  if (!hasWork) return { operationId: null, plan: null, preview: t("There is nothing to undo."), notes: revert.notes };
   const planned = await createOperation(ctx, actor, snap, revert.kind, revert.input, op.id);
   return { ...planned, notes: revert.notes };
 }
@@ -126,10 +127,10 @@ export async function planChannelCopy(ctx: Ctx, actor: Actor, guildId: string, i
 function copySpec(snap: Snapshot, input: CopyRequest) {
   const source = snap.channels.find((c) => c.id === input.channel);
   if (!source || !CHANNEL_TYPE_TO_KIND[source.type] || !canUseChannel(snap, input.channel))
-    throw new AccessDenied("複製元を確認してください");
+    throw new AccessDenied(t("Check the channel to copy"));
   const name = normalizeChannelName(input.name, source.type);
   if (!name || snap.channels.some((c) => c.type === source.type && c.name === name))
-    throw new AccessDenied("同名のチャンネルがあります");
+    throw new AccessDenied(t("A channel with the same name exists"));
   const spec = exportSpec(snap);
   const parent = spec.categories?.find((g) => g.id === source.parentId);
   const original = (parent?.channels ?? spec.channels)?.find((c) => c.id === source.id);

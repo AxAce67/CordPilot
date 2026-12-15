@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { request } from "node:https";
 import { BlockList, isIP } from "node:net";
@@ -68,13 +69,13 @@ function detectFormat(bytes: Buffer): MediaFormat | undefined {
 export function checkMediaUrl(url: string): string | undefined {
   try {
     const u = new URL(url);
-    if (u.protocol !== "https:") return "URLは https のみ使えます";
-    if (u.username || u.password) return "URLに認証情報は含められません";
+    if (u.protocol !== "https:") return t("Only https URLs can be used");
+    if (u.username || u.password) return t("URLs can't contain credentials");
     if (isIP(u.hostname.replace(/^\[|\]$/g, "")) && !isPublicAddress(u.hostname.replace(/^\[|\]$/g, "")))
-      return "URLに内部ネットワークのアドレスは使えません";
+      return t("URLs can't point to a private network");
     return undefined;
   } catch {
-    return "URLの形式が正しくありません";
+    return t("The URL is not valid");
   }
 }
 
@@ -83,7 +84,8 @@ const safeLookup: typeof dnsLookup = ((hostname: string, options: object, callba
   dnsLookup(hostname, { ...options, all: true }, (err, addresses: LookupAddress[]) => {
     if (err) return callback(err);
     const bad = addresses.find((a) => !isPublicAddress(a.address));
-    if (bad) return callback(new Error(`内部ネットワークのアドレス (${bad.address}) には接続できません`));
+    if (bad)
+      return callback(new Error(t("Can't connect to a private network address ({address})", { address: bad.address })));
     const wantAll = (options as { all?: boolean }).all;
     return wantAll ? callback(null, addresses) : callback(null, addresses[0]!.address, addresses[0]!.family);
   });
@@ -115,14 +117,16 @@ export async function fetchMedia(
           }
           if (status !== 200) {
             res.resume();
-            return reject(new Error(`ファイルを取得できませんでした (HTTP ${status})`));
+            return reject(new Error(t("Could not get the file (HTTP {status})", { status })));
           }
           const chunks: Buffer[] = [];
           let size = 0;
           res.on("data", (chunk: Buffer) => {
             size += chunk.length;
             if (size > opts.maxBytes) {
-              req.destroy(new Error(`ファイルが大きすぎます（上限 ${Math.floor(opts.maxBytes / 1024)}KB）`));
+              req.destroy(
+                new Error(t("The file is too large (limit {limit} KB)", { limit: Math.floor(opts.maxBytes / 1024) })),
+              );
               return;
             }
             chunks.push(chunk);
@@ -131,19 +135,19 @@ export async function fetchMedia(
           res.on("error", reject);
         },
       );
-      req.on("timeout", () => req.destroy(new Error("ファイルの取得がタイムアウトしました")));
+      req.on("timeout", () => req.destroy(new Error(t("Getting the file timed out"))));
       req.on("error", reject);
       req.end();
     },
   );
 
   if (location !== undefined || (status >= 300 && status < 400)) {
-    if (!location || redirects === 0) throw new Error("URLのリダイレクトが多すぎます");
+    if (!location || redirects === 0) throw new Error(t("The URL redirects too many times"));
     return fetchMedia(new URL(location, url).toString(), opts, redirects - 1);
   }
   const data = body!;
   const format = detectFormat(data);
   if (!format || !opts.formats.includes(format))
-    throw new Error(`対応していないファイル形式です（${opts.formats.join(", ")}）`);
+    throw new Error(t("This file type is not supported ({formats})", { formats: opts.formats.join(", ") }));
   return { data, format, dataUri: `data:${MIME[format]};base64,${data.toString("base64")}` };
 }

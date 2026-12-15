@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { ChannelType, PermissionFlagsBits } from "discord-api-types/v10";
 import { GUILD_ATTRS, SYSTEM_MESSAGE_BITS, type ChannelSlot } from "../guild-attrs";
 import type { GuildSpec } from "../spec";
@@ -17,13 +18,14 @@ export function planWidget(ctx: PlanContext, spec: GuildSpec | undefined, create
   const step: Step = { op: "update_widget" };
   if (w.enabled !== undefined && w.enabled !== widget.enabled) step.enabled = w.enabled;
   if (w.channel !== undefined) {
-    const ref = w.channel === null ? null : resolveChannel(ctx, w.channel, undefined, created, "ウィジェットの招待先");
+    const ref =
+      w.channel === null ? null : resolveChannel(ctx, w.channel, undefined, created, t("Invite channel of the widget"));
     const current = widget.channelId;
     if (ref === null ? current !== null : ref && !(ref.kind === "existing" && ref.id === current))
       step.channel = ref ?? null;
   }
   if (step.enabled === undefined && step.channel === undefined) return undefined;
-  ctx.requirePermission(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");
+  ctx.requirePermission(PermissionFlagsBits.ManageGuild, "Manage Server (ManageGuild)");
   return step;
 }
 
@@ -39,7 +41,7 @@ export function planGuild(ctx: PlanContext, spec: GuildSpec | undefined, created
     const value = spec[attr.key as keyof GuildSpec];
     if (value === undefined) continue;
     if (attr.communityOnly && !community) {
-      ctx.error(`「${attr.label}」はコミュニティサーバーでのみ設定できます`);
+      ctx.error(t('"{label}" needs a Community server', { label: t(attr.label) }));
       continue;
     }
     if (attr.channel) {
@@ -47,7 +49,7 @@ export function planGuild(ctx: PlanContext, spec: GuildSpec | undefined, created
         if (raw[attr.api] !== null) channels[attr.api] = null;
         continue;
       }
-      const ref = resolveChannel(ctx, value as string, SLOT_TYPES[attr.channel], created, attr.label);
+      const ref = resolveChannel(ctx, value as string, SLOT_TYPES[attr.channel], created, t(attr.label));
       if (ref && !(ref.kind === "existing" && ref.id === raw[attr.api])) channels[attr.api] = ref;
       continue;
     }
@@ -81,15 +83,15 @@ export function planGuild(ctx: PlanContext, spec: GuildSpec | undefined, created
     const level = (body.verification_level ?? raw.verification_level) as number;
     const filter = (body.explicit_content_filter ?? raw.explicit_content_filter) as number;
     const missing = [
-      !effective("rules_channel_id") && "ルールチャンネル",
-      !effective("public_updates_channel_id") && "コミュニティ更新チャンネル",
-      level < 1 && "認証レベル low 以上",
-      filter !== 2 && "不適切なメディアのフィルター everyone",
+      !effective("rules_channel_id") && t("Rules channel"),
+      !effective("public_updates_channel_id") && t("Community updates channel"),
+      level < 1 && t("verification level low or higher"),
+      filter !== 2 && t("explicit media filter everyone"),
     ].filter(Boolean);
-    if (missing.length) ctx.error(`コミュニティを有効にするには次の設定が必要です: ${missing.join("、")}`);
+    if (missing.length) ctx.error(t("Turning on Community also needs: {missing}", { missing: missing.join(", ") }));
   }
 
   if (Object.keys(body).length === 0 && Object.keys(channels).length === 0) return undefined;
-  ctx.requirePermission(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");
+  ctx.requirePermission(PermissionFlagsBits.ManageGuild, "Manage Server (ManageGuild)");
   return { op: "update_guild", body, channels };
 }

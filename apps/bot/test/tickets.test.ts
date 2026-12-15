@@ -1,5 +1,5 @@
 import { stateOf } from "../src/tickets/message";
-import { actions, buttonDefault, isRatingButton, type StoredTicketType, type TicketsConfig } from "@cordpilot/core";
+import { actions, isRatingButton, translate, type StoredTicketType, type TicketsConfig } from "@cordpilot/core";
 import { PermissionFlagsBits } from "discord.js";
 import { describe, expect, it } from "vitest";
 import { channelName, channelOverwrites, customId, isStaff, parseCustomId } from "../src/tickets/logic";
@@ -43,7 +43,7 @@ describe("ticket logic", () => {
   });
 
   it("escapes user content in transcripts and drops unsafe links", () => {
-    const html = renderTranscript({ guild: "G", ticket: "#0001", type: "質問", opener: "u" }, [
+    const html = renderTranscript({ lang: "ja", guild: "G", ticket: "#0001", type: "質問", opener: "u" }, [
       {
         author: "<script>",
         avatarUrl: "javascript:alert(1)",
@@ -173,7 +173,7 @@ describe("ticket views", () => {
       });
       expect(message.components[0]).toMatchObject({
         components: expect.arrayContaining([
-          expect.objectContaining({ label: buttonDefault("claim", language).label, style: 4 }),
+          expect.objectContaining({ label: translate(language, "Claim"), style: 4 }),
         ]),
       });
     }

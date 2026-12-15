@@ -22,7 +22,7 @@ describe("describeChanges", () => {
       "参加時に付けるロール: @Member",
       "参加時の通知: オン",
       "参加時の通知 › 投稿先: #welcome",
-      "参加時の通知 › タイトル: 「ようこそ」",
+      '参加時の通知 › タイトル: "ようこそ"',
       "参加時の通知 › 色: #5865f2",
     ]);
   });
@@ -37,7 +37,7 @@ describe("describeChanges", () => {
     expect(lines).toEqual([
       "連投・重複投稿: オフ → 投稿を削除",
       "隔離時間（分）: 10 → 30",
-      "対象のドメイン: なし → 「bad.example」",
+      '対象のドメイン: なし → "bad.example"',
       "本人へのDM: オフ → オン",
     ]);
     expect(lines.join()).not.toMatch(/[{}[\]]/);

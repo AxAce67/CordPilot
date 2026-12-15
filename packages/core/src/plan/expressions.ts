@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { PermissionFlagsBits } from "discord-api-types/v10";
 import { checkMediaUrl } from "../media";
 import type { EmojiSpec, ServerSpec, SoundSpec, StickerSpec } from "../spec";
@@ -15,7 +16,7 @@ export function planExpressions(
   const { snap } = ctx;
   const steps: Step[] = [];
   const needImage = (image: string | undefined, label: string, field = "image") => {
-    if (!image) return ctx.error(`${label}を作成するには ${field}（URL）が必要です`);
+    if (!image) return ctx.error(t("{field} (URL) is required to create {label}", { label, field }));
     const problem = checkMediaUrl(image);
     if (problem) ctx.error(`${label}: ${problem}`);
   };
@@ -28,17 +29,17 @@ export function planExpressions(
       list.filter((x) => (spec.id ? x.id === spec.id : x.name === spec.name)),
       label,
     );
-    if (spec.id && found === undefined) ctx.error(`${label}（ID ${spec.id}）が見つかりません`);
+    if (spec.id && found === undefined) ctx.error(t("{label} (ID {id}) was not found", { label, id: spec.id }));
     return found;
   };
 
   const seenEmojis = new Set<string>();
   for (const e of emojis) {
-    const label = `絵文字「${e.name}」`;
+    const label = t('Emoji "{name}"', { name: e.name });
     const existing = byIdOrName(snap.emojis, e, label);
     if (existing === null || (e.id && !existing)) continue;
     if (seenEmojis.has(existing?.id ?? e.name)) {
-      ctx.error(`${label}が重複して定義されています`);
+      ctx.error(t("{label} is defined more than once", { label }));
       continue;
     }
     seenEmojis.add(existing?.id ?? e.name);
@@ -49,7 +50,7 @@ export function planExpressions(
       continue;
     }
     if (existing.managed) {
-      ctx.error(`${label}は連携サービスが管理しているため変更できません`);
+      ctx.error(t("{label} is managed by an integration, so it can't be changed", { label }));
       continue;
     }
     const body: ApiBody = existing.name !== e.name ? { name: e.name } : {};
@@ -68,7 +69,7 @@ export function planExpressions(
   }
 
   for (const st of stickers) {
-    const label = `スタンプ「${st.name}」`;
+    const label = t('Sticker "{name}"', { name: st.name });
     const existing = byIdOrName(snap.stickers, st, label);
     if (existing === null || (st.id && !existing)) continue;
     const want = { name: st.name, description: st.description ?? "", tags: st.emoji };
@@ -83,7 +84,7 @@ export function planExpressions(
   }
 
   for (const snd of sounds) {
-    const label = `サウンド「${snd.name}」`;
+    const label = t('Sound "{name}"', { name: snd.name });
     const existing = byIdOrName(snap.sounds, snd, label);
     if (existing === null || (snd.id && !existing)) continue;
     if (!existing) {
@@ -107,33 +108,30 @@ export function planExpressions(
   for (const ref of del.soundboard) {
     const snd = ctx.unique(
       snap.sounds.filter((x) => x.id === ref || x.name === ref),
-      `削除対象のサウンド「${ref}」`,
+      t('Sound to delete "{ref}"', { ref }),
     );
-    if (snd === undefined) ctx.warn(`削除対象のサウンド「${ref}」が見つからないためスキップします`);
+    if (snd === undefined) ctx.warn(t('The sound to delete "{ref}" was not found, so it is skipped', { ref }));
     else if (snd) steps.push({ op: "delete_sound", soundId: snd.id, name: snd.name });
   }
 
   for (const ref of del.emojis) {
     const e = ctx.unique(
       snap.emojis.filter((x) => x.id === ref || x.name === ref),
-      `削除対象の絵文字「${ref}」`,
+      t('Emoji to delete "{ref}"', { ref }),
     );
-    if (e === undefined) ctx.warn(`削除対象の絵文字「${ref}」が見つからないためスキップします`);
+    if (e === undefined) ctx.warn(t('The emoji to delete "{ref}" was not found, so it is skipped', { ref }));
     else if (e) steps.push({ op: "delete_emoji", emojiId: e.id, name: e.name });
   }
   for (const ref of del.stickers) {
     const st = ctx.unique(
       snap.stickers.filter((x) => x.id === ref || x.name === ref),
-      `削除対象のスタンプ「${ref}」`,
+      t('Sticker to delete "{ref}"', { ref }),
     );
-    if (st === undefined) ctx.warn(`削除対象のスタンプ「${ref}」が見つからないためスキップします`);
+    if (st === undefined) ctx.warn(t('The sticker to delete "{ref}" was not found, so it is skipped', { ref }));
     else if (st) steps.push({ op: "delete_sticker", stickerId: st.id, name: st.name });
   }
 
   if (steps.length)
-    ctx.requirePermission(
-      PermissionFlagsBits.ManageGuildExpressions,
-      "絵文字・スタンプの管理 (ManageGuildExpressions)",
-    );
+    ctx.requirePermission(PermissionFlagsBits.ManageGuildExpressions, "Manage Expressions (ManageGuildExpressions)");
   return steps;
 }

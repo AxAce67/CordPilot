@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { approvalSettings, operations, type ApprovalMode } from "@cordpilot/db";
 import { Routes, type APIChannel, type APIMessage } from "discord-api-types/v10";
 import { and, eq, sql } from "drizzle-orm";
@@ -85,25 +86,28 @@ export async function sendApprovalRequest(
 ) {
   const expiresAt = new Date(Date.now() + APPROVAL_TTL_MS);
   const dm = (await ctx.rest.post(Routes.userChannels(), { body: { recipient_id: opts.approverId } })) as APIChannel;
-  const body = opts.preview.length > 3800 ? `${opts.preview.slice(0, 3800)}\n…（省略）` : opts.preview;
+  const body =
+    opts.preview.length > 3800 ? t("{preview}\n… (shortened)", { preview: opts.preview.slice(0, 3800) }) : opts.preview;
   const message = (await ctx.rest.post(Routes.channelMessages(dm.id), {
     body: {
       embeds: [
         {
-          title: `CordPilot: ${opts.guildName} への変更の承認`,
+          title: t("CordPilot: approve changes to {guildName}", { guildName: opts.guildName }),
           description: `\`\`\`\n${body}\n\`\`\``,
           color: 0xfee75c,
           footer: { text: `operation ${opts.operationId}` },
           timestamp: expiresAt.toISOString(),
         },
       ],
-      content: `<t:${Math.floor(expiresAt.getTime() / 1000)}:R> に期限切れになります。心当たりがない場合は却下してください。`,
+      content: t("Expires <t:{time}:R>. Decline this if you did not ask for it.", {
+        time: Math.floor(expiresAt.getTime() / 1000),
+      }),
       components: [
         {
           type: 1,
           components: [
-            { type: 2, style: 3, label: "承認して適用", custom_id: `cp:approve:${opts.operationId}` },
-            { type: 2, style: 4, label: "却下", custom_id: `cp:decline:${opts.operationId}` },
+            { type: 2, style: 3, label: t("Approve and apply"), custom_id: `cp:approve:${opts.operationId}` },
+            { type: 2, style: 4, label: t("Decline"), custom_id: `cp:decline:${opts.operationId}` },
           ],
         },
       ],

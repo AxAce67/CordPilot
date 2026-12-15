@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Routes, type APIChannel, type APIInvite, type APIWebhook } from "discord-api-types/v10";
 import { fetchMedia } from "../media";
 import { IMAGE_RULES, type Handlers } from "./context";
@@ -26,7 +27,7 @@ export const actionSteps: Handlers<
 > = {
   create_invite: async ({ rest, reason }, step) => {
     const invite = (await rest.post(Routes.channelInvites(step.channelId), { reason, body: step.body })) as APIInvite;
-    return { id: invite.code, output: `招待リンク: https://discord.gg/${invite.code}` };
+    return { id: invite.code, output: t("Invite link: https://discord.gg/{code}", { code: invite.code }) };
   },
   delete_invite: async ({ rest, reason }, step) => {
     await rest.delete(Routes.invite(step.code), { reason });
@@ -38,17 +39,21 @@ export const actionSteps: Handlers<
     })) as APIWebhook;
     const url = `https://discord.com/api/webhooks/${hook.id}/${hook.token}`;
     if (!opts.notifyUserId)
-      return { id: hook.id, output: "URLはサーバー設定 → 連携サービス → ウェブフック から確認してください" };
+      return { id: hook.id, output: t("Get the URL in Server Settings → Integrations → Webhooks") };
     try {
       await sendDm(
         opts.notifyUserId,
-        `CordPilot: #${step.channel} に作成したウェブフック「${step.name}」のURLです。外部に漏らさないでください。\n${url}`,
+        t('CordPilot: here is the URL of the webhook "{name}" created in #{channel}. Keep it secret.\n{url}', {
+          channel: step.channel,
+          name: step.name,
+          url,
+        }),
       );
-      return { id: hook.id, output: "ウェブフックのURLをあなたのDMに送りました" };
+      return { id: hook.id, output: t("The webhook URL was sent to you by DM") };
     } catch {
       return {
         id: hook.id,
-        output: "DMを送れなかったため、URLはサーバー設定 → 連携サービス → ウェブフック から確認してください",
+        output: t("The DM could not be sent. Get the URL in Server Settings → Integrations → Webhooks"),
       };
     }
   },
@@ -77,8 +82,8 @@ export const actionSteps: Handlers<
     await rest.delete(Routes.guildScheduledEvent(g, step.eventId), { reason });
   },
   create_template: async ({ rest, g, reason }, step) => {
-    const t = (await rest.post(Routes.guildTemplates(g), { reason, body: step.body })) as { code: string };
-    return { id: t.code, output: `テンプレート: https://discord.new/${t.code}` };
+    const template = (await rest.post(Routes.guildTemplates(g), { reason, body: step.body })) as { code: string };
+    return { id: template.code, output: t("Template: https://discord.new/{code}", { code: template.code }) };
   },
   sync_template: async ({ rest, g, reason }, step) => {
     await rest.put(Routes.guildTemplate(g, step.code), { reason });

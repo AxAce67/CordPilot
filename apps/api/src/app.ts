@@ -1,9 +1,23 @@
 import { connectedApps } from "./apps";
-import { protect, requestLimit } from "./http";
+import { invalid, protect, requestLimit } from "./http";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { AccessDenied, listGuilds, revalidating, type Actor, type Ctx, type UserGuild } from "@cordpilot/core";
+import {
+  AccessDenied,
+  listGuilds,
+  revalidating,
+  type Actor,
+  type Ctx,
+  type UserGuild,
+  isLang,
+  matchLang,
+  saveUserLang,
+  t,
+  userLang,
+  withLang,
+  type Lang,
+} from "@cordpilot/core";
 import type { Db } from "@cordpilot/db";
 import { createMcpServer } from "@cordpilot/mcp-server";
 import { Hono } from "hono";
@@ -25,7 +39,9 @@ interface Deps {
 
 const USER_GUILDS_TTL_MS = 60_000;
 
-type Env = { Variables: { actor: Actor; userId: string; profile: { name: string; image?: string | null } } };
+type Env = {
+  Variables: { actor: Actor; userId: string; lang: Lang | null; profile: { name: string; image?: string | null } };
+};
 
 function actorResolver({ pool, identity: { auth } }: Deps) {
   const discordAccountOf = async (userId: string) =>
@@ -38,11 +54,11 @@ function actorResolver({ pool, identity: { auth } }: Deps) {
 
   const fetchUserGuilds = async (userId: string, accountRowId: string): Promise<UserGuild[]> => {
     const token = await auth.api.getAccessToken({ body: { accountId: accountRowId, userId } }).catch(() => null);
-    if (!token?.accessToken) throw new AccessDenied("Discordの認証が切れています。ログインし直してください");
+    if (!token?.accessToken) throw new AccessDenied(t("Your Discord sign-in has expired. Please sign in again"));
     const res = await fetch("https://discord.com/api/v10/users/@me/guilds", {
       headers: { Authorization: `Bearer ${token.accessToken}` },
     });
-    if (!res.ok) throw new AccessDenied("Discordからサーバー一覧を取得できませんでした。ログインし直してください");
+    if (!res.ok) throw new AccessDenied(t("Could not get your servers from Discord. Please sign in again"));
     return (await res.json()) as UserGuild[];
   };
   // Only used to list servers; every operation re-checks permissions through the bot.
@@ -91,13 +107,14 @@ function remoteMcp(
       if (!consent.rowCount) return unauthorized("access was revoked");
       const actor = await actorFor(userId, "mcp");
       if (!actor) return unauthorized("no Discord account is linked");
+      const lang = (await userLang(core, actor.userId)) ?? "en";
       const server = createMcpServer(core, actor);
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,
       });
       await server.connect(transport);
-      return transport.handleRequest(request);
+      return withLang(lang, () => transport.handleRequest(request));
     },
     { resource },
   );
@@ -156,9 +173,17 @@ export function createApp(deps: Deps) {
     if (!actor) return c.json({ error: "unauthorized" }, 401);
     c.set("actor", actor);
     c.set("userId", session.user.id);
-    await next();
+    const saved = await userLang(core, actor.userId);
+    c.set("lang", saved);
+    await withLang(saved ?? matchLang(c.req.header("accept-language")) ?? "en", next);
   });
-  api.get("/me", (c) => c.json({ ...c.get("profile"), discordId: c.get("actor").userId }));
+  api.get("/me", (c) => c.json({ ...c.get("profile"), discordId: c.get("actor").userId, lang: c.get("lang") }));
+  api.put("/me/language", async (c) => {
+    const { lang } = await c.req.json<{ lang?: unknown }>().catch(() => ({ lang: undefined }));
+    if (!isLang(lang)) return invalid(c);
+    await saveUserLang(core, c.get("actor").userId!, lang);
+    return c.json({ ok: true });
+  });
   api.route("/apps", connectedApps(pool));
   api.get("/guilds", async (c) => c.json(await listGuilds(core, c.get("actor"))));
   api.route("/guilds", dashboard(core, config.publicUrl));

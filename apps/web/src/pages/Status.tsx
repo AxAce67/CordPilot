@@ -3,17 +3,37 @@ import { useEffect, useState } from "react";
 import type { StatusDay, StatusReport, StatusState } from "../../../api/src/status";
 import { api } from "../api";
 import { Page } from "../components/layout";
-import { useI18n } from "../i18n";
+import { useI18n, type Key } from "../i18n";
 
 const REFRESH_MS = 60_000;
 const ICONS = { up: CircleCheck, degraded: CircleAlert, down: CircleX, maintenance: Wrench, unknown: CircleHelp };
 
+const OVERALL: Record<StatusState, Key> = {
+  up: "Everything is working",
+  degraded: "Some parts are unstable",
+  down: "Some parts are down",
+  maintenance: "Under maintenance",
+  unknown: "Some parts could not be checked",
+};
+const STATE: Record<StatusState, Key> = {
+  up: "Working",
+  degraded: "Unstable",
+  down: "Down",
+  maintenance: "Maintenance",
+  unknown: "Unknown",
+};
+const COMPONENTS: Record<StatusReport["components"][number]["id"], [Key, Key]> = {
+  web: ["Website", "This site and the dashboard"],
+  mcp: ["MCP", "Where AI clients connect"],
+  bot: ["Bot", "DM approvals, tickets, raid protection and more"],
+  db: ["Database", "Stores settings and change history"],
+};
 const SEGMENTS = ["up", "maintenance", "degraded", "down"] as const;
 
 function DayDetail({ day, position }: { day: StatusDay; position: number }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const total = SEGMENTS.reduce((sum, s) => sum + day[s], 0);
-  const date = new Date(day.ts * 1000).toLocaleDateString(lang, {
+  const date = new Date(day.ts * 1000).toLocaleDateString(t.lang, {
     month: "short",
     day: "numeric",
     weekday: "short",
@@ -21,7 +41,7 @@ function DayDetail({ day, position }: { day: StatusDay; position: number }) {
   });
   const duration = (minutes: number) => {
     const vars = { h: String(Math.floor(minutes / 60)), m: String(minutes % 60) };
-    return t(minutes < 60 ? "status.minutes" : "status.hours", vars);
+    return t(minutes < 60 ? "{m} min" : "{h} h {m} min", vars);
   };
   const uptime = Math.floor(((day.up + day.maintenance) / total) * 10_000) / 100;
   return (
@@ -32,19 +52,19 @@ function DayDetail({ day, position }: { day: StatusDay; position: number }) {
     >
       <p className="flex justify-between gap-6 font-medium">
         {date}
-        {total > 0 && <span className="text-muted tabular-nums">{t("status.uptime", { pct: String(uptime) })}</span>}
+        {total > 0 && <span className="text-muted tabular-nums">{t("{pct}% uptime", { pct: String(uptime) })}</span>}
       </p>
       {total > 0 ? (
         <ul>
           {SEGMENTS.filter((s) => day[s]).map((s) => (
             <li key={s} data-state={s}>
-              {t(`status.state.${s}`)}
+              {t(STATE[s])}
               <span className="ml-auto tabular-nums">{duration(day[s])}</span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-muted">{t("status.noData")}</p>
+        <p className="mt-1 text-muted">{t("No data")}</p>
       )}
     </div>
   );
@@ -63,7 +83,7 @@ function Bars({ days }: { days: StatusDay[] }) {
         className="status-bars"
         role="group"
         tabIndex={0}
-        aria-label={t("status.bars")}
+        aria-label={t("Status over the last 90 days")}
         onMouseMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           select(Math.floor(((e.clientX - box.left) / box.width) * days.length));
@@ -87,24 +107,24 @@ function Bars({ days }: { days: StatusDay[] }) {
         ))}
       </div>
       <div className="mt-1.5 flex justify-between text-[11.5px] text-muted">
-        <span>{t("status.daysAgo")}</span>
-        <span>{t("status.today")}</span>
+        <span>{t("90 days ago")}</span>
+        <span>{t("Today")}</span>
       </div>
     </div>
   );
 }
 
 function Report({ report }: { report: StatusReport }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const Overall = ICONS[report.overall];
   return (
     <>
       <div className="status-overall" data-state={report.overall}>
         <Overall className="size-5 shrink-0" />
-        <p className="font-semibold">{t(`status.overall.${report.overall}`)}</p>
+        <p className="font-semibold">{t(OVERALL[report.overall])}</p>
         <p className="ml-auto text-[12.5px] text-muted tabular-nums">
-          {t("status.checked", {
-            time: new Date(report.checkedAt).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }),
+          {t("As of {time}", {
+            time: new Date(report.checkedAt).toLocaleTimeString(t.lang, { hour: "2-digit", minute: "2-digit" }),
           })}
         </p>
       </div>
@@ -115,16 +135,16 @@ function Report({ report }: { report: StatusReport }) {
             <li key={c.id} className="p-5">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <div>
-                  <h2 className="text-[15px] font-semibold">{t(`status.${c.id}`)}</h2>
-                  <p className="mt-0.5 text-[13px] text-muted">{t(`status.${c.id}.desc`)}</p>
+                  <h2 className="text-[15px] font-semibold">{t(COMPONENTS[c.id][0])}</h2>
+                  <p className="mt-0.5 text-[13px] text-muted">{t(COMPONENTS[c.id][1])}</p>
                 </div>
                 <div className="flex items-center gap-4 text-[13px]">
                   {c.uptime !== null && (
-                    <span className="text-muted tabular-nums">{t("status.uptime", { pct: String(c.uptime) })}</span>
+                    <span className="text-muted tabular-nums">{t("{pct}% uptime", { pct: String(c.uptime) })}</span>
                   )}
                   <span className="status-state" data-state={c.state}>
                     <Icon className="size-4" />
-                    {t(`status.state.${c.state}`)}
+                    {t(STATE[c.state])}
                   </span>
                 </div>
               </div>
@@ -136,13 +156,13 @@ function Report({ report }: { report: StatusReport }) {
       <ul className="status-legend">
         {SEGMENTS.map((state) => (
           <li key={state} data-state={state}>
-            {t(`status.state.${state}`)}
+            {t(STATE[state])}
           </li>
         ))}
-        <li data-state="unknown">{t("status.noData")}</li>
+        <li data-state="unknown">{t("No data")}</li>
       </ul>
       <p className="mt-6 text-[13px] leading-relaxed text-muted">
-        {t("status.note")}{" "}
+        {t("If this site does not open, check the monitoring page, which runs on another server.")}{" "}
         <a href={report.source} className="md-link">
           {new URL(report.source).host}
         </a>
@@ -172,7 +192,7 @@ export function Status() {
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
-    document.title = `${t("status.title")} · CordPilot`;
+    document.title = `${t("Service status")} · CordPilot`;
     return () => {
       document.title = "CordPilot";
     };
@@ -180,11 +200,15 @@ export function Status() {
   return (
     <Page>
       <div className="mx-auto max-w-[840px] px-5 py-16 sm:px-8">
-        <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.02em]">{t("status.title")}</h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-muted">{t("status.lead")}</p>
+        <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.02em]">{t("Service status")}</h1>
+        <p className="mt-3 text-[15px] leading-relaxed text-muted">
+          {t("Whether CordPilot is working right now, and the last 90 days. Checked every minute from another server.")}
+        </p>
         <div className="mt-9 min-h-60">
           {report && <Report report={report} />}
-          {failed && <p className="rounded-xl border border-border p-5 text-[14px]">{t("status.error")}</p>}
+          {failed && (
+            <p className="rounded-xl border border-border p-5 text-[14px]">{t("Could not load the status.")}</p>
+          )}
         </div>
       </div>
     </Page>

@@ -43,3 +43,16 @@ export { pressGate, verifyWeb, reviews, decideMember, census, enroll, expireAdmi
 export { matchesAge, automationChange, type Automation, type Rule as Workflow } from "./automation/schema";
 export { readAutomation, automationPage } from "./automation/config";
 export { backupList, backupDetail, scheduledBackup } from "./automation/backups";
+export {
+  currentLang,
+  isLang,
+  LANGS,
+  localizations,
+  matchLang,
+  t,
+  translate,
+  withLang,
+  type Key,
+  type Lang,
+} from "./i18n";
+export { userLang, saveUserLang } from "./user-lang";

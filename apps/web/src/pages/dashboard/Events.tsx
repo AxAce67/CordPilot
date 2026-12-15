@@ -1,3 +1,4 @@
+import { type Key, type T } from "../../i18n";
 import { useState, type FormEvent } from "react";
 import type { Automation } from "../../../../../packages/core/src/automation/schema";
 import { stableStringify } from "../../../../../packages/core/src/util";
@@ -8,13 +9,13 @@ import { Pending } from "./Pending";
 import { useGuildReads, useRead } from "./reads";
 
 type Event = EventList[number];
-const REMINDERS = [
-  [1440, "1日前", "1 day before"],
-  [60, "1時間前", "1 hour before"],
-  [10, "10分前", "10 minutes before"],
-] as const;
+const REMINDERS: [number, Key][] = [
+  [1440, "1 day before"],
+  [60, "1 hour before"],
+  [10, "10 minutes before"],
+];
 
-function Interested({ id, event, ja }: { id: string; event: Event; ja: boolean }) {
+function Interested({ id, event, t }: { id: string; event: Event; t: T }) {
   const [names, set] = useState<string[]>();
   const [failed, fail] = useState(false);
   const load = async () => {
@@ -29,26 +30,17 @@ function Interested({ id, event, ja }: { id: string; event: Event; ja: boolean }
   };
   return (
     <details className="text-[13px] text-muted" onToggle={(e) => e.currentTarget.open && void load()}>
-      <summary className="cursor-pointer">
-        {ja ? `興味あり ${event.interested}人` : `${event.interested} interested`}
-      </summary>
-      <p className="mt-2 leading-6">
-        {failed
-          ? ja
-            ? "読み込めませんでした。"
-            : "Could not load."
-          : (names?.join(ja ? "、" : ", ") ?? (ja ? "読み込み中…" : "Loading…"))}
-      </p>
+      <summary className="cursor-pointer">{t("{interested} interested", { interested: event.interested })}</summary>
+      <p className="mt-2 leading-6">{failed ? t("Could not load.") : (names?.join(", ") ?? t("Loading…"))}</p>
     </details>
   );
 }
 
-function Upcoming({ id, data, ja, plan }: Props) {
+function Upcoming({ id, data, t, plan }: Props) {
   const { data: events, error } = useRead(useGuildReads().events, undefined);
-  if (error) return <p role="alert">{ja ? "イベントを読み込めませんでした。" : "Could not load events."}</p>;
+  if (error) return <p role="alert">{t("Could not load events.")}</p>;
   if (!events) return <Pending />;
-  if (!events.length)
-    return <p className="text-sm text-muted">{ja ? "予定されているイベントはありません。" : "No scheduled events."}</p>;
+  if (!events.length) return <p className="text-sm text-muted">{t("No scheduled events.")}</p>;
   const channels = [...data.channels, ...data.categories.flatMap((c) => c.channels ?? [])];
   return (
     <div className="stack">
@@ -61,14 +53,14 @@ function Upcoming({ id, data, ja, plan }: Props) {
               <div className="min-w-0">
                 <h3 className="font-semibold">{e.name}</h3>
                 <p className="mt-1 text-[13px] text-muted">
-                  {new Date(e.start).toLocaleString(ja ? "ja" : "en", { dateStyle: "medium", timeStyle: "short" })}
+                  {new Date(e.start).toLocaleString(t.lang, { dateStyle: "medium", timeStyle: "short" })}
                   {" · "}
                   {e.location ?? channels.find((c) => c.id === e.channelId)?.name ?? "—"}
-                  {e.repeats && (ja ? " · 繰り返し" : " · Repeats")}
-                  {active && (ja ? " · 開催中" : " · Live")}
+                  {e.repeats && " · " + t("Repeats")}
+                  {active && " · " + t("Live")}
                 </p>
                 <div className="mt-2">
-                  <Interested id={id} event={e} ja={ja} />
+                  <Interested id={id} event={e} t={t} />
                 </div>
               </div>
               <div className="flex gap-2">
@@ -79,7 +71,7 @@ function Upcoming({ id, data, ja, plan }: Props) {
                     plan({ action: "update_event", id: e.id, status: active ? "completed" : "active" }, "event")
                   }
                 >
-                  {active ? (ja ? "終了する" : "End") : ja ? "開始する" : "Start"}
+                  {active ? t("End") : t("Start")}
                 </Button>
                 {!active && (
                   <Button
@@ -87,7 +79,7 @@ function Upcoming({ id, data, ja, plan }: Props) {
                     variant="ghost"
                     onClick={() => plan({ action: "delete_event", id: e.id }, "event")}
                   >
-                    {ja ? "削除" : "Delete"}
+                    {t("Delete")}
                   </Button>
                 )}
               </div>
@@ -98,7 +90,7 @@ function Upcoming({ id, data, ja, plan }: Props) {
   );
 }
 
-function Create({ data, ja, plan }: Props) {
+function Create({ data, t, plan }: Props) {
   const [external, setExternal] = useState(false);
   const voice = [...data.channels, ...data.categories.flatMap((c) => c.channels ?? [])].filter(
     (c) => c.type === "voice" || c.type === "stage",
@@ -127,41 +119,41 @@ function Create({ data, ja, plan }: Props) {
   };
   return (
     <form onSubmit={submit}>
-      <Group title={ja ? "イベントを作る" : "Create an event"}>
+      <Group title={t("Create an event")}>
         <div className="grid w-full gap-4 sm:grid-cols-2">
           <label className="sm:col-span-2">
-            {ja ? "イベント名" : "Name"}
+            {t("Name")}
             <input name="name" required maxLength={100} />
           </label>
           <label>
-            {ja ? "開始" : "Starts"}
+            {t("Starts")}
             <input name="start" type="datetime-local" required />
           </label>
           <label>
-            {external ? (ja ? "終了" : "Ends") : ja ? "終了（任意）" : "Ends (optional)"}
+            {external ? t("Ends") : t("Ends (optional)")}
             <input name="end" type="datetime-local" required={external} />
           </label>
           <label>
-            {ja ? "場所" : "Where"}
+            {t("Where")}
             <select
               value={external ? "external" : "voice"}
               onChange={(e) => setExternal(e.target.value === "external")}
             >
-              <option value="voice">{ja ? "ボイスチャンネル" : "Voice channel"}</option>
-              <option value="external">{ja ? "Discordの外" : "Somewhere else"}</option>
+              <option value="voice">{t("Voice channel")}</option>
+              <option value="external">{t("Somewhere else")}</option>
             </select>
           </label>
           {external ? (
             <label>
-              {ja ? "場所の名前・URL" : "Place or URL"}
+              {t("Place or URL")}
               <input name="location" required maxLength={100} />
             </label>
           ) : (
             <label>
-              {ja ? "チャンネル" : "Channel"}
+              {t("Channel")}
               <select name="channel" required defaultValue="">
                 <option value="" disabled>
-                  {ja ? "選択してください" : "Choose a channel"}
+                  {t("Choose a channel")}
                 </option>
                 {voice.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -172,32 +164,35 @@ function Create({ data, ja, plan }: Props) {
             </label>
           )}
           <label>
-            {ja ? "繰り返し" : "Repeats"}
+            {t("Repeats")}
             <select name="repeat" defaultValue="">
-              <option value="">{ja ? "なし" : "Never"}</option>
-              <option value="daily">{ja ? "毎日" : "Daily"}</option>
-              <option value="weekly">{ja ? "毎週" : "Weekly"}</option>
-              <option value="biweekly">{ja ? "隔週" : "Every two weeks"}</option>
-              <option value="monthly">{ja ? "毎月（同じ週の同じ曜日）" : "Monthly (same week and weekday)"}</option>
+              <option value="">{t("Never")}</option>
+              <option value="daily">{t("Daily")}</option>
+              <option value="weekly">{t("Weekly")}</option>
+              <option value="biweekly">{t("Every two weeks")}</option>
+              <option value="monthly">{t("Monthly (same week and weekday)")}</option>
             </select>
           </label>
           <label className="sm:col-span-2">
-            {ja ? "説明（任意）" : "Description (optional)"}
+            {t("Description (optional)")}
             <textarea name="description" maxLength={1000} rows={3} />
           </label>
         </div>
-        <Review ja={ja} />
+        <Review t={t} />
       </Group>
     </form>
   );
 }
 
-function Notices({ data, ja, plan, config }: Props & { config: Automation }) {
+function Notices({ data, t, plan, config }: Props & { config: Automation }) {
   const [draft, set] = useState(config.events);
   const edit = (value: Partial<NonNullable<typeof draft>>) => draft && set({ ...draft, ...value });
   // An AI client can set any number of minutes.
   const custom = (config.events?.reminders ?? []).filter((m) => !REMINDERS.some(([known]) => known === m));
-  const reminders = [...REMINDERS, ...custom.map((m) => [m, `${m}分前`, `${m} minutes before`] as const)];
+  const reminders: [number, string][] = [
+    ...REMINDERS.map(([m, label]): [number, string] => [m, t(label)]),
+    ...custom.map((m): [number, string] => [m, t("{minutes} minutes before", { minutes: m })]),
+  ];
   const dirty = stableStringify(draft ?? null) !== stableStringify(config.events ?? null);
   return (
     <form
@@ -206,14 +201,10 @@ function Notices({ data, ja, plan, config }: Props & { config: Automation }) {
         plan({ config: { ...config, events: draft }, previous: config }, "automation");
       }}
     >
-      <Group title={ja ? "告知とリマインド" : "Announcements and reminders"}>
+      <Group title={t("Announcements and reminders")}>
         <Toggle
-          title={ja ? "Botがイベントを知らせる" : "Let the bot post about events"}
-          description={
-            ja
-              ? "@everyoneが見られないチャンネルのイベントは知らせません。"
-              : "Events in channels that @everyone cannot see are skipped."
-          }
+          title={t("Let the bot post about events")}
+          description={t("Events in channels that @everyone cannot see are skipped.")}
           checked={!!draft}
           change={(on) => set(on ? { channel: "", announce: true, reminders: [60] } : undefined)}
         />
@@ -221,13 +212,13 @@ function Notices({ data, ja, plan, config }: Props & { config: Automation }) {
           <>
             <div className="grid w-full gap-4 sm:grid-cols-2">
               <label>
-                {ja ? "投稿先" : "Channel"}
-                <Channel data={data} ja={ja} value={draft.channel} change={(channel) => edit({ channel })} />
+                {t("Channel")}
+                <Channel data={data} t={t} value={draft.channel} change={(channel) => edit({ channel })} />
               </label>
               <label>
-                {ja ? "メンションするロール" : "Role to mention"}
+                {t("Role to mention")}
                 <select value={draft.role ?? ""} onChange={(e) => edit({ role: e.target.value || undefined })}>
-                  <option value="">{ja ? "なし" : "None"}</option>
+                  <option value="">{t("None")}</option>
                   {data.roles
                     .filter((r) => r.name !== "@everyone")
                     .map((r) => (
@@ -245,9 +236,9 @@ function Notices({ data, ja, plan, config }: Props & { config: Automation }) {
                   checked={draft.announce}
                   onChange={(e) => edit({ announce: e.target.checked })}
                 />
-                {ja ? "作成したとき" : "When created"}
+                {t("When created")}
               </label>
-              {reminders.map(([minutes, label, en]) => (
+              {reminders.map(([minutes, label]) => (
                 <label key={minutes} className="check">
                   <input
                     type="checkbox"
@@ -261,26 +252,26 @@ function Notices({ data, ja, plan, config }: Props & { config: Automation }) {
                       })
                     }
                   />
-                  {ja ? label : en}
+                  {label}
                 </label>
               ))}
             </div>
           </>
         )}
       </Group>
-      <SaveBar ja={ja} dirty={dirty} discard={() => set(config.events)} />
+      <SaveBar t={t} dirty={dirty} discard={() => set(config.events)} />
     </form>
   );
 }
 
 export function Events(props: Props) {
-  const { ja } = props;
+  const { t } = props;
   const { data: automation, error } = useRead(useGuildReads().automation, undefined);
   return (
     <div className="sections">
       <section>
         <div className="section-title">
-          <h2>{ja ? "予定" : "Upcoming"}</h2>
+          <h2>{t("Upcoming")}</h2>
         </div>
         <Upcoming {...props} />
       </section>
@@ -288,13 +279,7 @@ export function Events(props: Props) {
       {automation ? (
         <Notices {...props} config={automation.config} />
       ) : (
-        error && (
-          <p className="notice">
-            {ja
-              ? "告知とリマインドの設定には、管理者権限が必要です。"
-              : "Announcements need administrator permissions."}
-          </p>
-        )
+        error && <p className="notice">{t("Announcements need administrator permissions.")}</p>
       )}
     </div>
   );
