@@ -2,7 +2,9 @@ import { ask } from "../../components/confirm";
 import { useGuildReads } from "./reads";
 import { Pending } from "./Pending";
 import { ChannelPicker } from "./Channels";
+import { MemberList } from "./MemberPicker";
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { options, policy, type Rule, type Policy } from "../../../../../packages/core/src/security/schema";
 import { type SecurityData } from "../../api";
 import { Button } from "../../components/ui";
@@ -198,7 +200,10 @@ function Settings(props: Editor) {
       <NumberField {...props} field="minutes" />
       </Group>
       <Group title={ja ? "除外設定" : "Exclusions"} description={ja ? "ここで選んだ人・ロール・チャンネルは、どのルールでも検知されません。" : "These are never checked by any rule."}>
-      <ListInput label={ja ? "ユーザー・Bot ID" : "User & bot IDs"} value={v.users} ja={ja} change={(users) => patch({ users })} />
+      <div className="grid w-full gap-2">
+        <h3 className="font-medium">{ja ? "メンバー・Bot" : "Members & bots"}</h3>
+        <MemberList id={props.id} ja={ja} value={v.users} label={ja ? "除外するメンバー・Bot" : "Excluded members & bots"} change={(users) => patch({ users })} />
+      </div>
       {(["roles", "channels"] as const).map((k) => (
         <div key={k}>
           <h3 className="mb-2 font-medium">{k === "roles" ? (ja ? "ロール" : "Roles") : ja ? "チャンネル" : "Channels"}</h3>
@@ -275,8 +280,12 @@ function History({
   days,
   change,
   plan,
+  channels,
+  id,
 }: {
   ja: boolean;
+  channels: { id: string; name: string }[];
+  id: string;
   events: SecurityData["events"];
   days: number;
   change: (v: number) => void;
@@ -300,8 +309,11 @@ function History({
         {events.map((e) => (
           <div key={e.id} className="py-4 border-b border-border">
             <p className="text-muted text-xs">
-              {new Date(e.createdAt).toLocaleString()} · ID {e.userId}
-              {e.channelId && " · #" + e.channelId}
+              {new Date(e.createdAt).toLocaleString()} ·{" "}
+              <Link className="link" to={`/dashboard/${id}/members?user=${e.userId}`}>
+                {ja ? "メンバーを見る" : "View member"}
+              </Link>
+              {e.channelId && " · #" + (channels.find((c) => c.id === e.channelId)?.name ?? e.channelId)}
             </p>
             <p className="font-semibold">
               {e.rule
@@ -407,7 +419,7 @@ export default function Security(props: Props) {
         ))}
       </div>
       {tab === 2 ? (
-        <History {...{ ja, days, change, plan }} events={info.events} />
+        <History {...{ ja, days, change, plan, channels }} id={props.id} events={info.events} />
       ) : tab === 3 ? (
         <Lock {...{ ja, channels, plan }} locked={info.locked} />
       ) : (

@@ -5,7 +5,9 @@ import { Link } from "react-router";
 import { categories, type Category, type Settings, settings } from "../../../../../packages/core/src/staff/schema";
 import { type Activity } from "../../api";
 import { Button } from "../../components/ui";
-import { Group, SaveBar, type Props } from "./Fields";
+import { Checklist, Group, SaveBar, type Props } from "./Fields";
+import { MemberList } from "./MemberPicker";
+import { channelGroups } from "./Channels";
 import { Moderation } from "./Tools";
 import { Members } from "./Members";
 
@@ -87,7 +89,7 @@ function Timeline({ ja, rows, id, category, filter }: Props & { rows: Activity["
   );
 }
 
-function LogSettings({ ja, data, v, patch }: Editor) {
+function LogSettings({ ja, data, v, patch, id }: Editor) {
   const channels = [...data.channels, ...data.categories.flatMap((c) => c.channels ?? [])].filter((c) => c.id && c.type === "text");
   return (
     <>
@@ -165,20 +167,23 @@ function LogSettings({ ja, data, v, patch }: Editor) {
         })}
       </div>
       </Group>
-      <Group title={ja ? "除外するID" : "Excluded IDs"} description={ja ? "ここに書いたユーザー・ロール・チャンネルの出来事は記録しません。" : "Events from these users, roles and channels are not recorded."}>
-      <div className="grid w-full sm:grid-cols-3 gap-3">
-        {(["excludeUsers", "excludeRoles", "excludeChannels"] as const).map((k, i) => (
-          <label key={k}>
-            {(ja ? ["ユーザー", "ロール", "チャンネル"] : ["Users", "Roles", "Channels"])[i]}
-            <textarea
-              rows={3}
-              placeholder={ja ? "1行に1件" : "One per line"}
-              defaultValue={v[k].join("\n")}
-              onChange={(e) => patch({ [k]: e.target.value.split(/[\s,]+/).filter(Boolean) })}
-            />
-          </label>
-        ))}
-      </div>
+      <Group title={ja ? "記録しない対象" : "Not recorded"} description={ja ? "ここで選んだメンバー・ロール・チャンネルの出来事は記録しません。" : "Events from these members, roles and channels are not recorded."}>
+        <div className="grid w-full gap-2">
+          <h3 className="font-medium">{ja ? "メンバー" : "Members"}</h3>
+          <MemberList id={id} ja={ja} value={v.excludeUsers} label={ja ? "記録しないメンバー" : "Members not recorded"} change={(excludeUsers) => patch({ excludeUsers })} />
+        </div>
+        <div className="grid w-full gap-2">
+          <h3 className="font-medium">{ja ? "ロール" : "Roles"}</h3>
+          <Checklist items={data.roles.flatMap((r) => (r.id && r.id !== id ? [{ id: r.id, name: r.name }] : []))} selected={v.excludeRoles} change={(excludeRoles) => patch({ excludeRoles })} />
+        </div>
+        <div className="grid w-full gap-2">
+          <h3 className="font-medium">{ja ? "チャンネル" : "Channels"}</h3>
+          <Checklist
+            items={channelGroups(data).flatMap((g) => g.channels.map((c) => ({ id: c.id!, name: (g.name ? g.name + " / " : "") + "#" + c.name })))}
+            selected={v.excludeChannels}
+            change={(excludeChannels) => patch({ excludeChannels })}
+          />
+        </div>
       </Group>
     </>
   );
