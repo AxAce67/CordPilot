@@ -6,7 +6,7 @@ import type { Change, ExampleResult, HomeContent } from "./content";
 
 function ChangeList({ changes }: { changes: Change[] }) {
   return (
-    <ul className="divide-y divide-border rounded-xl border border-border bg-surface shadow-[var(--shadow-card)] px-4">
+    <ul className="divide-y divide-border rounded-xl border border-border bg-surface px-4">
       {changes.map((change) => (
         <li className="change-row" key={change.name}>
           <span className="text-muted">
@@ -27,7 +27,7 @@ function Result({ result }: { result: ExampleResult }) {
       return <ChangeList changes={result.changes} />;
     case "inspect":
       return (
-        <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-card)] text-[15px]">
+        <div className="overflow-hidden rounded-xl border border-border bg-surface text-[15px]">
           <table className="w-full">
             <thead className="bg-surface-2 text-left text-sm text-muted">
               <tr>
@@ -54,7 +54,7 @@ function Result({ result }: { result: ExampleResult }) {
       );
     case "members":
       return (
-        <div className="rounded-xl border border-border bg-surface shadow-[var(--shadow-card)] p-5">
+        <div className="rounded-xl border border-border bg-surface p-5">
           <p className="text-[28px] font-bold tracking-tight">{result.count}</p>
           <div className="mt-2 flex flex-wrap gap-2 font-mono text-[12.5px]">
             {result.actions.map((a) => (
