@@ -13,6 +13,8 @@
     "db:generate": "pnpm --filter @cordpilot/db generate",
     "db:migrate": "pnpm --filter @cordpilot/db migrate",
     "api": "pnpm --filter @cordpilot/api start",
+    "web": "pnpm --filter @cordpilot/web dev",
+    "web:build": "pnpm --filter @cordpilot/web build",
     "mcp": "node apps/mcp/bin/cordpilot-mcp.mjs"
   },
   "devDependencies": {

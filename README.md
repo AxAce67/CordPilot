@@ -4,7 +4,7 @@ Claude CodeやCodexから、自然言語でDiscordサーバーを構築・管理
 
 > **現在の状態：Phase 2（Remote MCP＋Discord OAuth）＋サーバー構成管理**
 > サーバー設定・ロール・チャンネル・権限を宣言的に管理し、メンバー操作も行えます。ローカルMCP（stdio）と、Discordでログインして使うRemote MCP（HTTP）の両方に対応しています。
-> 各種Bot機能・Dashboardは今後のPhaseで実装します。
+> チケット機能とサーバー別管理画面を開発中です。[公開手順](docs/deploy.md)を参照してください。
 
 ## 仕組み
 
@@ -117,14 +117,14 @@ args = ["/path/to/CordPilot/apps/mcp/bin/cordpilot-mcp.mjs"]
 
 Bot Tokenを持たないユーザーでも、Discordでログインするだけで使える形です。
 
-1. Developer Portal → **OAuth2** → Redirects に `http://localhost:4310/oauth/discord/callback` を追加する
-2. 同じ画面の **Client Secret** を `.env` の `DISCORD_CLIENT_SECRET` に設定する（`DISCORD_CLIENT_ID` と `TOKEN_ENCRYPTION_KEY` も必要です。`.env.example` を参照）
-3. `pnpm api` で起動する
+1. Developer Portal → **OAuth2** → Redirects に `http://localhost:4310/api/auth/callback/discord` を追加する
+2. 同じ画面の **Client Secret** を `.env` の `DISCORD_CLIENT_SECRET` に設定する（`DISCORD_CLIENT_ID` と `BETTER_AUTH_SECRET` も必要です。`.env.example` を参照）
+3. `pnpm web:build` の後、`pnpm api` で起動する
 4. MCPクライアントに登録する
    ```sh
    claude mcp add --transport http cordpilot-remote http://localhost:4310/mcp
    ```
-5. Claude Codeの `/mcp` から認証すると、ブラウザで同意画面 → Discordログインの順に進みます
+5. Claude Codeの `/mcp` から認証すると、ブラウザでDiscordログイン → 同意画面の順に進みます
 
 権限の扱い：
 - `list_guilds` は「Botが参加していて、かつ自分が『サーバー管理』権限を持っているサーバー」だけを返します
@@ -136,12 +136,24 @@ Bot Tokenを持たないユーザーでも、Discordでログインするだけ�
 ```sh
 pnpm bot
 ```
-現時点では、参加しているサーバーをDBに記録するだけです。チケットなどの機能は今後追加します。
+DM承認、チケット対応、自動ロール、入退室通知にはBotの常駐が必要です。参加時のロール付与と入退室通知には、Discord Developer Portal の Bot 設定で Server Members Intent を有効にしてBotを再起動してください。
+
+### サーバー別ダッシュボード
+
+ログイン後にサーバーを選び、変更案を確認してから適用します。承認の要否はMCPと同じ設定で決まります。
+
+- サーバー構成では項目をドラッグするか上下の矢印で並べ替えます。別カテゴリへの移動はチャンネルの編集画面で行います。
+- 権限ではロール同士、またはロールとメンバーを比較できます。チャンネルを選ぶとロール別の上書きも編集できます。
+- 自動ロールは参加時の付与と自己選択に対応します。管理権限を持つロールやチケット担当ロールは選べません。非公開チャンネルの閲覧範囲も確認してください。
+- モデレーションの警告は指定先の閲覧者に公開されます。管理ログは自分が適用した直近30件です。AutoModの通知にはスタッフ専用チャンネルを選んでください。
+- チケットの質問は種類ごとに共有します。Webでの担当変更はBotの定期更新でDiscord側の表示に反映されます。
+- バックアップはロール・カテゴリ・チャンネルの構成JSONです。テンプレートではIDと個人別権限を除きます。復元は追加・更新方式で、投稿やメンバー、Bot設定は含みません。
 
 ## 構成
 
 ```
 apps/
+  web/        管理画面・ドキュメント・同意画面
   api/        Hono：Remote MCP（Streamable HTTP）＋ OAuth認可サーバー
   bot/        discord.js（Gateway・イベント処理）
   mcp/        MCPサーバー（stdio）
