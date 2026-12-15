@@ -504,3 +504,11 @@ body:has(.cp-dialog[open]){overflow:hidden}
 .start li[data-next] .start-mark {border-color:var(--brand)}
 .start-go {display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:8px;background:var(--text);color:var(--bg);font-size:13px;font-weight:500}
 .start-go:hover {opacity:.85}
+.member-tags {display:flex;flex-wrap:wrap;gap:6px}
+.member-tags li {display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 4px 0 6px;border:1px solid var(--border);border-radius:99px;background:var(--surface-2);font-size:13px}
+.member-tags li:not(:has(img)) {padding-left:10px}
+.member-tags img {width:20px;height:20px;border-radius:50%}
+.member-tags button {display:grid;place-items:center;width:20px;height:20px;border-radius:50%;color:var(--muted)}
+.member-tags button:hover {background:var(--border);color:var(--text)}
+.console .manage :is(input,select,textarea):user-invalid {border-color:var(--danger)}
+.console .manage :is(input,select,textarea):user-invalid:focus {box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 18%,transparent)}

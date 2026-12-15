@@ -29,6 +29,19 @@ function fresh(ja: boolean): TicketSettings {
   };
 }
 
+function problem(config: TicketSettings, ja: boolean) {
+  for (const p of config.panels) {
+    if (!p.title.trim()) return ja ? "受付のタイトルを入力してください。" : "Enter a title for each panel.";
+    if (!p.channel) return ja ? `受付「${p.title}」の投稿先チャンネルを選んでください。` : `Choose a channel for panel “${p.title}”.`;
+  }
+  for (const t of config.types.filter((t) => config.panels.some((p) => p.types.includes(t.key)))) {
+    if (!t.label.trim()) return ja ? "問い合わせの種類に表示名を入力してください。" : "Enter a label for each request type.";
+    if (t.mode === "thread" ? !t.parentChannel : !t.category)
+      return ja ? `「${t.label}」の${t.mode === "thread" ? "スレッドを作るチャンネル" : "作成先カテゴリ"}を選んでください。` : `Choose where “${t.label}” tickets open.`;
+    if (!t.staffRoles.some(Boolean)) return ja ? `「${t.label}」の担当ロールを1つ以上選んでください。` : `Choose at least one staff role for “${t.label}”.`;
+  }
+}
+
 export function TicketEditor({ id, onPlan }: { id: string; onPlan: (id: string) => void }) {
   const { lang, t } = useI18n();
   const ja = lang === "ja";
@@ -51,6 +64,7 @@ export function TicketEditor({ id, onPlan }: { id: string; onPlan: (id: string) 
     </Button>
     {error && <p role="alert" className="notice danger">{error}</p>}
   </div>;
+  const issue = problem(config, ja);
   return <form className="manage grid gap-4" onSubmit={e => {
     e.preventDefault();
     void run(async () => { const result = await client.planTickets(config); set(undefined); onPlan(result.operationId); });
@@ -58,9 +72,9 @@ export function TicketEditor({ id, onPlan }: { id: string; onPlan: (id: string) 
     <Fields data={data} config={config} save={set}/>
     {error && <p role="alert" className="notice danger">{error}</p>}
     <div className="pending-bar">
-      <span>{ja ? "変更案を確認して適用すると、Discordに反映されます" : "Review and apply the plan to update Discord"}</span>
+      <span role="status" className={issue ? "text-warn" : undefined}>{issue ?? (ja ? "変更案を確認して適用すると、Discordに反映されます" : "Review and apply the plan to update Discord")}</span>
       <Button type="button" variant="ghost" disabled={busy} onClick={() => set(undefined)}>{ja ? "閉じる" : "Close"}</Button>
-      <Button disabled={busy}>{busy ? (ja ? "作成中…" : "Preparing…") : ja ? "変更案を確認" : "Review changes"}</Button>
+      <Button disabled={busy || !!issue}>{busy ? (ja ? "作成中…" : "Preparing…") : ja ? "変更案を確認" : "Review changes"}</Button>
     </div>
   </form>;
 }
