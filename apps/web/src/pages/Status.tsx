@@ -10,24 +10,76 @@ const ICONS = { up: CircleCheck, degraded: CircleAlert, down: CircleX, maintenan
 
 const SEGMENTS = ["up", "maintenance", "degraded", "down"] as const;
 
-function Bars({ days }: { days: StatusDay[] }) {
+function DayDetail({ day, position }: { day: StatusDay; position: number }) {
   const { t, lang } = useI18n();
-  const describe = (d: StatusDay) => {
-    const date = new Date(d.ts * 1000).toLocaleDateString(lang, {
-      month: "short",
-      day: "numeric",
-      timeZone: "Asia/Tokyo",
-    });
-    const trouble = SEGMENTS.filter((s) => s !== "up" && d[s]).map((s) =>
-      t("status.minutes", { state: t(`status.state.${s}`), count: String(d[s]) }),
-    );
-    return `${date}: ${trouble.join(", ") || t(d.up ? "status.dayOk" : "status.noData")}`;
+  const total = SEGMENTS.reduce((sum, s) => sum + day[s], 0);
+  const date = new Date(day.ts * 1000).toLocaleDateString(lang, {
+    month: "short",
+    day: "numeric",
+    weekday: "short",
+    timeZone: "Asia/Tokyo",
+  });
+  const duration = (minutes: number) => {
+    const vars = { h: String(Math.floor(minutes / 60)), m: String(minutes % 60) };
+    return t(minutes < 60 ? "status.minutes" : "status.hours", vars);
   };
+  const uptime = Math.floor(((day.up + day.maintenance) / total) * 10_000) / 100;
   return (
-    <div className="mt-4">
-      <div className="status-bars" role="img" aria-label={t("status.bars")}>
-        {days.map((d) => (
-          <span key={d.ts} title={describe(d)}>
+    <div
+      role="status"
+      className="status-detail"
+      style={{ left: `${position}%`, transform: `translateX(-${position}%)` }}
+    >
+      <p className="flex justify-between gap-6 font-medium">
+        {date}
+        {total > 0 && <span className="text-muted tabular-nums">{t("status.uptime", { pct: String(uptime) })}</span>}
+      </p>
+      {total > 0 ? (
+        <ul>
+          {SEGMENTS.filter((s) => day[s]).map((s) => (
+            <li key={s} data-state={s}>
+              {t(`status.state.${s}`)}
+              <span className="ml-auto tabular-nums">{duration(day[s])}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-muted">{t("status.noData")}</p>
+      )}
+    </div>
+  );
+}
+
+function Bars({ days }: { days: StatusDay[] }) {
+  const { t } = useI18n();
+  const [selected, setSelected] = useState<number | null>(null);
+  const last = days.length - 1;
+  const select = (i: number) => setSelected(Math.min(last, Math.max(0, i)));
+  const day = selected === null ? undefined : days[selected];
+  return (
+    <div className="relative mt-4">
+      {day && <DayDetail day={day} position={((selected! + 0.5) / days.length) * 100} />}
+      <div
+        className="status-bars"
+        role="group"
+        tabIndex={0}
+        aria-label={t("status.bars")}
+        onMouseMove={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          select(Math.floor(((e.clientX - box.left) / box.width) * days.length));
+        }}
+        onMouseLeave={() => setSelected(null)}
+        onFocus={(e) => e.currentTarget.matches(":focus-visible") && select(last)}
+        onBlur={() => setSelected(null)}
+        onKeyDown={(e) => {
+          const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+          if (!step) return;
+          e.preventDefault();
+          select((selected ?? last) + step);
+        }}
+      >
+        {days.map((d, i) => (
+          <span key={d.ts} data-selected={i === selected || undefined}>
             {SEGMENTS.filter((s) => d[s]).map((s) => (
               <i key={s} data-state={s} style={{ flexGrow: d[s] }} />
             ))}

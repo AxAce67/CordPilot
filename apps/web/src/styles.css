@@ -716,25 +716,29 @@ button:enabled {
 .status-overall,
 .status-state,
 .status-bars i,
-.status-legend li {
+.status-legend li,
+.status-detail li {
   --state: var(--muted);
 }
 .status-overall[data-state="up"],
 .status-state[data-state="up"],
 .status-bars [data-state="up"],
-.status-legend [data-state="up"] {
+.status-legend [data-state="up"],
+.status-detail [data-state="up"] {
   --state: var(--ok);
 }
 .status-overall[data-state="degraded"],
 .status-state[data-state="degraded"],
 .status-bars [data-state="degraded"],
-.status-legend [data-state="degraded"] {
+.status-legend [data-state="degraded"],
+.status-detail [data-state="degraded"] {
   --state: var(--warn);
 }
 .status-overall[data-state="down"],
 .status-state[data-state="down"],
 .status-bars [data-state="down"],
-.status-legend [data-state="down"] {
+.status-legend [data-state="down"],
+.status-detail [data-state="down"] {
   --state: var(--danger);
 }
 .status-legend [data-state="unknown"] {
@@ -743,7 +747,8 @@ button:enabled {
 .status-overall[data-state="maintenance"],
 .status-state[data-state="maintenance"],
 .status-bars [data-state="maintenance"],
-.status-legend [data-state="maintenance"] {
+.status-legend [data-state="maintenance"],
+.status-detail [data-state="maintenance"] {
   --state: var(--brand);
 }
 .status-overall {
@@ -790,20 +795,41 @@ button:enabled {
   color: var(--muted);
   font-size: 12.5px;
 }
-.status-legend li {
+.status-legend li,
+.status-detail li {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.status-legend li::before {
+.status-legend li::before,
+.status-detail li::before {
   width: 10px;
   height: 10px;
   border-radius: 2px;
   background: var(--state);
   content: "";
 }
-.status-bars span:hover {
-  opacity: 0.6;
+.status-bars:has([data-selected]) span:not([data-selected]) {
+  opacity: 0.45;
+}
+.status-detail {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  min-width: 210px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px #0000002e;
+  font-size: 12.5px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.status-detail ul {
+  display: grid;
+  gap: 3px;
+  margin-top: 6px;
 }
 .confirm {
   margin: auto;
