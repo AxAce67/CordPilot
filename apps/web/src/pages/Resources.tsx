@@ -5,13 +5,15 @@ import { useI18n } from "../i18n";
 
 const groups = [
   ["サーバーの確認", "Inspect a server", "list_guilds get_server_structure inspect_permissions list_messages list_invites list_webhooks list_events list_templates list_threads"],
-  ["メンバーの確認", "Inspect members", "find_members list_members list_bans"],
+  ["メンバーの確認", "Inspect members", "find_members list_members list_bans get_member list_member_reviews decide_member_review"],
+  ["ログ・警告・メモ", "Logs, warnings and notes", "get_staff plan_staff"],
   ["自動化・Bot設定","Automation and bot","get_automation plan_automation"],
   ["参加認証と入退室","Onboarding","get_community plan_community"],
   ["セキュリティ", "Security", "get_security plan_security"],
   ["メッセージ配信", "Messages", "plan_message list_publications stop_publication"],
-  ["変更案の作成", "Prepare changes", "plan_server_changes plan_server_actions plan_member_actions"],
-  ["チケットの設定と集計", "Configure and review tickets", "get_tickets_config plan_tickets_setup list_tickets get_ticket_stats"],
+  ["変更案の作成", "Prepare changes", "plan_server_changes plan_server_actions plan_member_actions plan_channel_copy"],
+  ["バックアップ", "Backups", "list_backups get_backup"],
+  ["チケットの設定と集計", "Configure and review tickets", "get_tickets_config plan_tickets_setup list_tickets get_ticket_stats plan_ticket_assignment"],
   ["承認モードの確認と変更", "Review and change approval mode", "get_approval_mode set_approval_mode"],
   ["適用・進捗・履歴・取り消し案", "Apply, track and prepare reverts", "apply_changes get_operation list_operations revert_operation"],
 ] as const;

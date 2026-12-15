@@ -23,7 +23,7 @@ export async function assign(db: Omit<Db,"$client">, guild: string, step: Assign
 }
 export async function assignmentPlan(ctx: Ctx, actor: Actor, guildId: string, raw: unknown) {
   const input = z.object({ number: z.number().int().positive(), claim: z.boolean() }).parse(raw);
-  if (!actor.userId) throw new AccessDenied();
+  if (!actor.userId) throw new AccessDenied("担当者にするDiscordユーザーがわかりません。リモート接続で使ってください");
   const row = await ctx.db.query.tickets.findFirst({
     where: and(eq(tickets.guildId, guildId), eq(tickets.number, input.number), eq(tickets.status, "open")),
   });

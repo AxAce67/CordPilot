@@ -143,7 +143,8 @@ export async function reviews(ctx: Ctx, actor: Actor, guild: string) {
 export async function decideMember(ctx: Ctx, actor: Actor, guild: string, id: string, approve: boolean) {
   requireAdmin(await loadAccess(ctx, actor, guild));
   const row = await ctx.db.query.admissions.findFirst({ where: and(eq(a.guild, guild), eq(a.id, id), eq(a.status, "review")) });
-  if (!row || !actor.userId || row.user === actor.userId) throw new AccessDenied();
+  if (!actor.userId) throw new AccessDenied("判断した人を記録するため、リモート接続で使ってください");
+  if (!row || row.user === actor.userId) throw new AccessDenied("確認待ちのメンバーが見つかりません");
   if (!approve) {
     await transition(ctx, row, "denied", actor.userId);
     return;
