@@ -3,7 +3,6 @@ import { MessageText } from "../../components/MessageText";
 import { useState } from "react";
 import { requiresWeb, renderNotice, roleLimit } from "../../../../../packages/core/src/modules/community-text";
 import { BotMessage, Buttons, D, DButton, Embed } from "../../components/discord";
-import { Button } from "../../components/ui";
 import { Channel, Group, SaveBar, type Props } from "./Fields";
 
 type Config = Props["data"]["community"];

@@ -1,16 +1,20 @@
-import { DashboardSession } from "./pages/dashboard/Shell";
-import {Verify} from "./pages/Verify"
-import { Docs, Legal } from "./pages/Resources";
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { I18nProvider } from "./i18n";
-import { Consent } from "./pages/Consent";
-import { GuildPage } from "./pages/GuildPage";
-import { Dashboard } from "./pages/Dashboard";
-import { Home } from "./pages/Home";
-import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
+
+const page = <K extends string>(load: () => Promise<Record<K, ComponentType<any>>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
+const Home = page(() => import("./pages/Home"), "Home");
+const Login = page(() => import("./pages/Login"), "Login");
+const Consent = page(() => import("./pages/Consent"), "Consent");
+const Verify = page(() => import("./pages/Verify"), "Verify");
+const Docs = page(() => import("./pages/Resources"), "Docs");
+const Legal = page(() => import("./pages/Resources"), "Legal");
+const DashboardSession = page(() => import("./pages/dashboard/Shell"), "DashboardSession");
+const Dashboard = page(() => import("./pages/Dashboard"), "Dashboard");
+const GuildPage = page(() => import("./pages/GuildPage"), "GuildPage");
 import "./styles.css";
 import { slideSwitchers } from "./components/switcher";
 import { ConfirmHost } from "./components/confirm";
@@ -19,6 +23,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <I18nProvider>
       <BrowserRouter>
+        <Suspense>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/verify/:guild/:id" element={<Verify/>}/>
@@ -33,6 +38,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/privacy" element={<Legal policy="privacy" />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
       <ConfirmHost />
     </I18nProvider>

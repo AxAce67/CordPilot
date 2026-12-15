@@ -3,7 +3,6 @@ import { Link } from "react-router";
 import { guildApi } from "../../api";
 import { useLabels } from "./Operations";
 import { useEffect, useState } from "react";
-import { Button } from "../../components/ui";
 import { Channel, Review, type Props } from "./Fields";
 
 export function Moderation(props: Props) {
