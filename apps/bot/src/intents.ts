@@ -1,8 +1,5 @@
-import { REST } from "@discordjs/rest";
-import { GatewayIntentBits, Routes, type APIApplication } from "discord.js";
-
-const MEMBERS = (1 << 14) | (1 << 15);
-const CONTENT = (1 << 18) | (1 << 19);
+import { intentStatus, type Ctx } from "@cordpilot/core";
+import { GatewayIntentBits } from "discord.js";
 
 export interface Capabilities {
   intents: GatewayIntentBits[];
@@ -11,15 +8,14 @@ export interface Capabilities {
 }
 
 // Requesting a privileged intent that is off in the Developer Portal makes login fail, so only ask for enabled ones.
-export async function detectCapabilities(token: string): Promise<Capabilities> {
-  const app = (await new REST({ version: "10" }).setToken(token).get(Routes.currentApplication())) as APIApplication;
-  const flags = app.flags ?? 0;
-  const members = (flags & MEMBERS) !== 0;
-  const messageContent = (flags & CONTENT) !== 0;
+export async function detectCapabilities(rest: Ctx["rest"]): Promise<Capabilities> {
+  const { members, messageContent } = await intentStatus(rest);
   return {
     intents: [
       GatewayIntentBits.Guilds,
       GatewayIntentBits.GuildMessages,
+      GatewayIntentBits.GuildVoiceStates,
+      GatewayIntentBits.GuildModeration,
       ...(members ? [GatewayIntentBits.GuildMembers] : []),
       ...(messageContent ? [GatewayIntentBits.MessageContent] : []),
     ],

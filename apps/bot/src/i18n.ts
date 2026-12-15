@@ -36,15 +36,10 @@ const STRINGS = {
     ja: "スタッフが確認するまでお待ちください。状況をできるだけ詳しく書いていただけると、早く解決できます。",
     en: "A staff member will be with you soon. The more detail you share, the faster we can help.",
   },
-  close: { ja: "クローズ", en: "Close" },
 
   staffTitle: { ja: "スタッフ用", en: "Staff" },
   staffLine: { ja: "担当 {claimed} ・ 優先度 {priority}", en: "Handled by {claimed} ・ Priority {priority}" },
   unclaimed: { ja: "未定", en: "nobody yet" },
-  claim: { ja: "担当する", en: "Claim" },
-  unclaim: { ja: "担当をやめる", en: "Unclaim" },
-  askResolved: { ja: "解決を確認", en: "Ask if resolved" },
-  transcript: { ja: "会話記録", en: "Transcript" },
   priorityPlaceholder: { ja: "優先度を変更", en: "Change priority" },
   claimedNotice: { ja: "{user} が対応します。", en: "{user} is now handling this ticket." },
   unclaimedNotice: { ja: "{user} が担当から外れました。", en: "{user} is no longer handling this ticket." },
@@ -52,8 +47,6 @@ const STRINGS = {
 
   resolvedQuestion: { ja: "{user} さん、問題は解決しましたか？", en: "{user}, is your issue resolved?" },
   autoCloseAt: { ja: "返答がない場合は {time} に自動でクローズします。", en: "If there is no answer, this ticket closes {time}." },
-  resolved: { ja: "解決した", en: "Yes, resolved" },
-  notYet: { ja: "まだ解決していない", en: "Not yet" },
   answeredResolved: { ja: "解決済みとしてクローズします。", en: "Closing as resolved." },
   answeredNotYet: { ja: "引き続きスタッフが対応します。", en: "Staff will keep helping you." },
 
@@ -66,8 +59,6 @@ const STRINGS = {
     ja: "会話記録を保存できなかったため、自動削除を止めています。「会話記録」で保存し直してから削除してください。",
     en: "The transcript could not be saved, so automatic deletion is paused. Save it with Transcript before deleting.",
   },
-  reopen: { ja: "再オープン", en: "Reopen" },
-  deleteNow: { ja: "今すぐ削除", en: "Delete now" },
   reopenedBy: { ja: "{user} が再オープンしました。", en: "Reopened by {user}." },
   deleting: { ja: "このチケットを削除しています。", en: "Deleting this ticket." },
 
@@ -76,7 +67,6 @@ const STRINGS = {
   dmTranscript: { ja: "会話記録を添付しています。", en: "The transcript is attached." },
   ratePrompt: { ja: "対応はいかがでしたか？", en: "How was your experience?" },
   rateThanks: { ja: "評価 {rating} / 5 ありがとうございました。", en: "You rated {rating} / 5. Thank you!" },
-  addComment: { ja: "一言を書く", en: "Add a comment" },
   commentTitle: { ja: "ご意見・ご感想", en: "Your feedback" },
   commentLabel: { ja: "よかった点や改善してほしい点（任意）", en: "What went well or could be better (optional)" },
 
@@ -88,7 +78,6 @@ const STRINGS = {
   cardResolved: { ja: "解決まで {duration}", en: "Resolved in {duration}" },
   cardClosedBy: { ja: "クローズ {user} ・ 理由 {reason}", en: "Closed by {user} ・ Reason: {reason}" },
   cardRating: { ja: "評価 {rating} / 5", en: "Rating {rating} / 5" },
-  openChannel: { ja: "チャンネルを開く", en: "Open channel" },
   transcriptOf: { ja: "{ticket} の会話記録", en: "Transcript of {ticket}" },
   noContentIntent: {
     ja: "BotのMessage Content Intentが無効なため、他の人のメッセージ本文は記録されていません。",

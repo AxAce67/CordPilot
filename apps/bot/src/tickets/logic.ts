@@ -1,4 +1,4 @@
-import type { StoredTicketType } from "@cordpilot/core";
+import { actions, isRatingButton, type StoredTicketType } from "@cordpilot/core";
 import { OverwriteType, PermissionFlagsBits } from "discord.js";
 
 export const TICKET_MEMBER_ALLOW = [
@@ -39,7 +39,10 @@ export function isStaff(memberRoleIds: string[], memberPermissions: bigint, type
   return Boolean(type?.staffRoleIds.some((id) => memberRoleIds.includes(id)));
 }
 
-const ACTIONS = ["claim", "unclaim", "close", "closeRequest", "reopen", "delete", "transcript", "resolved", "notYet", "closeForm", "priority", "comment", "commentForm"] as const;
+const ACTIONS = [
+  ...Object.values(actions).flat().filter(action => action !== "link" && !isRatingButton(action)),
+  "closeForm", "priority", "commentForm",
+] as const;
 export type TicketActionName = (typeof ACTIONS)[number];
 
 export type TicketAction =
@@ -49,7 +52,8 @@ export type TicketAction =
   | { kind: "rate"; ticketId: string; rating: number }
   | { kind: "ticket"; action: TicketActionName; ticketId: string };
 
-const TICKET_ACTIONS = new Set<string>(ACTIONS);
+const ticketActions = new Set<string>(ACTIONS);
+const isTicketAction = (name: string): name is TicketActionName => ticketActions.has(name);
 
 export function parseCustomId(customId: string): TicketAction | undefined {
   const [prefix, kind, a, b] = customId.split(":");
@@ -58,7 +62,7 @@ export function parseCustomId(customId: string): TicketAction | undefined {
   if (kind === "select" && a) return { kind, panel: a };
   if (kind === "form" && a && b) return { kind, panel: a, type: b };
   if (kind === "rate" && a && /^[1-5]$/.test(b ?? "")) return { kind, ticketId: a, rating: Number(b) };
-  if (TICKET_ACTIONS.has(kind) && a) return { kind: "ticket", action: kind as never, ticketId: a };
+  if (isTicketAction(kind) && a) return { kind: "ticket", action: kind, ticketId: a };
   return undefined;
 }
 

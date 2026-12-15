@@ -10,7 +10,6 @@
     "@cordpilot/db": "workspace:*",
     "discord.js": "^14.28.1",
     "drizzle-orm": "^0.45.4",
-    "@cordpilot/core": "workspace:*",
-    "@discordjs/rest": "^2.6.3"
+    "@cordpilot/core": "workspace:*"
   }
 }

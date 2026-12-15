@@ -1,10 +1,11 @@
-import type { StoredTicketType } from "@cordpilot/core";
+import { stateOf } from "../src/tickets/message";
+import { actions, buttonDefault, isRatingButton, type StoredTicketType, type TicketsConfig } from "@cordpilot/core";
 import { PermissionFlagsBits } from "discord.js";
 import { describe, expect, it } from "vitest";
 import { channelName, channelOverwrites, customId, isStaff, parseCustomId } from "../src/tickets/logic";
-import { componentText } from "../src/tickets/runtime";
+import { componentText, type Ticket } from "../src/tickets/runtime";
 import { renderTranscript } from "../src/tickets/transcript";
-import { closedDmView, logCardView, staffView, stateOf, ticketView } from "../src/tickets/views";
+import { closedDmView, logCardView, staffView, closeRequestView, closedView, ticketView } from "../src/tickets/views";
 
 const type = { key: "support", naming: "number", staffRoleIds: ["staff"] } as unknown as StoredTicketType;
 
@@ -73,30 +74,78 @@ describe("ticket views", () => {
     firstResponseAt: null,
     rating: null,
     feedback: null,
-  } as never;
-  const bugType = { key: "bug", label: "不具合の報告", staffRoleIds: ["s"], rating: true } as never;
-  const all = (c: { toJSON(): unknown }) => JSON.stringify(c.toJSON());
+  } as unknown as Ticket;
+  const config = {
+    language: "ja", types: [{ key: "bug", label: "不具合の報告", staffRoleIds: ["s"], rating: true }],
+  } as TicketsConfig;
 
-  it("never uses emoji and shows state in words and color", () => {
-    const views = [
-      ticketView(ticket, bugType, "ja", "https://cdn.discordapp.com/x.png"),
-      staffView(ticket, "ja"),
-      logCardView(ticket, bugType, "ja"),
-      closedDmView({ ...(ticket as object), status: "closed", closedAt: new Date(60_000) } as never, bugType, "ja", "G", "t.html"),
-    ];
-    for (const v of views) expect(all(v)).not.toMatch(/\p{Extended_Pictographic}/u);
-    expect(all(views[0]!)).toContain("対応待ち");
-    expect(stateOf({ ...(ticket as object), claimedBy: "s1" } as never)).toBe("active");
+  it("uses native embeds and preserves button identities", () => {
+    const message = staffView(ticket, {
+      ...config,
+      templates: { staff: { title: "窓口 {number}", color: "#ff1122", buttons: { claim: { label: "開始", style: "success" } } } },
+    });
+    expect(message.embeds).toMatchObject([{ title: "窓口 #0042", color: 0xff1122 }]);
+    expect(message.components[0]?.components[0]).toMatchObject({ custom_id: `tk:claim:${ticket.id}`, label: "開始", style: 3 });
   });
 
-  it("keeps staff-only controls out of the opener's message", () => {
-    expect(all(ticketView(ticket, bugType, "ja", "https://x/y.png"))).not.toContain("tk:claim:");
-    expect(all(staffView(ticket, "ja"))).toContain("tk:claim:");
+  it("sends one embed with only action rows for each ticket message", () => {
+    const closed: Ticket = { ...ticket, status: "closed", closedAt: new Date(60_000) };
+    const views = [
+      ticketView(ticket, config, "https://cdn.discordapp.com/x.png"),
+      staffView(ticket, config),
+      closeRequestView(ticket, config, new Date()),
+      closedView(closed, config, { who: "staff", deleteAt: null, transcriptSaved: true }),
+      logCardView(ticket, config),
+      closedDmView(closed, config, "G", "t.html"),
+    ];
+    for (const view of views) {
+      expect(view.embeds).toHaveLength(1);
+      expect(view).not.toHaveProperty("flags");
+      expect(view.components.length).toBeGreaterThan(0);
+      expect(view.components.every(row => row.type === 1)).toBe(true);
+      expect(JSON.stringify(view)).not.toMatch(/\p{Extended_Pictographic}/u);
+    }
+    expect(views[0]!.embeds[0]?.description).toContain("対応待ち");
+    expect(views[0]!.embeds[0]?.description).toContain("ログインできません");
+    expect(stateOf({ ...ticket, claimedBy: "s1" })).toBe("active");
+  });
+
+  it("updates controls when ownership, resolution or feedback changes", () => {
+    expect(JSON.stringify(ticketView(ticket, config))).not.toContain("tk:claim:");
+    expect(JSON.stringify(staffView({ ...ticket, claimedBy: "s" }, config))).toContain("tk:unclaim:");
+    expect(staffView({ ...ticket, status: "closed" }, config).components).toEqual([]);
+    expect(closeRequestView(ticket, config, new Date(), "resolved").components).toEqual([]);
+    expect(closedView(ticket, config, { reopenedBy: "s" }).components).toEqual([]);
+    const rated = { ...ticket, rating: 4 };
+    expect(JSON.stringify(closedDmView(rated, config, "G", null))).toContain("tk:comment:");
+    expect(closedDmView({ ...rated, feedback: "ok" }, config, "G", null).components).toEqual([]);
   });
 
   it("reads Components V2 text for transcripts", () => {
     const message = { components: [{ toJSON: () => ({ type: 17, components: [{ type: 10, content: "hello" }, { type: 9, components: [{ type: 10, content: "world" }] }] }) }] };
     expect(componentText(message as never)).toEqual(["hello", "world"]);
+  });
+
+  it("routes every editable button to its original action", () => {
+    for (const action of Object.values(actions).flat()) {
+      if (action === "link") continue;
+      if (isRatingButton(action)) {
+        const score = action.slice(4);
+        expect(parseCustomId(`tk:rate:abc:${score}`)).toEqual({ kind: "rate", ticketId: "abc", rating: Number(score) });
+      } else {
+        expect(parseCustomId(customId.ticket(action, "abc"))).toEqual({ kind: "ticket", action, ticketId: "abc" });
+      }
+    }
+    expect(parseCustomId("tk:link:abc")).toBeUndefined();
+  });
+
+  it("keeps default labels when only the style changes", () => {
+    for (const language of ["ja", "en"] as const) {
+      const message = staffView(ticket, { ...config, language, templates: { staff: { buttons: { claim: { style: "danger" } } } } });
+      expect(message.components[0]).toMatchObject({
+        components: expect.arrayContaining([expect.objectContaining({ label: buttonDefault("claim", language).label, style: 4 })]),
+      });
+    }
   });
 
   it("parses rating buttons", () => {

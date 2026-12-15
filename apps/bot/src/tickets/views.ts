@@ -1,27 +1,14 @@
-import { formatDuration, type StoredTicketType } from "@cordpilot/core";
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ContainerBuilder,
-  FileBuilder,
-  SectionBuilder,
-  StringSelectMenuBuilder,
-  ThumbnailBuilder,
-} from "discord.js";
+import { formatDuration, ratingActions, type TicketsConfig } from "@cordpilot/core";
+import { ActionRowBuilder, StringSelectMenuBuilder, type ButtonBuilder } from "discord.js";
 import { t, type Lang } from "../i18n";
-import { COLORS, divider, relativeTime, shortTime, text } from "../ui";
-import { customId, ticketLabel } from "./logic";
+import { COLORS, relativeTime, shortTime } from "../ui";
+import { customId } from "./logic";
+import { messageFor, type stateOf } from "./message";
 import type { Ticket } from "./runtime";
 
-export type TicketState = "waiting" | "active" | "confirming" | "closed" | "deleted";
-
-export function stateOf(ticket: Ticket): TicketState {
-  if (ticket.status === "deleted") return "deleted";
-  if (ticket.status === "closed") return "closed";
-  if (ticket.closeRequest) return "confirming";
-  return ticket.claimedBy ? "active" : "waiting";
-}
+type TicketState = ReturnType<typeof stateOf>;
+type Config = TicketsConfig | null;
+const row = (...buttons: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
 
 const STATE_COLOR: Record<TicketState, number> = {
   waiting: COLORS.warning,
@@ -35,106 +22,83 @@ const stateLabel = (state: TicketState, lang: Lang) =>
   t(lang, ({ waiting: "statusWaiting", active: "statusActive", confirming: "statusConfirming", closed: "statusClosed", deleted: "statusDeleted" } as const)[state]);
 
 export const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
-export const priorityLabel = (p: string, lang: Lang) => t(lang, `priority_${p}` as "priority_normal");
+const priorityLabel = (p: string, lang: Lang) => t(lang, `priority_${p}` as "priority_normal");
 
-const typeLabel = (ticket: Ticket, type: StoredTicketType | undefined) => type?.label ?? ticket.typeKey;
-const button = (id: string, label: string, style: ButtonStyle, disabled = false) =>
-  new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style).setDisabled(disabled);
-
-export function ticketView(ticket: Ticket, type: StoredTicketType | undefined, lang: Lang, avatarUrl: string) {
-  const state = stateOf(ticket);
+export function ticketView(ticket: Ticket, config: Config, thumbnail?: string) {
+  const { lang, type, label, number, state, button, build } = messageFor(ticket, config, "ticket");
   const status = [
     stateLabel(state, lang),
     ...(ticket.claimedBy ? [t(lang, "claimedLine", { user: `<@${ticket.claimedBy}>` })] : []),
     t(lang, "openedAgo", { time: relativeTime(ticket.createdAt) }),
   ].join(" ・ ");
-  const container = new ContainerBuilder()
-    .setAccentColor(STATE_COLOR[state])
-    .addSectionComponents(
-      new SectionBuilder()
-        .addTextDisplayComponents(text(`## ${typeLabel(ticket, type)}  ${ticketLabel(ticket.number)}\n-# ${status}`))
-        .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl)),
-    )
-    .addSeparatorComponents(divider())
-    .addTextDisplayComponents(text(`${t(lang, "greeting", { user: `<@${ticket.openerId}>` })}\n${type?.welcomeMessage ?? t(lang, "welcomeDefault")}`));
-  if (ticket.answers.length)
-    container
-      .addSeparatorComponents(divider())
-      .addTextDisplayComponents(text(ticket.answers.map((a) => `**${a.label}**\n${a.value.trim() || "—"}`).join("\n\n").slice(0, 3900)));
-  if (ticket.status === "open")
-    container
-      .addSeparatorComponents(divider())
-      .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(button(customId.ticket("close", ticket.id), t(lang, "close"), ButtonStyle.Danger)));
-  return container;
+  return build({
+    title: `${label}  ${number}`,
+    details: [
+      status,
+      t(lang, "greeting", { user: `<@${ticket.openerId}>` }),
+      type?.welcomeMessage ?? t(lang, "welcomeDefault"),
+      ...ticket.answers.map(a => `**${a.label}**\n${a.value.trim() || "—"}`),
+    ].join("\n"),
+    color: STATE_COLOR[state],
+    thumbnail,
+    rows: ticket.status === "open" ? [row(button("close"))] : [],
+  });
 }
 
-export function staffView(ticket: Ticket, lang: Lang) {
-  const container = new ContainerBuilder()
-    .setAccentColor(COLORS.staff)
-    .addTextDisplayComponents(
-      text(
-        `**${t(lang, "staffTitle")}**\n-# ${t(lang, "staffLine", {
-          claimed: ticket.claimedBy ? `<@${ticket.claimedBy}>` : t(lang, "unclaimed"),
-          priority: priorityLabel(ticket.priority, lang),
-        })}`,
-      ),
+export function staffView(ticket: Ticket, config: Config) {
+  const { lang, button, build } = messageFor(ticket, config, "staff");
+  const rows = [];
+  if (ticket.status === "open") {
+    const priority = new StringSelectMenuBuilder()
+      .setCustomId(customId.ticket("priority", ticket.id))
+      .setPlaceholder(t(lang, "priorityPlaceholder"))
+      .addOptions(PRIORITIES.map(p => ({ label: priorityLabel(p, lang), value: p, default: p === ticket.priority })));
+    rows.push(
+      row(button(ticket.claimedBy ? "unclaim" : "claim"), button("closeRequest").setDisabled(Boolean(ticket.closeRequest)), button("transcript")),
+      new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(priority),
     );
-  if (ticket.status !== "open") return container;
-  const confirming = Boolean(ticket.closeRequest);
-  return container
-    .addActionRowComponents(
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        ticket.claimedBy
-          ? button(customId.ticket("unclaim", ticket.id), t(lang, "unclaim"), ButtonStyle.Secondary)
-          : button(customId.ticket("claim", ticket.id), t(lang, "claim"), ButtonStyle.Primary),
-        button(customId.ticket("closeRequest", ticket.id), t(lang, "askResolved"), ButtonStyle.Secondary, confirming),
-        button(customId.ticket("transcript", ticket.id), t(lang, "transcript"), ButtonStyle.Secondary),
-      ),
-    )
-    .addActionRowComponents(
-      new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-        new StringSelectMenuBuilder()
-          .setCustomId(customId.ticket("priority", ticket.id))
-          .setPlaceholder(t(lang, "priorityPlaceholder"))
-          .addOptions(PRIORITIES.map((p) => ({ label: priorityLabel(p, lang), value: p, default: p === ticket.priority }))),
-      ),
-    );
+  }
+  return build({
+    title: t(lang, "staffTitle"),
+    details: t(lang, "staffLine", {
+      claimed: ticket.claimedBy ? `<@${ticket.claimedBy}>` : t(lang, "unclaimed"),
+      priority: priorityLabel(ticket.priority, lang),
+    }),
+    color: COLORS.staff,
+    rows,
+  });
 }
 
-export function closeRequestView(ticket: Ticket, lang: Lang, deadline: Date, answer?: "resolved" | "notYet") {
-  const container = new ContainerBuilder().setAccentColor(STATE_COLOR.confirming);
-  if (answer) return container.addTextDisplayComponents(text(t(lang, answer === "resolved" ? "answeredResolved" : "answeredNotYet")));
-  return container
-    .addTextDisplayComponents(
-      text(`${t(lang, "resolvedQuestion", { user: `<@${ticket.openerId}>` })}\n-# ${t(lang, "autoCloseAt", { time: relativeTime(deadline) })}`),
-    )
-    .addActionRowComponents(
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        button(customId.ticket("resolved", ticket.id), t(lang, "resolved"), ButtonStyle.Success),
-        button(customId.ticket("notYet", ticket.id), t(lang, "notYet"), ButtonStyle.Secondary),
-      ),
-    );
+export function closeRequestView(ticket: Ticket, config: Config, deadline: Date, answer?: "resolved" | "notYet") {
+  const { lang, button, build } = messageFor(ticket, config, "request");
+  return build({
+    details: answer
+      ? t(lang, answer === "resolved" ? "answeredResolved" : "answeredNotYet")
+      : [t(lang, "resolvedQuestion", { user: `<@${ticket.openerId}>` }), t(lang, "autoCloseAt", { time: relativeTime(deadline) })].join("\n"),
+    color: STATE_COLOR.confirming,
+    rows: answer ? [] : [row(button("resolved"), button("notYet"))],
+  });
 }
 
-export function closedView(ticket: Ticket, lang: Lang, opts: { who: string; deleteAt: Date | null; transcriptSaved: boolean; reopenedBy?: string }) {
-  const container = new ContainerBuilder().setAccentColor(STATE_COLOR.closed);
-  if (opts.reopenedBy) return container.addTextDisplayComponents(text(t(lang, "reopenedBy", { user: `<@${opts.reopenedBy}>` })));
-  const lines = [
-    `### ${t(lang, "closedTitle")}`,
-    `-# ${t(lang, "closedLine", { user: opts.who, reason: ticket.closeReason || t(lang, "noReason") })}`,
-    ...(opts.transcriptSaved ? (opts.deleteAt ? [t(lang, "deleteAt", { time: relativeTime(opts.deleteAt) })] : []) : [t(lang, "transcriptFailed")]),
-  ];
-  return container.addTextDisplayComponents(text(lines.join("\n"))).addActionRowComponents(
-    new ActionRowBuilder<ButtonBuilder>().addComponents(
-      button(customId.ticket("reopen", ticket.id), t(lang, "reopen"), ButtonStyle.Secondary),
-      button(customId.ticket("transcript", ticket.id), t(lang, "transcript"), ButtonStyle.Secondary),
-      button(customId.ticket("delete", ticket.id), t(lang, "deleteNow"), ButtonStyle.Danger),
-    ),
-  );
+type CloseInfo = { who: string; deleteAt: Date | null; transcriptSaved: boolean } | { reopenedBy: string };
+
+export function closedView(ticket: Ticket, config: Config, opts: CloseInfo) {
+  const { lang, button, build } = messageFor(ticket, config, "closed");
+  if ("reopenedBy" in opts)
+    return build({ details: t(lang, "reopenedBy", { user: `<@${opts.reopenedBy}>` }), color: STATE_COLOR.closed });
+  const lines = [t(lang, "closedLine", { user: opts.who, reason: ticket.closeReason || t(lang, "noReason") })];
+  if (!opts.transcriptSaved) lines.push(t(lang, "transcriptFailed"));
+  else if (opts.deleteAt) lines.push(t(lang, "deleteAt", { time: relativeTime(opts.deleteAt) }));
+  return build({
+    title: t(lang, "closedTitle"),
+    details: lines.join("\n"),
+    color: STATE_COLOR.closed,
+    rows: [row(button("reopen"), button("transcript"), button("delete"))],
+  });
 }
 
-export function logCardView(ticket: Ticket, type: StoredTicketType | undefined, lang: Lang) {
-  const state = stateOf(ticket);
+export function logCardView(ticket: Ticket, config: Config) {
+  const { lang, label, number, state, button, build } = messageFor(ticket, config, "log");
   const lines = [
     [
       t(lang, "cardOpener", { user: `<@${ticket.openerId}>` }),
@@ -153,48 +117,30 @@ export function logCardView(ticket: Ticket, type: StoredTicketType | undefined, 
       : []),
     ...(ticket.rating ? [`${t(lang, "cardRating", { rating: ticket.rating })}${ticket.feedback ? `「${ticket.feedback}」` : ""}`] : []),
   ];
-  const container = new ContainerBuilder()
-    .setAccentColor(STATE_COLOR[state])
-    .addTextDisplayComponents(text(`### ${ticketLabel(ticket.number)} ${typeLabel(ticket, type)}\n-# ${stateLabel(state, lang)}`))
-    .addSeparatorComponents(divider())
-    .addTextDisplayComponents(text(lines.join("\n")));
-  if (state !== "deleted")
-    container.addActionRowComponents(
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder()
-          .setStyle(ButtonStyle.Link)
-          .setLabel(t(lang, "openChannel"))
-          .setURL(`https://discord.com/channels/${ticket.guildId}/${ticket.channelId}`),
-      ),
-    );
-  return container;
+  return build({
+    title: `${number} ${label}`,
+    details: [stateLabel(state, lang), ...lines].join("\n"),
+    color: STATE_COLOR[state],
+    rows: state === "deleted" ? [] : [row(button("link"))],
+  });
 }
 
-export function closedDmView(ticket: Ticket, type: StoredTicketType | undefined, lang: Lang, guildName: string, fileName: string | null) {
-  const container = new ContainerBuilder()
-    .setAccentColor(COLORS.brand)
-    .addTextDisplayComponents(
-      text(
-        [
-          `### ${t(lang, "dmClosedTitle", { guild: guildName, ticket: `${typeLabel(ticket, type)} ${ticketLabel(ticket.number)}` })}`,
-          `-# ${t(lang, "dmReason", { reason: ticket.closeReason || t(lang, "noReason") })}`,
-          ...(fileName ? [t(lang, "dmTranscript")] : []),
-        ].join("\n"),
-      ),
-    );
-  if (fileName) container.addFileComponents(new FileBuilder().setURL(`attachment://${fileName}`));
-  if (type?.rating !== false) container.addSeparatorComponents(divider()).addTextDisplayComponents(text(ratingPrompt(ticket, lang)));
-  if (type?.rating !== false && !ticket.rating)
-    container.addActionRowComponents(
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        [1, 2, 3, 4, 5].map((n) => button(`tk:rate:${ticket.id}:${n}`, String(n), ButtonStyle.Secondary)),
-      ),
-    );
-  if (ticket.rating && !ticket.feedback)
-    container.addActionRowComponents(
-      new ActionRowBuilder<ButtonBuilder>().addComponents(button(`tk:comment:${ticket.id}`, t(lang, "addComment"), ButtonStyle.Secondary)),
-    );
-  return container;
+export function closedDmView(ticket: Ticket, config: Config, guildName: string, fileName: string | null) {
+  const { lang, type, label, number, button, build } = messageFor(ticket, config, "dm");
+  const lines = [t(lang, "dmReason", { reason: ticket.closeReason || t(lang, "noReason") })];
+  if (fileName) lines.push(t(lang, "dmTranscript"));
+  const rows = [];
+  if (type?.rating !== false) {
+    lines.push(ratingPrompt(ticket, lang));
+    if (!ticket.rating) rows.push(row(...ratingActions.map(button)));
+    else if (!ticket.feedback) rows.push(row(button("comment")));
+  }
+  return build({
+    title: t(lang, "dmClosedTitle", { guild: guildName, ticket: `${label} ${number}` }),
+    details: lines.join("\n"),
+    color: COLORS.brand,
+    rows,
+  });
 }
 
 function ratingPrompt(ticket: Ticket, lang: Lang) {

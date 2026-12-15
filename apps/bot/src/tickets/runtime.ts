@@ -1,4 +1,5 @@
-import { panelMessage, ticketStats, TICKET_MODULE, type StoredTicketType, type TicketsConfig } from "@cordpilot/core";
+import {safeFailure} from "@cordpilot/core"
+import { assign, panelMessage, ticketStats, TICKET_MODULE, type StoredTicketType, type TicketsConfig } from "@cordpilot/core";
 import { moduleConfigs, tickets, type Db } from "@cordpilot/db";
 import {
   AttachmentBuilder,
@@ -17,7 +18,6 @@ import {
 } from "discord.js";
 import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
 import { t, type Lang } from "../i18n";
-import { text, V2 } from "../ui";
 import { channelName, channelOverwrites, isStaff, TICKET_MEMBER_ALLOW, ticketLabel } from "./logic";
 import { renderTranscript, type TranscriptMessage } from "./transcript";
 import { closedDmView, closedView, closeRequestView, logCardView, staffView, ticketView } from "./views";
@@ -166,11 +166,11 @@ export class TicketRuntime {
 
       const pings = [...(type.pingStaff ? type.staffRoleIds.map((r) => `<@&${r}>`) : []), `<@${member.id}>`].join(" ");
       const control = await channel.send({
-        flags: V2,
-        components: [text(pings), ticketView(ticket, type, lang, member.displayAvatarURL({ size: 128 }))],
+        content: pings,
+        ...ticketView(ticket, config, member.displayAvatarURL({ size: 128 })),
         allowedMentions: { roles: type.pingStaff ? type.staffRoleIds : [], users: [member.id] },
       });
-      const staffPanel = await channel.send({ flags: V2, components: [staffView(ticket, lang)], allowedMentions: { parse: [] } });
+      const staffPanel = await channel.send(staffView(ticket, config));
       ticket = await this.update(ticket, { controlMessageId: control.id, staffMessageId: staffPanel.id });
       const card = await this.postCard(guild, config, ticket);
       if (card) ticket = await this.update(ticket, { logMessageId: card });
@@ -239,33 +239,30 @@ export class TicketRuntime {
   private async postCard(guild: Guild, config: TicketsConfig, ticket: Ticket) {
     const log = await this.logChannel(guild, config);
     const card = await log
-      ?.send({ flags: V2, components: [logCardView(ticket, this.typeOf(config, ticket), config.language)], allowedMentions: { parse: [] } })
+      ?.send(logCardView(ticket, config))
       .catch(() => null);
     return card?.id ?? null;
   }
 
   async refresh(ticket: Ticket, config: TicketsConfig | null) {
-    const lang = this.langOf(config);
-    const type = this.typeOf(config, ticket);
     const channel = await this.channelOf(ticket);
     if (channel && ticket.controlMessageId) {
       const opener = await this.client.users.fetch(ticket.openerId).catch(() => null);
-      const pings = [...(type?.pingStaff ? type.staffRoleIds.map((r) => `<@&${r}>`) : []), `<@${ticket.openerId}>`].join(" ");
       await channel.messages
-        .edit(ticket.controlMessageId, { components: [text(pings), ticketView(ticket, type, lang, opener?.displayAvatarURL({ size: 128 }) ?? "")] })
+        .edit(ticket.controlMessageId, ticketView(ticket, config, opener?.displayAvatarURL({ size: 128 })))
         .catch(() => {});
     }
-    if (channel && ticket.staffMessageId) await channel.messages.edit(ticket.staffMessageId, { components: [staffView(ticket, lang)] }).catch(() => {});
+    if (channel && ticket.staffMessageId) await channel.messages.edit(ticket.staffMessageId, staffView(ticket, config)).catch(() => {});
     if (ticket.logMessageId && config?.logChannelId)
       await this.client.rest
         .patch(Routes.channelMessage(config.logChannelId, ticket.logMessageId), {
-          body: { components: [logCardView(ticket, type, lang).toJSON()] },
+          body: logCardView(ticket, config),
         })
         .catch(() => {});
   }
 
   async claim(ticket: Ticket, userId: string | null, config: TicketsConfig | null) {
-    const updated = await this.update(ticket, { claimedBy: userId });
+    const updated = await assign(this.db,ticket.guildId,{op:"assign_ticket",number:ticket.number,from:ticket.claimedBy,to:userId});
     await this.refresh(updated, config);
     const channel = await this.channelOf(ticket);
     const lang = this.langOf(config);
@@ -280,13 +277,12 @@ export class TicketRuntime {
   }
 
   async requestClose(ticket: Ticket, byId: string, config: TicketsConfig | null) {
-    const lang = this.langOf(config);
     const deadline = new Date(Date.now() + (this.typeOf(config, ticket)?.closeRequestHours ?? 24) * 3_600_000);
     const channel = await this.channelOf(ticket);
     if (!channel) return;
     const message = await channel.send({
-      flags: V2,
-      components: [closeRequestView(ticket, lang, deadline)],
+      content: `<@${ticket.openerId}>`,
+      ...closeRequestView(ticket, config, deadline),
       allowedMentions: { users: [ticket.openerId] },
     });
     const updated = await this.update(ticket, {
@@ -300,7 +296,7 @@ export class TicketRuntime {
     const channel = await this.channelOf(ticket);
     if (ticket.closeRequest && channel)
       await channel.messages
-        .edit(ticket.closeRequest.messageId, { components: [closeRequestView(ticket, lang, new Date(ticket.closeRequest.deadline), answer)] })
+        .edit(ticket.closeRequest.messageId, closeRequestView(ticket, config, new Date(ticket.closeRequest.deadline), answer))
         .catch(() => {});
     if (answer === "resolved") return this.close(ticket, ticket.openerId, t(lang, "reasonResolved"), config);
     await this.refresh(await this.update(ticket, { closeRequest: null }), config);
@@ -321,18 +317,18 @@ export class TicketRuntime {
     const channel = await this.channelOf(ticket);
     if (!channel) return this.markGone(closed, config);
 
-    const file = await this.transcriptFile(closed, channel, guild, type).catch((e) => (console.error("transcript failed", e), null));
+    const file = await this.transcriptFile(closed, channel, guild, type).catch((e) => (console.error("transcript failed", safeFailure(e)), null));
     const saved = Boolean(file) && (await this.postTranscript(guild, config, closed, file!));
     const deleteAfter = type?.deleteAfterHours ?? 24;
     const deleteAt = saved ? new Date(Date.now() + deleteAfter * 3_600_000) : null;
     closed = await this.update(closed, { deleteAt });
 
-    if (type?.transcriptToOpener !== false || type?.rating !== false) await this.sendClosedDm(closed, type, lang, guild.name, type?.transcriptToOpener !== false ? file : null);
+    if (type?.transcriptToOpener !== false || type?.rating !== false) await this.sendClosedDm(closed, config, guild.name, type?.transcriptToOpener !== false ? file : null);
 
     if (ticket.closeRequest?.messageId && !reason?.startsWith(t(lang, "reasonResolved")))
-      await channel.messages.edit(ticket.closeRequest.messageId, { components: [closeRequestView(ticket, lang, new Date(), "resolved")] }).catch(() => {});
+      await channel.messages.edit(ticket.closeRequest.messageId, closeRequestView(ticket, config, new Date(), "resolved")).catch(() => {});
     const who = actorId ? `<@${actorId}>` : t(lang, "system");
-    await channel.send({ flags: V2, components: [closedView(closed, lang, { who, deleteAt: deleteAfter > 0 ? deleteAt : null, transcriptSaved: saved })], allowedMentions: { parse: [] } });
+    await channel.send(closedView(closed, config, { who, deleteAt: deleteAfter > 0 ? deleteAt : null, transcriptSaved: saved }));
     await this.refresh(closed, config);
 
     if (channel instanceof ThreadChannel) {
@@ -362,10 +358,10 @@ export class TicketRuntime {
     return Boolean(sent);
   }
 
-  private async sendClosedDm(ticket: Ticket, type: StoredTicketType | undefined, lang: Lang, guildName: string, file: AttachmentBuilder | null) {
+  private async sendClosedDm(ticket: Ticket, config: TicketsConfig | null, guildName: string, file: AttachmentBuilder | null) {
     const user = await this.client.users.fetch(ticket.openerId).catch(() => null);
     await user
-      ?.send({ flags: V2, components: [closedDmView(ticket, type, lang, guildName, file?.name ?? null)], files: file ? [file] : [] })
+      ?.send({ ...closedDmView(ticket, config, guildName, file?.name ?? null), files: file ? [file] : [] })
       .catch(() => {});
   }
 
@@ -415,10 +411,6 @@ export class TicketRuntime {
     const updated = await this.update(ticket, { ...(rating !== null ? { rating } : {}), ...(feedback !== null ? { feedback } : {}) });
     await this.refresh(updated, config);
     return updated;
-  }
-
-  dmView(ticket: Ticket, config: TicketsConfig | null, guildName: string, fileName: string | null) {
-    return closedDmView(ticket, this.typeOf(config, ticket), this.langOf(config), guildName, fileName);
   }
 
   async transcriptFile(ticket: Ticket, channel: TicketChannel, guild: Guild, type: StoredTicketType | undefined) {
@@ -501,14 +493,14 @@ export class TicketRuntime {
       guildId,
       setTimeout(() => {
         this.panelTimers.delete(guildId);
-        void this.refreshPanels(guildId).catch((e) => console.error("panel refresh failed", e));
+        void this.refreshPanels(guildId).catch((e) => console.error("panel refresh failed", safeFailure(e)));
       }, PANEL_REFRESH_DELAY_MS),
     );
   }
 
   async refreshPanels(guildId: string) {
     const config = await this.config(guildId);
-    const panels = config?.panels.filter((p) => p.showStats && p.messageId) ?? [];
+    const panels = config?.panels.filter((p) => p.showStats && p.messageId && p.rendered) ?? [];
     if (!config || !panels.length) return;
     const guild = await this.client.guilds.fetch(guildId);
     const stats = await ticketStats(this.db, guildId, 30);
@@ -524,6 +516,8 @@ export class TicketRuntime {
         .catch(() => {});
   }
 
+  private assignments = new Map<string,string|null>();
+
   async sweep() {
     const now = new Date();
     const due = await this.db
@@ -533,11 +527,14 @@ export class TicketRuntime {
     for (const ticket of due) if (this.client.guilds.cache.has(ticket.guildId)) await this.remove(ticket, await this.config(ticket.guildId));
 
     const open = await this.db.select().from(tickets).where(eq(tickets.status, "open"));
+    const previous = this.assignments;
+    this.assignments = new Map(open.map(t=>[t.id,t.claimedBy]));
     for (const ticket of open) {
       if (!this.client.guilds.cache.has(ticket.guildId)) continue;
       const config = await this.config(ticket.guildId);
       const lang = this.langOf(config);
       const type = this.typeOf(config, ticket);
+      if ((previous.get(ticket.id) ?? null)!==ticket.claimedBy) await this.refresh(ticket,config);
       if (ticket.closeRequest && Date.parse(ticket.closeRequest.deadline) < now.getTime())
         await this.close(ticket, null, t(lang, "reasonNoResponse"), config);
       else if (type?.inactiveHours && now.getTime() - ticket.lastActivityAt.getTime() > type.inactiveHours * 3_600_000)

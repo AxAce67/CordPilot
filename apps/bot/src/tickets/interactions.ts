@@ -1,3 +1,4 @@
+import {safeFailure} from "@cordpilot/core"
 import type { StoredTicketType, TicketsConfig } from "@cordpilot/core";
 import {
   ActionRowBuilder,
@@ -16,10 +17,10 @@ import {
   type StringSelectMenuInteraction,
 } from "discord.js";
 import { langOf, t, type Lang } from "../i18n";
-import { ephemeral, notice, V2, type Tone } from "../ui";
+import { ephemeral, notice, type Tone } from "../ui";
 import { customId, parseCustomId, type TicketActionName } from "./logic";
 import { memberAllow, UserFacingError, type Ticket, type TicketRuntime } from "./runtime";
-import { closedView, PRIORITIES } from "./views";
+import { closedDmView, closedView, PRIORITIES } from "./views";
 
 async function say(i: RepliableInteraction, tone: Tone, content: string) {
   if (i.deferred || i.replied) await i.followUp(ephemeral(tone, content));
@@ -27,7 +28,7 @@ async function say(i: RepliableInteraction, tone: Tone, content: string) {
 }
 
 async function edit(i: RepliableInteraction, tone: Tone, content: string) {
-  await i.editReply({ components: [notice(tone, content)], flags: V2 });
+  await i.editReply(notice(tone, content));
 }
 
 const modal = (id: string, title: string, inputs: TextInputBuilder[]) =>
@@ -61,7 +62,7 @@ export async function handleTicketInteraction(rt: TicketRuntime, i: Interaction)
     }
     return true;
   } catch (e) {
-    if (!(e instanceof UserFacingError)) console.error("ticket interaction failed", e);
+    if (!(e instanceof UserFacingError)) console.error("ticket interaction failed", safeFailure(e));
     const message = e instanceof UserFacingError ? e.message : t(lang, "failed");
     await (i.deferred && !i.replied ? edit(i, "danger", message) : say(i, "danger", message)).catch(() => {});
     return true;
@@ -187,7 +188,7 @@ async function act(rt: TicketRuntime, i: RepliableInteraction<"cached">, ticket:
     case "reopen":
       require(staff, "staffOnly");
       require(ticket.status === "closed", "ticketOpenNow");
-      if (i.isButton()) await i.update({ components: [closedView(ticket, rt.langOf(config), { who: "", deleteAt: null, transcriptSaved: true, reopenedBy: i.user.id })] });
+      if (i.isButton()) await i.update(closedView(ticket, config, { reopenedBy: i.user.id }));
       else await ack();
       await rt.reopen(ticket, i.user.id, config);
       return done();
@@ -214,7 +215,7 @@ async function rate(rt: TicketRuntime, i: ButtonInteraction, ticketId: string, r
   const updated = await rt.rate(ticket, rating, null, config);
   const guild = await i.client.guilds.fetch(ticket.guildId).catch(() => null);
   const fileName = i.message.attachments.first()?.name ?? null;
-  await i.update({ components: [rt.dmView(updated, config, guild?.name ?? "", fileName)] });
+  await i.update(closedDmView(updated, config, guild?.name ?? "", fileName));
 }
 
 async function comment(rt: TicketRuntime, i: Interaction, ticketId: string, lang: Lang) {
@@ -230,7 +231,7 @@ async function comment(rt: TicketRuntime, i: Interaction, ticketId: string, lang
   if (!i.isModalSubmit() || !i.isFromMessage()) return;
   const updated = await rt.rate(ticket, null, i.fields.getTextInputValue("comment").trim(), config);
   const guild = await i.client.guilds.fetch(ticket.guildId).catch(() => null);
-  await i.update({ components: [rt.dmView(updated, config, guild?.name ?? "", i.message.attachments.first()?.name ?? null)] });
+  await i.update(closedDmView(updated, config, guild?.name ?? "", i.message.attachments.first()?.name ?? null));
 }
 
 async function command(rt: TicketRuntime, i: ChatInputCommandInteraction<"cached">, lang: Lang) {
