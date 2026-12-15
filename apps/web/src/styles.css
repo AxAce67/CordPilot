@@ -223,9 +223,9 @@ button:enabled { cursor: pointer; }
 
 .md { display: grid; gap: 16px; font-size: 14.5px; line-height: 1.8; color: color-mix(in srgb, var(--text) 86%, transparent); }
 .md > * { min-width: 0; }
-.md h2 { scroll-margin-top: 88px; margin-top: 32px; padding-top: 40px; border-top: 1px solid var(--border); font-size: 21px; line-height: 1.4; font-weight: 600; letter-spacing: -.01em; color: var(--text); }
+.md h2 { margin-top: 32px; padding-top: 40px; border-top: 1px solid var(--border); font-size: 21px; line-height: 1.4; font-weight: 600; letter-spacing: -.01em; color: var(--text); }
 .md h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-.md h3 { scroll-margin-top: 88px; padding-top: 8px; font-size: 16px; font-weight: 600; color: var(--text); }
+.md h3 { padding-top: 8px; font-size: 16px; font-weight: 600; color: var(--text); }
 .md p { text-wrap: pretty; }
 .md ul, .md ol { display: grid; gap: 6px; padding-left: 20px; }
 .md ul { list-style: disc; }

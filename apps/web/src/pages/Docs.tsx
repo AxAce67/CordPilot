@@ -90,7 +90,6 @@ export function Docs() {
 
   useEffect(() => {
     if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
-    else scrollTo(0, 0);
   }, [slug, hash]);
 
   if (!raw) return <NotFound />;

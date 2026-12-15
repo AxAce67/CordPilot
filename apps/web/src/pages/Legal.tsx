@@ -36,7 +36,7 @@ export function Legal({ policy }: { policy: "terms" | "privacy" }) {
           <p className="mt-6 text-[15px] leading-relaxed">{doc.lead}</p>
           <ol className="mt-10 space-y-9">
             {doc.sections.map((s, i) => (
-              <li key={s.title} id={`s${i + 1}`} className="scroll-mt-24">
+              <li key={s.title}>
                 <h2 className="text-[16px] font-semibold">
                   <span className="mr-2 text-muted">{i + 1}.</span>
                   {s.title}

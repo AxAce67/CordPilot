@@ -1,6 +1,6 @@
-import { lazy, StrictMode, Suspense, type ComponentType } from "react";
+import { lazy, StrictMode, Suspense, useEffect, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Route, Routes } from "react-router";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router";
 import { I18nProvider } from "./i18n";
 import { NotFound } from "./pages/NotFound";
 
@@ -20,10 +20,19 @@ import "./styles.css";
 import { slideSwitchers } from "./components/switcher";
 import { ConfirmHost } from "./components/confirm";
 
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash) scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname]);
+  return null;
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <I18nProvider>
       <BrowserRouter>
+        <ScrollToTop />
         <Suspense>
         <Routes>
           <Route path="/" element={<Home />} />
