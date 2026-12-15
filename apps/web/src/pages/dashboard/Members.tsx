@@ -30,9 +30,18 @@ function Actions({ profile, user, data, id, ja, plan }: Detail) {
         const f = new FormData(e.currentTarget);
         const base = { action, user, reason: f.get("reason") };
         if (action === "warn")
-          plan({ ...base, points: Number(f.get("points")), days: f.get("days") ? Number(f.get("days")) : undefined, dm: f.has("dm") }, "staff");
+          plan(
+            {
+              ...base,
+              points: Number(f.get("points")),
+              days: f.get("days") ? Number(f.get("days")) : undefined,
+              dm: f.has("dm"),
+            },
+            "staff",
+          );
         else if (action === "note") plan(base, "staff");
-        else if (["timeout", "remove_timeout", "unban"].includes(action)) plan({ ...base, minutes: Number(f.get("minutes")) }, "timeout");
+        else if (["timeout", "remove_timeout", "unban"].includes(action))
+          plan({ ...base, minutes: Number(f.get("minutes")) }, "timeout");
         else plan({ ...base, roles: f.getAll("roles") }, "member");
       }}
     >
@@ -64,7 +73,9 @@ function Actions({ profile, user, data, id, ja, plan }: Detail) {
             <input type="checkbox" name="dm" />
             {ja ? "本人にDMで警告する" : "Send a DM warning"}
           </label>
-          <small className="text-muted">{ja ? "点数の基準による対応も変更案に表示します。" : "The plan also shows threshold actions."}</small>
+          <small className="text-muted">
+            {ja ? "点数の基準による対応も変更案に表示します。" : "The plan also shows threshold actions."}
+          </small>
         </>
       )}
       {action === "timeout" && (
@@ -81,7 +92,9 @@ function Actions({ profile, user, data, id, ja, plan }: Detail) {
               {ja ? "選択してください" : "Choose a role"}
             </option>
             {data.roles
-              .filter((r) => r.id && r.id !== id && profile.member?.roles.includes(r.id) === (action === "remove_roles"))
+              .filter(
+                (r) => r.id && r.id !== id && profile.member?.roles.includes(r.id) === (action === "remove_roles"),
+              )
               .map((r) => (
                 <option value={r.id} key={r.id}>
                   {r.name}
@@ -126,22 +139,23 @@ function Records({ profile: p, user, ja, plan }: Detail) {
           return (
             <div key={r.id} className="border-b border-border pb-4 space-y-1">
               <div className="flex justify-between flex-wrap gap-2">
-                <strong>{r.kind === "note" ? (ja ? "スタッフメモ" : "Note") : (ja ? "警告" : "Warning") + " +" + r.points}</strong>
+                <strong>
+                  {r.kind === "note" ? (ja ? "スタッフメモ" : "Note") : (ja ? "警告" : "Warning") + " +" + r.points}
+                </strong>
                 {r.revokedAt ? (
                   <span className="status">{ja ? "取消済み" : "Revoked"}</span>
                 ) : expired ? (
                   <span className="status">{ja ? "期限切れ" : "Expired"}</span>
                 ) : (
-                  <button
-                    className="link"
-                    onClick={() => plan({ action: "revoke", caseId: r.id, user }, "staff")}
-                  >
+                  <button className="link" onClick={() => plan({ action: "revoke", caseId: r.id, user }, "staff")}>
                     {ja ? "取り消す" : "Revoke"}
                   </button>
                 )}
               </div>
               <p className="whitespace-pre-wrap">{r.reason}</p>
-              {r.outcome === "review" && !expired && !r.revokedAt && <strong>{ja ? "BAN審査対象" : "Ban review required"}</strong>}
+              {r.outcome === "review" && !expired && !r.revokedAt && (
+                <strong>{ja ? "BAN審査対象" : "Ban review required"}</strong>
+              )}
               <p className="text-xs text-muted">
                 {date(r.createdAt)} · {r.actorId}
               </p>
@@ -203,13 +217,17 @@ function Overview(props: Detail) {
       <div className="panel p-5 space-y-4">
         <div className="flex justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3 min-w-0">
-            {p.member && <img className="member-avatar large" src={p.member.avatar} alt="" referrerPolicy="no-referrer" />}
+            {p.member && (
+              <img className="member-avatar large" src={p.member.avatar} alt="" referrerPolicy="no-referrer" />
+            )}
             <div className="min-w-0">
-            <h2 className="text-lg">{p.member?.nick ?? p.member?.name ?? (ja ? "サーバーにいません" : "Not a member")}</h2>
-            <p className="text-muted font-mono text-xs">
-              {p.member?.name && "@" + p.member.name + " · "}
-              {user}
-            </p>
+              <h2 className="text-lg">
+                {p.member?.nick ?? p.member?.name ?? (ja ? "サーバーにいません" : "Not a member")}
+              </h2>
+              <p className="text-muted font-mono text-xs">
+                {p.member?.name && "@" + p.member.name + " · "}
+                {user}
+              </p>
             </div>
           </div>
           <div className="text-right">
@@ -274,7 +292,11 @@ function MemberRow({ row, data, ja, open }: Props & { row: Row; open: () => void
       <span className="min-w-0">
         <strong className="truncate">{row.name}</strong>
         {row.bot && <span className="status">BOT</span>}
-        {timedOut && <span className="status" data-tone="warn">{ja ? "タイムアウト中" : "Timed out"}</span>}
+        {timedOut && (
+          <span className="status" data-tone="warn">
+            {ja ? "タイムアウト中" : "Timed out"}
+          </span>
+        )}
         <small className="block truncate text-muted">@{row.username}</small>
       </span>
       <span className="member-roles">
@@ -350,16 +372,32 @@ function MemberList(props: Props & { open: (user: string) => void }) {
             : "Turn on the Server Members Intent in the Developer Portal to list everyone. Searching by name still works."}
         </p>
       )}
-      {problem === "error" && <p className="notice danger">{ja ? "メンバーを取得できませんでした。権限を確認してください。" : "Could not load members. Check permissions."}</p>}
+      {problem === "error" && (
+        <p className="notice danger">
+          {ja
+            ? "メンバーを取得できませんでした。権限を確認してください。"
+            : "Could not load members. Check permissions."}
+        </p>
+      )}
       {!sorted ? (
         <Pending />
       ) : (
         <>
           <p className="text-muted text-sm">
-            {search ? (ja ? `「${search}」の検索結果 ${sorted.length}人` : `${sorted.length} matches for "${search}"`) : ja ? `${sorted.length}人を表示中` : `Showing ${sorted.length}`}
+            {search
+              ? ja
+                ? `「${search}」の検索結果 ${sorted.length}人`
+                : `${sorted.length} matches for "${search}"`
+              : ja
+                ? `${sorted.length}人を表示中`
+                : `Showing ${sorted.length}`}
           </p>
           {sorted.length === 0 && !problem && (
-            <p className="empty">{ja ? "見つかりませんでした。名前の一部かDiscord IDで探してください。" : "No matches. Try part of a name or a Discord ID."}</p>
+            <p className="empty">
+              {ja
+                ? "見つかりませんでした。名前の一部かDiscord IDで探してください。"
+                : "No matches. Try part of a name or a Discord ID."}
+            </p>
           )}
           {sorted.length > 0 && (
             <div className="records">
@@ -411,7 +449,11 @@ export function Members(props: Props) {
         {ja ? "メンバー一覧" : "All members"}
       </button>
       {error ? (
-        <p className="notice danger">{ja ? "このユーザーを表示できません。権限とユーザーIDを確認してください。" : "Cannot show this user. Check permissions and user ID."}</p>
+        <p className="notice danger">
+          {ja
+            ? "このユーザーを表示できません。権限とユーザーIDを確認してください。"
+            : "Cannot show this user. Check permissions and user ID."}
+        </p>
       ) : profile ? (
         <Overview key={user} {...props} user={user} profile={profile} />
       ) : (

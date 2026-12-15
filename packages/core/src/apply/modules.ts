@@ -26,7 +26,8 @@ export const moduleSteps: Handlers<
         embeds: [
           {
             title: "投稿禁止 / Do not post here",
-            description: "スパム対策用のチャンネルです。投稿すると利用が制限される場合があります。\nPosting here may restrict your access.",
+            description:
+              "スパム対策用のチャンネルです。投稿すると利用が制限される場合があります。\nPosting here may restrict your access.",
           },
         ],
         allowed_mentions: { parse: [] },
@@ -69,8 +70,13 @@ export const moduleSteps: Handlers<
   },
   set_module_config: async ({ opts, channelId, postedPanels }, step) => {
     if (!opts.writeModuleConfig) throw new Error("設定を保存できません");
-    const config = step.config as { verification?: { messageId?: string }; panels?: { key: string; messageId?: string }[]; trap?: string } | null;
-    if (step.module === "community" && config?.verification && postedPanels.has("verify")) config.verification.messageId = postedPanels.get("verify")!;
+    const config = step.config as {
+      verification?: { messageId?: string };
+      panels?: { key: string; messageId?: string }[];
+      trap?: string;
+    } | null;
+    if (step.module === "community" && config?.verification && postedPanels.has("verify"))
+      config.verification.messageId = postedPanels.get("verify")!;
     for (const p of config?.panels ?? []) p.messageId = postedPanels.get(p.key) ?? p.messageId;
     if (step.module === "security" && config?.trap === "new")
       await opts.writeModuleConfig(step.module, { ...config, trap: channelId({ kind: "new", ref: "security-trap" }) });

@@ -40,10 +40,15 @@ export function messageRules(
     .toLowerCase();
   const hash = text ? createHash("sha256").update(text).digest("hex") : undefined;
   const recent =
-    v.spam !== "off" || v.clean ? w.add("m:" + m.guild + ":" + m.user, { at: m.at, id: m.id, channel: m.channel, hash }, v.seconds) : [];
+    v.spam !== "off" || v.clean
+      ? w.add("m:" + m.guild + ":" + m.user, { at: m.at, id: m.id, channel: m.channel, hash }, v.seconds)
+      : [];
   if (v.honeypot !== "off" && v.trap === m.channel) rules.push("honeypot");
   if (v.mentions !== "off" && m.mentions >= v.mentionCount) rules.push("mentions");
-  if (v.spam !== "off" && (recent.length >= v.burst || (hash && recent.filter((x) => x.hash === hash).length >= v.duplicates)))
+  if (
+    v.spam !== "off" &&
+    (recent.length >= v.burst || (hash && recent.filter((x) => x.hash === hash).length >= v.duplicates))
+  )
     rules.push("spam");
   if (v.invite !== "off" || v.phishing !== "off") {
     const urls = hosts(text);
@@ -56,12 +61,23 @@ export function messageRules(
       )
     )
       rules.push("invite");
-    if (v.phishing !== "off" && urls.some((u) => v.domains.some((d) => u.hostname === d || u.hostname.endsWith("." + d))))
+    if (
+      v.phishing !== "off" &&
+      urls.some((u) => v.domains.some((d) => u.hostname === d || u.hostname.endsWith("." + d)))
+    )
       rules.push("phishing");
   }
   return { rules, recent };
 }
-export function joinRules(v: Policy, w: Windows, guild: string, user: string, bot: boolean, created: number, at: number): Rule[] {
+export function joinRules(
+  v: Policy,
+  w: Windows,
+  guild: string,
+  user: string,
+  bot: boolean,
+  created: number,
+  at: number,
+): Rule[] {
   if (v.users.includes(user)) return [];
   if (bot) return v.bots === "off" ? [] : ["bots"];
   const rules: Rule[] = [];

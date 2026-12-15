@@ -31,9 +31,15 @@ export async function securityOverview(ctx: Ctx, actor: Actor, guild: string, da
       .orderBy(desc(detections.createdAt))
       .limit(100),
   ]);
-  const missing = ["ManageMessages", "ModerateMembers", "ManageRoles", "ManageChannels", "ViewAuditLog", "KickMembers", "BanMembers"].filter(
-    (k) => !has(BigInt(snap.bot.permissions), P[k as keyof typeof P]),
-  );
+  const missing = [
+    "ManageMessages",
+    "ModerateMembers",
+    "ManageRoles",
+    "ManageChannels",
+    "ViewAuditLog",
+    "KickMembers",
+    "BanMembers",
+  ].filter((k) => !has(BigInt(snap.bot.permissions), P[k as keyof typeof P]));
   return {
     config,
     locked: locked.map((x) => x.channelId),
@@ -63,9 +69,11 @@ function configure(plan: Plan, snap: Snapshot, v: Policy, current: Policy) {
   if (v.phishing !== "off" && !v.domains.length) error("ブロック対象のドメインが必要です");
   if (v.honeypot !== "off" && !v.trap) error("投稿禁止チャンネルを選択してください");
   if (v.trap === "new" && v.honeypot === "off") error("検知方法を選択してください");
-  if (v.trap && v.trap !== "new" && (v.trap === v.log || v.channels.includes(v.trap))) error("通知先や除外チャンネルを投稿禁止にはできません");
+  if (v.trap && v.trap !== "new" && (v.trap === v.log || v.channels.includes(v.trap)))
+    error("通知先や除外チャンネルを投稿禁止にはできません");
   for (const id of [v.trap, v.log, ...v.channels])
-    if (id && id !== "new" && !snap.channels.some((c) => c.id === id && c.type === 0)) error("テキストチャンネルを確認してください " + id);
+    if (id && id !== "new" && !snap.channels.some((c) => c.id === id && c.type === 0))
+      error("テキストチャンネルを確認してください " + id);
   for (const c of snap.channels.filter((c) => c.id === v.log || c.id === v.trap)) {
     const perms = channelPermissions(snap, { userId: snap.bot.userId, roleIds: snap.bot.roleIds ?? [] }, c);
     if (!has(perms, P.ViewChannel | P.SendMessages)) error("Botが投稿できません #" + c.name);
@@ -73,7 +81,8 @@ function configure(plan: Plan, snap: Snapshot, v: Policy, current: Policy) {
     if (c.id === v.log && has(channelPermissions(snap, { roleIds: [] }, c), P.ViewChannel))
       plan.issues.push({ level: "warning", message: "通知先は @everyone に公開されています #" + c.name });
   }
-  if (v.roles.some((id) => id === snap.guild.id || !snap.roles.some((r) => r.id === id))) error("除外ロールを確認してください");
+  if (v.roles.some((id) => id === snap.guild.id || !snap.roles.some((r) => r.id === id)))
+    error("除外ロールを確認してください");
   if (v.trap === "new") {
     check(P.ManageChannels, "Manage Channels");
     plan.steps.push({
@@ -101,7 +110,8 @@ export async function securityPlan(ctx: Ctx, _actor: Actor, snap: Snapshot, raw:
   const guildId = snap.guild.id;
   const plan: Plan = { guildId, steps: [], issues: [] };
   if (input.action !== "configure") {
-    if (!has(BigInt(snap.bot.permissions), P.ManageRoles)) plan.issues.push({ level: "error", message: "BotにManage Rolesが必要です" });
+    if (!has(BigInt(snap.bot.permissions), P.ManageRoles))
+      plan.issues.push({ level: "error", message: "BotにManage Rolesが必要です" });
     await planLocks(ctx, snap, plan, input.channels, input.action === "unlock");
     return { plan, input, before: { action: input.action === "lock" ? "unlock" : "lock", channels: input.channels } };
   }

@@ -22,10 +22,18 @@ describe("approval modes", () => {
     expect(needsApproval(plan(rename), "auto", snap)).toBe(false);
     expect(needsApproval(plan(rename, del), "auto", snap)).toBe(true);
     expect(needsApproval(plan({ ...rename, overwrites: [] }), "auto", snap)).toBe(true);
-    expect(needsApproval(plan({ op: "add_member_role", userId: "u", user: "u", roleId: "safe", role: "s" }), "auto", snap)).toBe(false);
-    expect(needsApproval(plan({ op: "add_member_role", userId: "u", user: "u", roleId: "mod", role: "m" }), "auto", snap)).toBe(true);
-    expect(needsApproval(plan({ op: "update_member", userId: "u", user: "u", body: {}, timeoutMinutes: 5 }), "auto", snap)).toBe(true);
-    expect(needsApproval(plan({ op: "send_message", channelId: "c", channel: "c", body: {} }), "auto", snap)).toBe(false);
+    expect(
+      needsApproval(plan({ op: "add_member_role", userId: "u", user: "u", roleId: "safe", role: "s" }), "auto", snap),
+    ).toBe(false);
+    expect(
+      needsApproval(plan({ op: "add_member_role", userId: "u", user: "u", roleId: "mod", role: "m" }), "auto", snap),
+    ).toBe(true);
+    expect(
+      needsApproval(plan({ op: "update_member", userId: "u", user: "u", body: {}, timeoutMinutes: 5 }), "auto", snap),
+    ).toBe(true);
+    expect(needsApproval(plan({ op: "send_message", channelId: "c", channel: "c", body: {} }), "auto", snap)).toBe(
+      false,
+    );
   });
 
   it("changing the approval mode itself is always approved by DM", () => {

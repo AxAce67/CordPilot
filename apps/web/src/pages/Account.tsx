@@ -32,7 +32,17 @@ function Row({ label, hint, children }: { label: ReactNode; hint?: ReactNode; ch
   );
 }
 
-function Choice<T extends string>({ value, options, change, label }: { value: T; options: [T, string][]; change: (v: T) => void; label: string }) {
+function Choice<T extends string>({
+  value,
+  options,
+  change,
+  label,
+}: {
+  value: T;
+  options: [T, string][];
+  change: (v: T) => void;
+  label: string;
+}) {
   return (
     <div className="switcher" role="group" aria-label={label}>
       {options.map(([key, name]) => (
@@ -69,7 +79,12 @@ function Apps({ ja, date }: { ja: boolean; date: (v: string) => string }) {
     api.revokeApp(app.id).then(load, () => setError(true));
   };
   if (error) return <Row label={ja ? "読み込めませんでした" : "Could not load apps"} />;
-  if (!apps) return <div className="settings-row"><Pending /></div>;
+  if (!apps)
+    return (
+      <div className="settings-row">
+        <Pending />
+      </div>
+    );
   if (!apps.length)
     return (
       <Row
@@ -110,16 +125,31 @@ export function Account() {
   const [theme, setTheme] = useState(savedTheme);
   const [error, setError] = useState(false);
   const date = (v: string) => new Date(v).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
-  const logout = () => api.auth.signOut().then(() => location.assign("/"), () => setError(true));
+  const logout = () =>
+    api.auth.signOut().then(
+      () => location.assign("/"),
+      () => setError(true),
+    );
   return (
     <Shell>
-      <PageHeader title={ja ? "アカウント設定" : "Account settings"} lead={ja ? "すべてのサーバーに共通の設定です" : "Settings shared across all your servers"} />
-      {error && <p role="alert" className="notice danger mb-4">{ja ? "ログアウトできませんでした" : "Could not log out"}</p>}
+      <PageHeader
+        title={ja ? "アカウント設定" : "Account settings"}
+        lead={ja ? "すべてのサーバーに共通の設定です" : "Settings shared across all your servers"}
+      />
+      {error && (
+        <p role="alert" className="notice danger mb-4">
+          {ja ? "ログアウトできませんでした" : "Could not log out"}
+        </p>
+      )}
       <Section title={ja ? "Discordアカウント" : "Discord account"}>
         <Row
           label={
             <span className="flex items-center gap-3">
-              {me?.image ? <img src={me.image} alt="" className="size-9 rounded-full" /> : <span className="app-icon size-9 rounded-full">{me && Array.from(me.name)[0]}</span>}
+              {me?.image ? (
+                <img src={me.image} alt="" className="size-9 rounded-full" />
+              ) : (
+                <span className="app-icon size-9 rounded-full">{me && Array.from(me.name)[0]}</span>
+              )}
               <span className="min-w-0">
                 <span className="block truncate">{me?.name ?? "…"}</span>
                 <small className="block font-mono text-[12px] font-normal text-muted">{me?.discordId}</small>
@@ -145,7 +175,15 @@ export function Account() {
       </Section>
       <Section title={ja ? "表示" : "Appearance"} lead={ja ? "このブラウザに保存されます" : "Saved in this browser"}>
         <Row label={ja ? "言語" : "Language"}>
-          <Choice label={ja ? "言語" : "Language"} value={lang} change={setLang} options={[["ja", "日本語"], ["en", "English"]]} />
+          <Choice
+            label={ja ? "言語" : "Language"}
+            value={lang}
+            change={setLang}
+            options={[
+              ["ja", "日本語"],
+              ["en", "English"],
+            ]}
+          />
         </Row>
         <Row label={ja ? "テーマ" : "Theme"}>
           <Choice

@@ -1,4 +1,15 @@
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 // Snowflakes are text: they exceed Number.MAX_SAFE_INTEGER.
 
@@ -12,7 +23,9 @@ export const guilds = pgTable("guilds", {
 export const moduleConfigs = pgTable(
   "module_configs",
   {
-    guildId: text("guild_id").notNull().references(() => guilds.id, { onDelete: "cascade" }),
+    guildId: text("guild_id")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
     module: text("module").notNull(),
     enabled: boolean("enabled").notNull().default(false),
     config: jsonb("config").notNull().default({}),
@@ -21,7 +34,8 @@ export const moduleConfigs = pgTable(
   (t) => [primaryKey({ columns: [t.guildId, t.module] })],
 );
 
-type OperationStatus = "planned" | "awaiting_approval" | "applying" | "applied" | "failed" | "declined" | "superseded" | "discarded";
+type OperationStatus =
+  "planned" | "awaiting_approval" | "applying" | "applied" | "failed" | "declined" | "superseded" | "discarded";
 
 export const operations = pgTable(
   "operations",
@@ -36,7 +50,12 @@ export const operations = pgTable(
     preview: text("preview"),
     before: jsonb("before"),
     revertOf: uuid("revert_of"),
-    approval: jsonb("approval").$type<{ channelId: string; messageId: string; expiresAt: string; approverId: string }>(),
+    approval: jsonb("approval").$type<{
+      channelId: string;
+      messageId: string;
+      expiresAt: string;
+      approverId: string;
+    }>(),
     status: text("status").$type<OperationStatus>().notNull().default("planned"),
     result: jsonb("result"),
     error: text("error"),
@@ -99,101 +118,186 @@ export const tickets = pgTable(
   ],
 );
 
-export const deliveries = pgTable("deliveries", {
-  id: uuid("id").primaryKey().references(()=>operations.id),
-  guildId:text("guild_id").notNull(),
-  userId:text("user_id").notNull(),
-  nextAt:timestamp("next_at",{withTimezone:true}).notNull(),
-  state:text("state").notNull(),
-  updatedAt:timestamp("updated_at",{withTimezone:true}).notNull().defaultNow(),
-},t=>[index("deliveries_due").on(t.state,t.nextAt)]);
+export const deliveries = pgTable(
+  "deliveries",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .references(() => operations.id),
+    guildId: text("guild_id").notNull(),
+    userId: text("user_id").notNull(),
+    nextAt: timestamp("next_at", { withTimezone: true }).notNull(),
+    state: text("state").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("deliveries_due").on(t.state, t.nextAt)],
+);
 
-export const posts = pgTable("posts",{
-  id:text("id").primaryKey(),
-  deliveryId:uuid("delivery_id").notNull().references(()=>deliveries.id),
-  channelId:text("channel_id").notNull(),
-  createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
-},t=>[index("posts_delivery").on(t.deliveryId)]);
+export const posts = pgTable(
+  "posts",
+  {
+    id: text("id").primaryKey(),
+    deliveryId: uuid("delivery_id")
+      .notNull()
+      .references(() => deliveries.id),
+    channelId: text("channel_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("posts_delivery").on(t.deliveryId)],
+);
 
-export const detections = pgTable("detections", {
-  id: text("id").primaryKey(),
-  guildId: text("guild_id").notNull().references(()=>guilds.id,{onDelete:"cascade"}),
-  userId: text("user_id").notNull(),
-  channelId: text("channel_id"),
-  rule: text("rule").notNull(),
-  outcome: text("outcome").notNull(),
-  createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
-},t=>[index("detections_history").on(t.guildId,t.createdAt)]);
+export const detections = pgTable(
+  "detections",
+  {
+    id: text("id").primaryKey(),
+    guildId: text("guild_id")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    channelId: text("channel_id"),
+    rule: text("rule").notNull(),
+    outcome: text("outcome").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("detections_history").on(t.guildId, t.createdAt)],
+);
 
 export const lockdowns = pgTable("lockdowns", {
   channelId: text("channel_id").primaryKey(),
-  guildId: text("guild_id").notNull().references(()=>guilds.id,{onDelete:"cascade"}),
-  original: jsonb("original").$type<{allow:string;deny:string}|null>(),
+  guildId: text("guild_id")
+    .notNull()
+    .references(() => guilds.id, { onDelete: "cascade" }),
+  original: jsonb("original").$type<{ allow: string; deny: string } | null>(),
 });
 
-export const activity = pgTable("activity",{
- id:uuid("id").primaryKey().defaultRandom(),
- guildId:text("guild_id").notNull().references(()=>guilds.id,{onDelete:"cascade"}),
- category:text("category").notNull(),
- event:text("event").notNull(),
- userId:text("user_id"),
- actorId:text("actor_id"),
- channelId:text("channel_id"),
- detail:text("detail").notNull(),
- createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
- expiresAt:timestamp("expires_at",{withTimezone:true}).notNull()
-},t=>[index("activity_time").on(t.guildId,t.createdAt),index("activity_expiry").on(t.expiresAt),index("activity_member").on(t.guildId,t.userId,t.createdAt)]);
+export const activity = pgTable(
+  "activity",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guildId: text("guild_id")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    category: text("category").notNull(),
+    event: text("event").notNull(),
+    userId: text("user_id"),
+    actorId: text("actor_id"),
+    channelId: text("channel_id"),
+    detail: text("detail").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index("activity_time").on(t.guildId, t.createdAt),
+    index("activity_expiry").on(t.expiresAt),
+    index("activity_member").on(t.guildId, t.userId, t.createdAt),
+  ],
+);
 
-export const cases=pgTable("member_cases",{
- id:uuid("id").primaryKey().references(()=>operations.id),
- guildId:text("guild_id").notNull().references(()=>guilds.id,{onDelete:"cascade"}),
- userId:text("user_id").notNull(),
- actorId:text("actor_id").notNull(),
- kind:text("kind").notNull(),
- reason:text("reason").notNull(),
- points:integer("points").notNull(),
- outcome:text("outcome").notNull(),
- createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
- expiresAt:timestamp("expires_at",{withTimezone:true}),
- revokedBy:text("revoked_by"),
- revokedAt:timestamp("revoked_at",{withTimezone:true})
-},t=>[index("cases_member").on(t.guildId,t.userId,t.createdAt)])
+export const cases = pgTable(
+  "member_cases",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .references(() => operations.id),
+    guildId: text("guild_id")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    actorId: text("actor_id").notNull(),
+    kind: text("kind").notNull(),
+    reason: text("reason").notNull(),
+    points: integer("points").notNull(),
+    outcome: text("outcome").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    revokedBy: text("revoked_by"),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [index("cases_member").on(t.guildId, t.userId, t.createdAt)],
+);
 
-export const admissions=pgTable("admissions",{
- id:uuid("id").primaryKey().defaultRandom(),
- guild:text("guild").notNull().references(()=>guilds.id,{onDelete:"cascade"}),
- user:text("user_id").notNull(),
- joined:timestamp("joined",{withTimezone:true}).notNull(),
- expires:timestamp("expires",{withTimezone:true}).notNull(),
- mode:text("mode").notNull(),
- status:text("status").notNull().default("pending"),
- reviewer:text("reviewer"),
- verifiedRole:text("verified_role").notNull(),
- pendingRole:text("pending_role"),
- onExpiry:text("on_expiry").notNull(),
- updated:timestamp("updated",{withTimezone:true}).notNull().defaultNow(),
- raidUntil:timestamp("raid_until",{withTimezone:true}),
-},t=>[uniqueIndex("admission_join").on(t.guild,t.user,t.joined),index("admission_queue").on(t.guild,t.status,t.joined),index("admission_expiry").on(t.expires)])
-export const dailyMembers=pgTable("daily_members",{
- guild:text("guild").notNull().references(()=>guilds.id,{onDelete:"cascade"}),
- day:text("day").notNull(),
- size:integer("size").notNull(),
- joins:integer("joins").notNull().default(0),
- leaves:integer("leaves").notNull().default(0)
-},t=>[primaryKey({columns:[t.guild,t.day]})])
+export const admissions = pgTable(
+  "admissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guild: text("guild")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    user: text("user_id").notNull(),
+    joined: timestamp("joined", { withTimezone: true }).notNull(),
+    expires: timestamp("expires", { withTimezone: true }).notNull(),
+    mode: text("mode").notNull(),
+    status: text("status").notNull().default("pending"),
+    reviewer: text("reviewer"),
+    verifiedRole: text("verified_role").notNull(),
+    pendingRole: text("pending_role"),
+    onExpiry: text("on_expiry").notNull(),
+    updated: timestamp("updated", { withTimezone: true }).notNull().defaultNow(),
+    raidUntil: timestamp("raid_until", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("admission_join").on(t.guild, t.user, t.joined),
+    index("admission_queue").on(t.guild, t.status, t.joined),
+    index("admission_expiry").on(t.expires),
+  ],
+);
+export const dailyMembers = pgTable(
+  "daily_members",
+  {
+    guild: text("guild")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    size: integer("size").notNull(),
+    joins: integer("joins").notNull().default(0),
+    leaves: integer("leaves").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.guild, t.day] })],
+);
 
-const serverId=()=>text("guild_id").notNull().references(()=>guilds.id,{onDelete:"cascade"})
-export const backups=pgTable("backups",{
- id:uuid("id").primaryKey().defaultRandom(),guild:serverId(),slot:text("slot").notNull(),spec:jsonb("spec").notNull(),
- created:timestamp("created",{withTimezone:true}).notNull().defaultNow()
-},t=>[uniqueIndex("backup_slot").on(t.guild,t.slot),index("backup_time").on(t.guild,t.created)])
-export const executions=pgTable("executions",{
- guild:serverId(),key:text("key").notNull(),label:text("label").notNull(),status:text("status").notNull(),
- created:timestamp("created",{withTimezone:true}).notNull().defaultNow()
-},t=>[primaryKey({columns:[t.guild,t.key]}),index("execution_time").on(t.guild,t.created)])
-export const voiceRooms=pgTable("voice_rooms",{
- guild:serverId(),channel:text("channel").primaryKey(),owner:text("owner").notNull(),locked:boolean("locked").notNull().default(false)
-},t=>[uniqueIndex("vc_owner").on(t.guild,t.owner)])
-export const guildCommands=pgTable("guild_commands",{
- guild:serverId(),name:text("name").notNull(),id:text("id").notNull(),signature:text("signature").notNull()
-},t=>[primaryKey({columns:[t.guild,t.name]})])
+const serverId = () =>
+  text("guild_id")
+    .notNull()
+    .references(() => guilds.id, { onDelete: "cascade" });
+export const backups = pgTable(
+  "backups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guild: serverId(),
+    slot: text("slot").notNull(),
+    spec: jsonb("spec").notNull(),
+    created: timestamp("created", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("backup_slot").on(t.guild, t.slot), index("backup_time").on(t.guild, t.created)],
+);
+export const executions = pgTable(
+  "executions",
+  {
+    guild: serverId(),
+    key: text("key").notNull(),
+    label: text("label").notNull(),
+    status: text("status").notNull(),
+    created: timestamp("created", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.guild, t.key] }), index("execution_time").on(t.guild, t.created)],
+);
+export const voiceRooms = pgTable(
+  "voice_rooms",
+  {
+    guild: serverId(),
+    channel: text("channel").primaryKey(),
+    owner: text("owner").notNull(),
+    locked: boolean("locked").notNull().default(false),
+  },
+  (t) => [uniqueIndex("vc_owner").on(t.guild, t.owner)],
+);
+export const guildCommands = pgTable(
+  "guild_commands",
+  {
+    guild: serverId(),
+    name: text("name").notNull(),
+    id: text("id").notNull(),
+    signature: text("signature").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.guild, t.name] })],
+);

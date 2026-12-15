@@ -10,7 +10,10 @@ export function arrange(current: string[], declared: string[]): string[] {
   const result = current.map((k) => (declaredSet.has(k) ? existing[i++]! : k));
   declared.forEach((k, idx) => {
     if (result.includes(k)) return;
-    const prev = declared.slice(0, idx).reverse().find((p) => result.includes(p));
+    const prev = declared
+      .slice(0, idx)
+      .reverse()
+      .find((p) => result.includes(p));
     if (prev !== undefined) return void result.splice(result.indexOf(prev) + 1, 0, k);
     const next = declared.slice(idx + 1).find((n) => result.includes(n));
     result.splice(next !== undefined ? result.indexOf(next) : result.length, 0, k);
@@ -27,7 +30,8 @@ export function changedWindow(desired: string[], expected: string[]): [number, n
 }
 
 const roleKey = (r: RoleRef) => (r.kind === "role" ? r.id : `new:${r.name}`);
-const roleRef = (k: string): RoleRef => (k.startsWith("new:") ? { kind: "newRole", name: k.slice(4) } : { kind: "role", id: k });
+const roleRef = (k: string): RoleRef =>
+  k.startsWith("new:") ? { kind: "newRole", name: k.slice(4) } : { kind: "role", id: k };
 
 export function planRoleOrder(ctx: PlanContext, declared: RoleRef[]): Step | undefined {
   const { snap } = ctx;

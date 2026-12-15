@@ -37,7 +37,11 @@ function Access({ data, id, ja, plan, params }: Props & { params: URLSearchParam
     const version = ++request.current;
     wait(true);
     try {
-      const bits = await guildApi(id).inspect({ left: a, channel: channel || undefined, ...(member ? { member } : { role: b }) });
+      const bits = await guildApi(id).inspect({
+        left: a,
+        channel: channel || undefined,
+        ...(member ? { member } : { role: b }),
+      });
       if (version === request.current) set(bits);
     } catch {
       if (version === request.current) fail(true);
@@ -93,7 +97,13 @@ function Access({ data, id, ja, plan, params }: Props & { params: URLSearchParam
           </label>
           <div className="field">
             <span>{ja ? "メンバーと比較（ロール B の代わり）" : "Compare with a member instead of B"}</span>
-            <MemberPicker id={id} ja={ja} value={member} change={enter} label={ja ? "比較するメンバー" : "Member to compare"} />
+            <MemberPicker
+              id={id}
+              ja={ja}
+              value={member}
+              change={enter}
+              label={ja ? "比較するメンバー" : "Member to compare"}
+            />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -102,7 +112,12 @@ function Access({ data, id, ja, plan, params }: Props & { params: URLSearchParam
             {ja ? "ロール A の見え方" : "View as A"}
           </Button>
           {member && (
-            <Button type="button" disabled={!/^\d{17,20}$/.test(member)} variant="secondary" onClick={() => show("member")}>
+            <Button
+              type="button"
+              disabled={!/^\d{17,20}$/.test(member)}
+              variant="secondary"
+              onClick={() => show("member")}
+            >
               {ja ? "メンバーの見え方" : "View as member"}
             </Button>
           )}
@@ -111,7 +126,14 @@ function Access({ data, id, ja, plan, params }: Props & { params: URLSearchParam
           </Button>
         </div>
       </form>
-      {preview && <ViewAs {...{ id, data, ja }} role={a} member={preview === "member" ? member : ""} close={() => show(undefined)} />}
+      {preview && (
+        <ViewAs
+          {...{ id, data, ja }}
+          role={a}
+          member={preview === "member" ? member : ""}
+          close={() => show(undefined)}
+        />
+      )}
       {error && <p role="alert">{ja ? "権限を取得できませんでした" : "Could not load permissions"}</p>}
       {result && <Comparison data={data} ja={ja} result={result} />}
       {channel ? (
@@ -122,7 +144,11 @@ function Access({ data, id, ja, plan, params }: Props & { params: URLSearchParam
             key={a}
             onSubmit={(e) => {
               e.preventDefault();
-              plan({ roles: [{ id: role.id, name: role.name, permissions: new FormData(e.currentTarget).getAll("permission") }] });
+              plan({
+                roles: [
+                  { id: role.id, name: role.name, permissions: new FormData(e.currentTarget).getAll("permission") },
+                ],
+              });
             }}
           >
             <h2>
@@ -172,7 +198,9 @@ function ChannelAccess({ channel, role, data, ja, plan }: Omit<Props, "id"> & { 
     >
       <h2>{ja ? "ロール A のチャンネル権限" : "Channel overrides for role A"}</h2>
       <p className="text-muted">
-        {ja ? "個別に変更するとカテゴリとの権限同期が外れる場合があります。" : "Custom overrides can break category permission sync."}
+        {ja
+          ? "個別に変更するとカテゴリとの権限同期が外れる場合があります。"
+          : "Custom overrides can break category permission sync."}
       </p>
       <div className="override-labels">
         <span>{ja ? "権限" : "Permission"}</span>
@@ -313,7 +341,17 @@ function PermissionName({ name, ja, dangerous }: { name: string; ja: boolean; da
     </span>
   );
 }
-function Override({ name, initial, ja, dangerous }: { dangerous: boolean; name: string; initial: string; ja: boolean }) {
+function Override({
+  name,
+  initial,
+  ja,
+  dangerous,
+}: {
+  dangerous: boolean;
+  name: string;
+  initial: string;
+  ja: boolean;
+}) {
   const [value, set] = useState(initial);
   return (
     <div className="access-state">
@@ -324,7 +362,14 @@ function Override({ name, initial, ja, dangerous }: { dangerous: boolean; name: 
           const Icon = [X, Minus, Check][i]!;
           const label = (ja ? ["拒否", "継承", "許可"] : ["Deny", "Inherit", "Allow"])[i];
           return (
-            <button key={key} type="button" aria-label={label} title={label} aria-pressed={key === value} onClick={() => set(key)}>
+            <button
+              key={key}
+              type="button"
+              aria-label={label}
+              title={label}
+              aria-pressed={key === value}
+              onClick={() => set(key)}
+            >
               <Icon size={17} />
             </button>
           );
@@ -333,7 +378,14 @@ function Override({ name, initial, ja, dangerous }: { dangerous: boolean; name: 
     </div>
   );
 }
-function ViewAs({ data, id, ja, role, member, close }: Pick<Props, "data" | "id" | "ja"> & { role: string; member: string; close: () => void }) {
+function ViewAs({
+  data,
+  id,
+  ja,
+  role,
+  member,
+  close,
+}: Pick<Props, "data" | "id" | "ja"> & { role: string; member: string; close: () => void }) {
   const [view, set] = useState<Awaited<ReturnType<ReturnType<typeof guildApi>["viewAs"]>> | null>();
   useEffect(() => {
     let live = true;
@@ -356,7 +408,13 @@ function ViewAs({ data, id, ja, role, member, close }: Pick<Props, "data" | "id"
   return (
     <Dialog title={ja ? "表示できるチャンネル" : "Visible channels"} close={close}>
       {!view ? (
-        <p className="p-4">{view === null ? (ja ? "対象と権限を確認してください" : "Check the member or role and your permissions") : "…"}</p>
+        <p className="p-4">
+          {view === null
+            ? ja
+              ? "対象と権限を確認してください"
+              : "Check the member or role and your permissions"
+            : "…"}
+        </p>
       ) : (
         <>
           <p className="px-4 pb-3 text-sm">

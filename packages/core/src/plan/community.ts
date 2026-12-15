@@ -7,13 +7,19 @@ import { resolveChannel, resolveRole } from "./refs";
 import type { ChannelRef, OnboardingPromptPlan, RoleRef, Step } from "./types";
 
 const idsOf = (refs: (RoleRef | ChannelRef)[]) =>
-  refs.every((r) => r.kind === "role" || r.kind === "existing") ? refs.map((r) => (r as { id: string }).id).sort() : undefined;
+  refs.every((r) => r.kind === "role" || r.kind === "existing")
+    ? refs.map((r) => (r as { id: string }).id).sort()
+    : undefined;
 
 function canonicalWelcome(enabled: boolean, w: Pick<APIGuildWelcomeScreen, "description" | "welcome_channels">) {
   return {
     enabled,
     description: w.description ?? null,
-    channels: w.welcome_channels.map((c) => ({ channel_id: c.channel_id, description: c.description, emoji_name: c.emoji_name ?? null })),
+    channels: w.welcome_channels.map((c) => ({
+      channel_id: c.channel_id,
+      description: c.description,
+      emoji_name: c.emoji_name ?? null,
+    })),
   };
 }
 
@@ -71,7 +77,8 @@ export function planCommunity(
       emoji: c.emoji ?? null,
     }));
     for (const [i, c] of channels.entries())
-      if (!everyoneCanView(ctx, c.channel)) ctx.error(`ウェルカム画面: 「${welcome.channels[i]!.channel}」は@everyoneが閲覧できないため使えません`);
+      if (!everyoneCanView(ctx, c.channel))
+        ctx.error(`ウェルカム画面: 「${welcome.channels[i]!.channel}」は@everyoneが閲覧できないため使えません`);
     const current = snap.welcomeScreen;
     const enabled = welcome.enabled ?? snap.guild.features.includes("WELCOME_SCREEN_ENABLED");
     const description = welcome.description !== undefined ? welcome.description : (current?.description ?? null);
@@ -80,10 +87,18 @@ export function planCommunity(
       allExisting &&
       canonicalWelcome(enabled, {
         description,
-        welcome_channels: channels.map((c) => ({ channel_id: (c.channel as { id: string }).id, description: c.description, emoji_id: null, emoji_name: c.emoji })),
+        welcome_channels: channels.map((c) => ({
+          channel_id: (c.channel as { id: string }).id,
+          description: c.description,
+          emoji_id: null,
+          emoji_name: c.emoji,
+        })),
       });
     const same =
-      current && desired && stableStringify(desired) === stableStringify(canonicalWelcome(snap.guild.features.includes("WELCOME_SCREEN_ENABLED"), current));
+      current &&
+      desired &&
+      stableStringify(desired) ===
+        stableStringify(canonicalWelcome(snap.guild.features.includes("WELCOME_SCREEN_ENABLED"), current));
     if (!same && channels.every((c) => c.channel))
       steps.push({
         op: "update_welcome_screen",
@@ -97,10 +112,14 @@ export function planCommunity(
     const label = "オンボーディング";
     const defaults = onboarding.defaultChannels.flatMap((c) => resolveChannel(ctx, c, undefined, created, label) ?? []);
     for (const [i, c] of defaults.entries())
-      if (!everyoneCanView(ctx, c)) ctx.error(`${label}: 既定のチャンネル「${onboarding.defaultChannels[i]}」は@everyoneが閲覧できないため使えません`);
+      if (!everyoneCanView(ctx, c))
+        ctx.error(
+          `${label}: 既定のチャンネル「${onboarding.defaultChannels[i]}」は@everyoneが閲覧できないため使えません`,
+        );
     for (const p of onboarding.prompts)
       for (const o of p.options)
-        if (!o.roles.length && !o.channels.length) ctx.error(`${label}「${p.title}」の選択肢「${o.title}」にはロールかチャンネルが最低1つ必要です`);
+        if (!o.roles.length && !o.channels.length)
+          ctx.error(`${label}「${p.title}」の選択肢「${o.title}」にはロールかチャンネルが最低1つ必要です`);
     const prompts: OnboardingPromptPlan[] = onboarding.prompts.map((p) => ({
       id: snap.onboarding?.prompts.find((x) => x.title === p.title)?.id,
       title: p.title,
@@ -143,8 +162,10 @@ export function planCommunity(
           })),
         })),
       });
-    const same = snap.onboarding && desired && stableStringify(desired) === stableStringify(canonicalOnboarding(snap.onboarding));
-    if (!same) steps.push({ op: "update_onboarding", enabled: onboarding.enabled, mode, defaultChannels: defaults, prompts });
+    const same =
+      snap.onboarding && desired && stableStringify(desired) === stableStringify(canonicalOnboarding(snap.onboarding));
+    if (!same)
+      steps.push({ op: "update_onboarding", enabled: onboarding.enabled, mode, defaultChannels: defaults, prompts });
   }
 
   if (steps.length) ctx.requirePermission(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");

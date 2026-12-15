@@ -1,7 +1,7 @@
 import { exportSpec } from "./spec-export";
-import {normalizeChannelName} from "./plan/channels"
-import {canUseChannel} from "./effective"
-import type {Snapshot} from "./snapshot"
+import { normalizeChannelName } from "./plan/channels";
+import { canUseChannel } from "./effective";
+import type { Snapshot } from "./snapshot";
 import { CHANNEL_TYPE_TO_KIND } from "./snapshot";
 import { fromBits, type PermissionName } from "./permissions";
 import type { ApprovalMode } from "@cordpilot/db";
@@ -24,7 +24,10 @@ export const planServerActions = async (ctx: Ctx, actor: Actor, guildId: string,
   createOperation(ctx, actor, await loadSnapshot(ctx, actor, guildId), "server_actions", actions);
 
 export const planTicketsSetup = async (ctx: Ctx, actor: Actor, guildId: string, config: unknown) =>
-  createOperation(ctx, actor, await loadSnapshot(ctx, actor, guildId), "module_config", { module: TICKET_MODULE, config });
+  createOperation(ctx, actor, await loadSnapshot(ctx, actor, guildId), "module_config", {
+    module: TICKET_MODULE,
+    config,
+  });
 
 export async function getApprovalMode(ctx: Ctx, actor: Actor, guildId: string) {
   await loadAccess(ctx, actor, guildId);
@@ -38,22 +41,33 @@ export async function setApprovalMode(ctx: Ctx, actor: Actor, guildId: string, m
     if (!(await lockGuild(scoped, guildId))) throw new AccessDenied("別の操作を確認中です。再実行してください");
     const current = await readApprovalMode(scoped, actor, guildId);
     if ((mode === "always" || mode === "auto") && !approverOf(actor))
-      throw new AccessDenied("ローカル版でDM承認を使うには、.env の APPROVER_USER_ID に自分のDiscordユーザーIDを設定してください");
+      throw new AccessDenied(
+        "ローカル版でDM承認を使うには、.env の APPROVER_USER_ID に自分のDiscordユーザーIDを設定してください",
+      );
     if (!isLooser(mode, current)) {
       await storeApprovalMode(scoped, actor, guildId, mode);
       return { applied: true as const, mode, from: current };
     }
-    return { applied: false as const, mode, from: current, ...(await createOperation(scoped, actor, snap, "approval_mode", { mode })) };
+    return {
+      applied: false as const,
+      mode,
+      from: current,
+      ...(await createOperation(scoped, actor, snap, "approval_mode", { mode })),
+    };
   });
 }
 
 export async function revertOperation(ctx: Ctx, actor: Actor, ref: OperationRef) {
   const op = await ownedOperation(ctx, actor, ref);
   const snap = await loadSnapshot(ctx, actor, op.guildId);
-  if (op.status !== "applied" && op.status !== "failed") throw new AccessDenied(`適用済みの操作だけ元に戻せます (status: ${op.status})`);
-  if (!op.before || !op.result) throw new AccessDenied("この操作には適用前の状態が記録されていないため、元に戻せません");
+  if (op.status !== "applied" && op.status !== "failed")
+    throw new AccessDenied(`適用済みの操作だけ元に戻せます (status: ${op.status})`);
+  if (!op.before || !op.result)
+    throw new AccessDenied("この操作には適用前の状態が記録されていないため、元に戻せません");
   const revert = buildRevert(op.kind, op.plan as Plan, op.result as ApplyResult, op.before);
-  const hasWork = Array.isArray(revert.input) ? revert.input.length > 0 : Object.keys(revert.input as object).length > 0;
+  const hasWork = Array.isArray(revert.input)
+    ? revert.input.length > 0
+    : Object.keys(revert.input as object).length > 0;
   if (!hasWork) return { operationId: null, plan: null, preview: "元に戻せる変更はありません。", notes: revert.notes };
   const planned = await createOperation(ctx, actor, snap, revert.kind, revert.input, op.id);
   return { ...planned, notes: revert.notes };
@@ -66,7 +80,11 @@ export const planMemberReview = async (ctx: Ctx, actor: Actor, guildId: string, 
   createOperation(ctx, actor, await loadSnapshot(ctx, actor, guildId), "member_review", input);
 
 export const planCommunity = async (ctx: Ctx, actor: Actor, guildId: string, config: unknown, previous?: unknown) =>
-  createOperation(ctx, actor, await loadSnapshot(ctx, actor, guildId), "module_config", { module: "community", config, previous });
+  createOperation(ctx, actor, await loadSnapshot(ctx, actor, guildId), "module_config", {
+    module: "community",
+    config,
+    previous,
+  });
 
 export async function planChannelAccess(
   ctx: Ctx,
@@ -76,7 +94,8 @@ export async function planChannelAccess(
 ) {
   const snap = await loadSnapshot(ctx, actor, guildId);
   const target = snap.channels.find((c) => c.id === input.channel);
-  if (!target || !CHANNEL_TYPE_TO_KIND[target.type] || !snap.roles.some((r) => r.id === input.role && !r.managed)) throw new AccessDenied();
+  if (!target || !CHANNEL_TYPE_TO_KIND[target.type] || !snap.roles.some((r) => r.id === input.role && !r.managed))
+    throw new AccessDenied();
   const overwrites = target.overwrites
     .filter((o) => o.type === 0 && o.id !== input.role)
     .map((o) => ({ target: o.id, allow: fromBits(o.allow), deny: fromBits(o.deny) }));
@@ -99,21 +118,29 @@ export const planStaff = async (ctx: Ctx, actor: Actor, guild: string, input: un
 export const planAutomation = async (ctx: Ctx, actor: Actor, guild: string, input: unknown) =>
   createOperation(ctx, actor, await loadSnapshot(ctx, actor, guild), "automation", input);
 
-type CopyRequest={channel:string;name:string;topic?:string}
-export async function planChannelCopy(ctx:Ctx,actor:Actor,guildId:string,input:CopyRequest){
- const snap=await loadSnapshot(ctx,actor,guildId)
- return createOperation(ctx,actor,snap,"server_spec",copySpec(snap,input))
+type CopyRequest = { channel: string; name: string; topic?: string };
+export async function planChannelCopy(ctx: Ctx, actor: Actor, guildId: string, input: CopyRequest) {
+  const snap = await loadSnapshot(ctx, actor, guildId);
+  return createOperation(ctx, actor, snap, "server_spec", copySpec(snap, input));
 }
-function copySpec(snap:Snapshot,input:CopyRequest){
- const source=snap.channels.find(c=>c.id===input.channel)
- if(!source||!CHANNEL_TYPE_TO_KIND[source.type]||!canUseChannel(snap,input.channel))throw new AccessDenied("複製元を確認してください")
- const name=normalizeChannelName(input.name,source.type)
- if(!name||snap.channels.some(c=>c.type===source.type&&c.name===name))throw new AccessDenied("同名のチャンネルがあります")
- const spec=exportSpec(snap)
- const parent=spec.categories?.find(g=>g.id===source.parentId)
- const original=(parent?.channels??spec.channels)?.find(c=>c.id===source.id)
- if(!original)throw new AccessDenied()
- const overwrites=source.overwrites.map(o=>({target:o.type===1?"member:"+o.id:o.id,allow:fromBits(o.allow),deny:fromBits(o.deny)}))
- const channels=[{...original,id:undefined,name,topic:input.topic??original.topic,syncPermissions:undefined,overwrites}]
- return parent?{categories:[{id:parent.id,name:parent.name,channels}]}:{channels}
+function copySpec(snap: Snapshot, input: CopyRequest) {
+  const source = snap.channels.find((c) => c.id === input.channel);
+  if (!source || !CHANNEL_TYPE_TO_KIND[source.type] || !canUseChannel(snap, input.channel))
+    throw new AccessDenied("複製元を確認してください");
+  const name = normalizeChannelName(input.name, source.type);
+  if (!name || snap.channels.some((c) => c.type === source.type && c.name === name))
+    throw new AccessDenied("同名のチャンネルがあります");
+  const spec = exportSpec(snap);
+  const parent = spec.categories?.find((g) => g.id === source.parentId);
+  const original = (parent?.channels ?? spec.channels)?.find((c) => c.id === source.id);
+  if (!original) throw new AccessDenied();
+  const overwrites = source.overwrites.map((o) => ({
+    target: o.type === 1 ? "member:" + o.id : o.id,
+    allow: fromBits(o.allow),
+    deny: fromBits(o.deny),
+  }));
+  const channels = [
+    { ...original, id: undefined, name, topic: input.topic ?? original.topic, syncPermissions: undefined, overwrites },
+  ];
+  return parent ? { categories: [{ id: parent.id, name: parent.name, channels }] } : { channels };
 }

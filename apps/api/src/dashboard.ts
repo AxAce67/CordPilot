@@ -66,28 +66,45 @@ const reason = z.string().trim().min(1).max(400);
 const change = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("copy_channel"),
-    value: z.strictObject({ channel: snowflake, name: z.string().trim().min(1).max(100), topic: z.string().max(1024).optional() }),
+    value: z.strictObject({
+      channel: snowflake,
+      name: z.string().trim().min(1).max(100),
+      topic: z.string().max(1024).optional(),
+    }),
   }),
   z.object({ kind: z.literal("automation"), value: automationChange }),
   z.object({ kind: z.literal("staff"), value: staffChange }),
   z.object({
     kind: z.literal("member"),
     value: z.discriminatedUnion("action", [
-      z.object({ action: z.enum(["add_roles", "remove_roles"]), user: snowflake, roles: z.array(snowflake).min(1).max(25), reason }),
+      z.object({
+        action: z.enum(["add_roles", "remove_roles"]),
+        user: snowflake,
+        roles: z.array(snowflake).min(1).max(25),
+        reason,
+      }),
       z.object({ action: z.enum(["ban", "kick"]), user: snowflake, reason }),
     ]),
   }),
   z.object({ kind: z.literal("security"), value: securityChange }),
   z.object({
     kind: z.literal("access"),
-    value: z.object({ channel: snowflake, role: snowflake, allow: z.array(PermissionNameSchema), deny: z.array(PermissionNameSchema) }),
+    value: z.object({
+      channel: snowflake,
+      role: snowflake,
+      allow: z.array(PermissionNameSchema),
+      deny: z.array(PermissionNameSchema),
+    }),
   }),
   z.object({
     kind: z.literal("structure"),
     value: ServerSpecSchema.pick({ roles: true, categories: true, channels: true, automod: true }).strict(),
   }),
   z.object({ kind: z.literal("community"), value: z.object({ config: CommunitySchema, previous: CommunitySchema }) }),
-  z.object({ kind: z.literal("assignment"), value: z.object({ number: z.number().int().positive(), claim: z.boolean() }) }),
+  z.object({
+    kind: z.literal("assignment"),
+    value: z.object({ number: z.number().int().positive(), claim: z.boolean() }),
+  }),
   z.object({ kind: z.literal("warning"), value: z.object({ channel: snowflake, user: snowflake, reason }) }),
   z.object({
     kind: z.literal("timeout"),
@@ -138,7 +155,9 @@ function admissions(routes: Hono<Env>, core: Ctx, origin: string) {
   });
   routes.get("/:id/verify", (c) => c.json({ key: process.env.TURNSTILE_SITE_KEY ?? "" }));
   routes.post("/:id/verify", async (c) => {
-    const input = z.object({ id: z.uuid(), token: z.string().min(1).max(2048) }).safeParse(await c.req.json().catch(() => null));
+    const input = z
+      .object({ id: z.uuid(), token: z.string().min(1).max(2048) })
+      .safeParse(await c.req.json().catch(() => null));
     const secret = process.env.TURNSTILE_SECRET_KEY;
     if (!input.success || !secret) return invalid(c);
     const { id, token } = input.data;
@@ -148,7 +167,13 @@ function admissions(routes: Hono<Env>, core: Ctx, origin: string) {
       signal: AbortSignal.timeout(8000),
     });
     const data = (await r.json()) as { success?: boolean; hostname?: string; action?: string; cdata?: string };
-    if (!r.ok || data.success !== true || data.hostname !== new URL(origin).hostname || data.action !== "admission" || data.cdata !== id)
+    if (
+      !r.ok ||
+      data.success !== true ||
+      data.hostname !== new URL(origin).hostname ||
+      data.action !== "admission" ||
+      data.cdata !== id
+    )
       return c.json({ error: "invalid" }, 403);
     await verifyWeb(core, c.req.param("id"), c.get("actor").userId!, id);
     return c.json({ ok: true });
@@ -205,7 +230,11 @@ function messages(routes: Hono<Env>, core: Ctx) {
   });
   routes.post("/:id/messages/action", async (c) => {
     const input = z
-      .object({ action: z.enum(["pin_message", "unpin_message", "delete_messages"]), channel: snowflake, messageId: snowflake })
+      .object({
+        action: z.enum(["pin_message", "unpin_message", "delete_messages"]),
+        channel: snowflake,
+        messageId: snowflake,
+      })
       .safeParse(await c.req.json().catch(() => null));
     if (!input.success) return invalid(c);
     const { action, channel, messageId } = input.data;
@@ -226,7 +255,12 @@ function plans(routes: Hono<Env>, core: Ctx) {
   });
   routes.post("/:id/inspect", async (c) => {
     const input = z
-      .object({ left: snowflake, member: snowflake.optional(), role: snowflake.optional(), channel: snowflake.optional() })
+      .object({
+        left: snowflake,
+        member: snowflake.optional(),
+        role: snowflake.optional(),
+        channel: snowflake.optional(),
+      })
       .refine((q) => !!q.member !== !!q.role)
       .safeParse(await c.req.json().catch(() => null));
     if (!input.success) return invalid(c);
@@ -276,7 +310,15 @@ function plans(routes: Hono<Env>, core: Ctx) {
   });
 
   routes.get("/:id/operations", async (c) =>
-    c.json(await operationOverview(core, c.get("actor"), c.req.param("id"), pageOf(c.req.query("page")), c.req.query("summary") === "1")),
+    c.json(
+      await operationOverview(
+        core,
+        c.get("actor"),
+        c.req.param("id"),
+        pageOf(c.req.query("page")),
+        c.req.query("summary") === "1",
+      ),
+    ),
   );
 }
 
@@ -344,5 +386,7 @@ function operations(routes: Hono<Env>, core: Ctx) {
     await discardOperation(core, c.get("actor"), ref(c.req.param()));
     return c.json({ status: "discarded" });
   });
-  routes.post("/:id/operations/:op/apply", async (c) => c.json(await startApply(core, c.get("actor"), ref(c.req.param()))));
+  routes.post("/:id/operations/:op/apply", async (c) =>
+    c.json(await startApply(core, c.get("actor"), ref(c.req.param()))),
+  );
 }

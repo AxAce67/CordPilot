@@ -5,7 +5,10 @@ import type { Snapshot } from "../snapshot";
 import { PlanContext } from "./context";
 import type { Plan, Step } from "./types";
 
-const UserId = z.string().regex(/^\d{17,20}$/).describe("Discord user ID (use find_members to look it up)");
+const UserId = z
+  .string()
+  .regex(/^\d{17,20}$/)
+  .describe("Discord user ID (use find_members to look it up)");
 
 export const MemberSelectorSchema = z
   .object({
@@ -22,20 +25,52 @@ const Target = { user: UserId.optional(), select: MemberSelectorSchema.optional(
 const Reason = z.string().max(400).optional().describe("Shown in the audit log");
 
 const MemberActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("add_roles"), ...Target, roles: z.array(z.string()).min(1).describe("Role names or IDs"), reason: Reason }),
-  z.object({ action: z.literal("remove_roles"), ...Target, roles: z.array(z.string()).min(1).describe("Role names or IDs"), reason: Reason }),
-  z.object({ action: z.literal("set_nickname"), user: UserId, nickname: z.string().max(32).nullable().describe("null = reset"), reason: Reason }),
-  z.object({ action: z.literal("timeout"), ...Target, minutes: z.number().int().min(1).max(40320).describe("Up to 28 days"), reason: Reason }),
+  z.object({
+    action: z.literal("add_roles"),
+    ...Target,
+    roles: z.array(z.string()).min(1).describe("Role names or IDs"),
+    reason: Reason,
+  }),
+  z.object({
+    action: z.literal("remove_roles"),
+    ...Target,
+    roles: z.array(z.string()).min(1).describe("Role names or IDs"),
+    reason: Reason,
+  }),
+  z.object({
+    action: z.literal("set_nickname"),
+    user: UserId,
+    nickname: z.string().max(32).nullable().describe("null = reset"),
+    reason: Reason,
+  }),
+  z.object({
+    action: z.literal("timeout"),
+    ...Target,
+    minutes: z.number().int().min(1).max(40320).describe("Up to 28 days"),
+    reason: Reason,
+  }),
   z.object({ action: z.literal("remove_timeout"), user: UserId, reason: Reason }),
   z.object({ action: z.literal("kick"), ...Target, reason: Reason }),
   z.object({
     action: z.literal("ban"),
     ...Target,
-    deleteMessageHours: z.number().int().min(0).max(168).default(0).describe("Delete their messages from the last N hours"),
+    deleteMessageHours: z
+      .number()
+      .int()
+      .min(0)
+      .max(168)
+      .default(0)
+      .describe("Delete their messages from the last N hours"),
     reason: Reason,
   }),
   z.object({ action: z.literal("unban"), user: UserId, reason: Reason }),
-  z.object({ action: z.literal("voice"), user: UserId, mute: z.boolean().optional(), deafen: z.boolean().optional(), reason: Reason }),
+  z.object({
+    action: z.literal("voice"),
+    user: UserId,
+    mute: z.boolean().optional(),
+    deafen: z.boolean().optional(),
+    reason: Reason,
+  }),
   z.object({
     action: z.literal("move_voice"),
     user: UserId,
@@ -103,7 +138,8 @@ export function buildMemberPlan(
     const user = `${t.username} (${t.userId})`;
     const reason = a.reason;
     required.set(...REQUIRED[a.action as keyof typeof REQUIRED]);
-    if (a.action === "voice" && a.deafen !== undefined) required.set(PermissionFlagsBits.DeafenMembers, "メンバーのスピーカーをミュート (DeafenMembers)");
+    if (a.action === "voice" && a.deafen !== undefined)
+      required.set(PermissionFlagsBits.DeafenMembers, "メンバーのスピーカーをミュート (DeafenMembers)");
 
     if (a.action === "unban") {
       if (!t.banned) ctx.warn(`${user}はBANされていないためスキップします`);
@@ -111,7 +147,14 @@ export function buildMemberPlan(
       continue;
     }
     if (!t.member) {
-      if (a.action === "ban") steps.push({ op: "ban_member", userId: t.userId, user, deleteMessageSeconds: a.deleteMessageHours * 3600, reason });
+      if (a.action === "ban")
+        steps.push({
+          op: "ban_member",
+          userId: t.userId,
+          user,
+          deleteMessageSeconds: a.deleteMessageHours * 3600,
+          reason,
+        });
       else ctx.error(`${user}はこのサーバーのメンバーではありません`);
       continue;
     }
@@ -124,11 +167,20 @@ export function buildMemberPlan(
         if (role === undefined) ctx.error(`ロール「${ref}」が見つかりません`);
         if (!role) continue;
         const blocker = ctx.whoCannotManage(role);
-        if (role.id === snap.guild.id || role.managed) ctx.error(`ロール「${role.name}」はメンバーに付け外しできません`);
-        else if (blocker) ctx.error(`ロール「${role.name}」は${blocker}の最上位ロール以上の位置にあるため付け外しできません`);
+        if (role.id === snap.guild.id || role.managed)
+          ctx.error(`ロール「${role.name}」はメンバーに付け外しできません`);
+        else if (blocker)
+          ctx.error(`ロール「${role.name}」は${blocker}の最上位ロール以上の位置にあるため付け外しできません`);
         const adding = a.action === "add_roles";
         if (m.roles.includes(role.id) === adding) continue;
-        steps.push({ op: adding ? "add_member_role" : "remove_member_role", userId: t.userId, user, roleId: role.id, role: role.name, reason });
+        steps.push({
+          op: adding ? "add_member_role" : "remove_member_role",
+          userId: t.userId,
+          user,
+          roleId: role.id,
+          role: role.name,
+          reason,
+        });
       }
       continue;
     }
@@ -147,10 +199,13 @@ export function buildMemberPlan(
 
     switch (a.action) {
       case "set_nickname":
-        if ((m.nick ?? null) !== a.nickname) steps.push({ op: "update_member", userId: t.userId, user, body: { nick: a.nickname }, reason });
+        if ((m.nick ?? null) !== a.nickname)
+          steps.push({ op: "update_member", userId: t.userId, user, body: { nick: a.nickname }, reason });
         break;
       case "timeout": {
-        const perms = snap.roles.filter((r) => m.roles.includes(r.id) || r.id === snap.guild.id).reduce((acc, r) => acc | BigInt(r.permissions), 0n);
+        const perms = snap.roles
+          .filter((r) => m.roles.includes(r.id) || r.id === snap.guild.id)
+          .reduce((acc, r) => acc | BigInt(r.permissions), 0n);
         if (has(perms, PermissionFlagsBits.Administrator)) ctx.error(`${user}は管理者のためタイムアウトできません`);
         else steps.push({ op: "update_member", userId: t.userId, user, body: {}, timeoutMinutes: a.minutes, reason });
         break;
@@ -164,14 +219,23 @@ export function buildMemberPlan(
         steps.push({ op: "kick_member", userId: t.userId, user, reason });
         break;
       case "ban":
-        steps.push({ op: "ban_member", userId: t.userId, user, deleteMessageSeconds: a.deleteMessageHours * 3600, reason });
+        steps.push({
+          op: "ban_member",
+          userId: t.userId,
+          user,
+          deleteMessageSeconds: a.deleteMessageHours * 3600,
+          reason,
+        });
         break;
       case "voice":
         steps.push({
           op: "update_member",
           userId: t.userId,
           user,
-          body: { ...(a.mute !== undefined ? { mute: a.mute } : {}), ...(a.deafen !== undefined ? { deaf: a.deafen } : {}) },
+          body: {
+            ...(a.mute !== undefined ? { mute: a.mute } : {}),
+            ...(a.deafen !== undefined ? { deaf: a.deafen } : {}),
+          },
           reason,
         });
         break;
@@ -182,11 +246,14 @@ export function buildMemberPlan(
         }
         const byId = snap.channels.filter((c) => c.id === a.channel);
         const target = ctx.unique(
-          (byId.length ? byId : snap.channels.filter((c) => c.name === a.channel)).filter((c) => c.type === 2 || c.type === 13),
+          (byId.length ? byId : snap.channels.filter((c) => c.name === a.channel)).filter(
+            (c) => c.type === 2 || c.type === 13,
+          ),
           `ボイスチャンネル「${a.channel}」`,
         );
         if (target === undefined) ctx.error(`ボイスチャンネル「${a.channel}」が見つかりません`);
-        if (target) steps.push({ op: "update_member", userId: t.userId, user, body: { channel_id: target.id }, reason });
+        if (target)
+          steps.push({ op: "update_member", userId: t.userId, user, body: { channel_id: target.id }, reason });
         break;
       }
     }

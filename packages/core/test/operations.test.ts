@@ -1,6 +1,14 @@
-import {planChannelCopy,type Snapshot} from "../src"
+import { planChannelCopy, type Snapshot } from "../src";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { waitForOperation, AccessDenied, decideApproval, getApprovalMode, getOperation, startApply, type Ctx } from "../src";
+import {
+  waitForOperation,
+  AccessDenied,
+  decideApproval,
+  getApprovalMode,
+  getOperation,
+  startApply,
+  type Ctx,
+} from "../src";
 import { loadAccess, loadSnapshot } from "../src/access";
 
 vi.mock("../src/access", async (original) => ({
@@ -26,7 +34,10 @@ describe("operation authorization", () => {
   it.each([{ userId: "other" }, { channelId: "other" }, { messageId: "other" }])(
     "requires the actual approval recipient, channel and message",
     async (change) => {
-      expect(await decideApproval(ctx, op.id, { ...dm, ...change }, true)).toMatchObject({ ok: false, forbidden: true });
+      expect(await decideApproval(ctx, op.id, { ...dm, ...change }, true)).toMatchObject({
+        ok: false,
+        forbidden: true,
+      });
       expect(loadSnapshot).not.toHaveBeenCalled();
       expect(set).not.toHaveBeenCalled();
     },
@@ -64,7 +75,10 @@ describe("operation authorization", () => {
     expect(loadAccess).not.toHaveBeenCalled();
   });
   it("rejects a competing operation before loading Discord resources", async () => {
-    const db = { ...ctx.db, transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn({ execute: async () => [{ locked: false }] }) };
+    const db = {
+      ...ctx.db,
+      transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn({ execute: async () => [{ locked: false }] }),
+    };
     find.mockResolvedValueOnce({ ...op, status: "planned" });
     vi.clearAllMocks();
     expect(await startApply({ ...ctx, db } as Ctx, actor, op.id)).toMatchObject({ status: "rejected" });
@@ -84,27 +98,53 @@ describe("channel copies", () => {
     roles: [{ id: guildId, name: "@everyone", permissions: "0" }],
     channels: [
       { id: parent, type: 4, name: "Staff", raw: {}, position: 0, parentId: null, overwrites: [] },
-      { id: source, type: 0, name: "team", parentId: parent, raw: {topic:"News"}, position: 1, overwrites: [
-        {id:guildId,type:0,allow:"0",deny:"1024"},
-        {id:member,type:1,allow:"1024",deny:"0"},
-      ] },
+      {
+        id: source,
+        type: 0,
+        name: "team",
+        parentId: parent,
+        raw: { topic: "News" },
+        position: 1,
+        overwrites: [
+          { id: guildId, type: 0, allow: "0", deny: "1024" },
+          { id: member, type: 1, allow: "1024", deny: "0" },
+        ],
+      },
     ],
-    emojis: [], stickers: [], sounds: [], automod: [], widget: {enabled:false,channelId:null}
+    emojis: [],
+    stickers: [],
+    sounds: [],
+    automod: [],
+    widget: { enabled: false, channelId: null },
   } as unknown as Snapshot;
-  it("keeps the original category, topic and member-specific access",async()=>{
+  it("keeps the original category, topic and member-specific access", async () => {
     vi.mocked(loadSnapshot).mockResolvedValueOnce(fixture);
-    const db={insert:()=>({values:()=>({returning:async()=>[{id:"new"}]})})};
-    const copy=await planChannelCopy({db} as unknown as Ctx,actor,guildId,{channel:source,name:"team-copy"});
-    expect(copy.plan.steps).toContainEqual(expect.objectContaining({
-      op:"create_channel",name:"team-copy",parent:{kind:"existing",id:parent},body:expect.objectContaining({topic:"News"}),
-      overwrites:expect.arrayContaining([expect.objectContaining({target:{kind:"member",id:member}}),expect.objectContaining({deny:"1024"})])
-    }));
-    expect(copy.plan.steps.some(s=>s.op==="update_channel")).toBe(false);
+    const db = { insert: () => ({ values: () => ({ returning: async () => [{ id: "new" }] }) }) };
+    const copy = await planChannelCopy({ db } as unknown as Ctx, actor, guildId, {
+      channel: source,
+      name: "team-copy",
+    });
+    expect(copy.plan.steps).toContainEqual(
+      expect.objectContaining({
+        op: "create_channel",
+        name: "team-copy",
+        parent: { kind: "existing", id: parent },
+        body: expect.objectContaining({ topic: "News" }),
+        overwrites: expect.arrayContaining([
+          expect.objectContaining({ target: { kind: "member", id: member } }),
+          expect.objectContaining({ deny: "1024" }),
+        ]),
+      }),
+    );
+    expect(copy.plan.steps.some((s) => s.op === "update_channel")).toBe(false);
   });
-  it("refuses missing sources and normalized name collisions before writing",async()=>{
-    for(const input of [{channel:member,name:"missing"},{channel:source,name:"TEAM"}]){
+  it("refuses missing sources and normalized name collisions before writing", async () => {
+    for (const input of [
+      { channel: member, name: "missing" },
+      { channel: source, name: "TEAM" },
+    ]) {
       vi.mocked(loadSnapshot).mockResolvedValueOnce(fixture);
-      await expect(planChannelCopy(ctx,actor,guildId,input)).rejects.toThrow(AccessDenied);
+      await expect(planChannelCopy(ctx, actor, guildId, input)).rejects.toThrow(AccessDenied);
     }
   });
 });

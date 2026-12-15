@@ -11,7 +11,11 @@ function Schedule({ c, ja, patch }: Editor) {
   return (
     <Group
       title={ja ? "定期バックアップ" : "Scheduled backups"}
-      description={ja ? "次の保存時に古い世代から削除します。手動保存も対象です。" : "Oldest snapshots, including manual ones, expire on the next save."}
+      description={
+        ja
+          ? "次の保存時に古い世代から削除します。手動保存も対象です。"
+          : "Oldest snapshots, including manual ones, expire on the next save."
+      }
     >
       <div className="grid w-full gap-4 sm:grid-cols-2">
         <label>
@@ -24,7 +28,14 @@ function Schedule({ c, ja, patch }: Editor) {
         </label>
         <label>
           {ja ? "保存する世代数" : "Copies to retain"}
-          <input type="number" min={1} max={30} required value={c.keep} onChange={(e) => patch({ keep: Number(e.target.value) })} />
+          <input
+            type="number"
+            min={1}
+            max={30}
+            required
+            value={c.keep}
+            onChange={(e) => patch({ keep: Number(e.target.value) })}
+          />
         </label>
       </div>
     </Group>
@@ -34,7 +45,9 @@ export default function Automation(props: Props & { backups: boolean }) {
   const { ja, plan, backups } = props;
   const { data: page, error } = useRead(useGuildReads().automation, undefined);
   const [draft, set] = useState<Config>();
-  const tabs = ja ? ["ルール", "コマンド", "一時VC", "Bot設定", "実行履歴"] : ["Rules", "Commands", "Voice", "Bot", "History"];
+  const tabs = ja
+    ? ["ルール", "コマンド", "一時VC", "Bot設定", "実行履歴"]
+    : ["Rules", "Commands", "Voice", "Bot", "History"];
   const [tab, select] = useState(0);
   if (!page)
     return (
@@ -75,7 +88,7 @@ export default function Automation(props: Props & { backups: boolean }) {
           </p>
         )}
         {backups ? (
-            <Schedule {...editor} />
+          <Schedule {...editor} />
         ) : tab === 0 ? (
           <Workflows {...editor} />
         ) : tab === 1 ? (
@@ -92,7 +105,9 @@ export default function Automation(props: Props & { backups: boolean }) {
                 <strong>{r.label}</strong>
                 {new Date(r.created).toLocaleString()} ·{" "}
                 {ja
-                  ? (({ done: "完了", running: "実行中", failed: "失敗", interrupted: "中断" } as Record<string, string>)[r.status] ?? r.status)
+                  ? ((
+                      { done: "完了", running: "実行中", failed: "失敗", interrupted: "中断" } as Record<string, string>
+                    )[r.status] ?? r.status)
                   : r.status}
               </div>
             ))}
@@ -107,7 +122,13 @@ export default function Automation(props: Props & { backups: boolean }) {
           <SaveBar
             ja={ja}
             dirty={dirty}
-            error={parsed.success ? undefined : ja ? "必須項目と入力形式を確認してください" : "Check required fields and formats"}
+            error={
+              parsed.success
+                ? undefined
+                : ja
+                  ? "必須項目と入力形式を確認してください"
+                  : "Check required fields and formats"
+            }
             discard={() => set(undefined)}
           />
         )}

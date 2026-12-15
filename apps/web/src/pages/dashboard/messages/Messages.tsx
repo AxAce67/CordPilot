@@ -13,8 +13,14 @@ type Props = Pick<Editor, "id" | "ja" | "data"> & { go: (id: string) => void };
 
 function problem(ja: boolean, message: string, path: PropertyKey[]) {
   const hints: Record<string, [string, string]> = {
-    "Empty message": ["本文、Embed、ファイル、ボタンのいずれかを追加してください。", "Add text, an embed, a file or a button."],
-    "Empty embed": ["空のEmbedがあります。タイトルや説明を追加してください。", "Add a title or description to the empty embed."],
+    "Empty message": [
+      "本文、Embed、ファイル、ボタンのいずれかを追加してください。",
+      "Add text, an embed, a file or a button.",
+    ],
+    "Empty embed": [
+      "空のEmbedがあります。タイトルや説明を追加してください。",
+      "Add a title or description to the empty embed.",
+    ],
     "6000": ["Embedの合計は6,000文字までです。", "Embeds can contain up to 6,000 characters in total."],
     V2: ["テキストブロックの合計は4,000文字までです。", "Text blocks can contain up to 4,000 characters in total."],
     Webhook: ["WebhookのURLは投稿できません。", "Remove webhook URLs before posting."],
@@ -28,7 +34,10 @@ function problem(ja: boolean, message: string, path: PropertyKey[]) {
     sections: "テキストブロック",
     content: "本文",
   };
-  return hints[message]?.[ja ? 0 : 1] ?? (ja ? (label[field] ?? field) + "の入力を確認してください。" : "Check input · " + path.join("."));
+  return (
+    hints[message]?.[ja ? 0 : 1] ??
+    (ja ? (label[field] ?? field) + "の入力を確認してください。" : "Check input · " + path.join("."))
+  );
 }
 
 export function Messages({ id, ja, data, go }: Props) {
@@ -38,7 +47,9 @@ export function Messages({ id, ja, data, go }: Props) {
   const [members, remember] = useState(new Map<string, string>());
   const [tab, select] = useState(0);
   const channels = channelGroups(data).flatMap((g) => g.channels);
-  const initial = channels.find((c) => c.id === params.get("channel") && ["text", "announcement"].includes(c.type ?? "text"));
+  const initial = channels.find(
+    (c) => c.id === params.get("channel") && ["text", "announcement"].includes(c.type ?? "text"),
+  );
   const [value, set] = useState<Publication>({ channel: initial?.id ?? "" });
   const target = channels.find((c) => c.id === value.channel);
   const [busy, wait] = useState(false);
@@ -88,7 +99,9 @@ export function Messages({ id, ja, data, go }: Props) {
   const parsed = MessageSchema.safeParse(value);
   const invalid = parsed.error?.issues[0];
   const expired = value.at && Date.parse(value.at) <= Date.now();
-  const tabs = ja ? ["作成", "下書き・テンプレート", "送信履歴・予約", "JSON"] : ["Compose", "Saved", "Delivery", "JSON"];
+  const tabs = ja
+    ? ["作成", "下書き・テンプレート", "送信履歴・予約", "JSON"]
+    : ["Compose", "Saved", "Delivery", "JSON"];
   return (
     <fieldset className="manage min-w-0" disabled={busy}>
       <div className="switcher mb-6 flex-wrap">
@@ -100,7 +113,9 @@ export function Messages({ id, ja, data, go }: Props) {
       </div>
       {error && (
         <p role="alert" className="notice danger mb-4">
-          {ja ? "送信先のチャンネルと、Botの送信権限を確認してください。" : "Check the destination channel and the bot's permissions."}
+          {ja
+            ? "送信先のチャンネルと、Botの送信権限を確認してください。"
+            : "Check the destination channel and the bot's permissions."}
         </p>
       )}
       {tab === 0 && (
@@ -115,7 +130,9 @@ export function Messages({ id, ja, data, go }: Props) {
             </button>
             {value.edit && (
               <p className="notice">
-                {ja ? "送信済みのメッセージを編集しています。送信先と形式は変えられません。" : "Editing a sent message. Destination and format are locked."}{" "}
+                {ja
+                  ? "送信済みのメッセージを編集しています。送信先と形式は変えられません。"
+                  : "Editing a sent message. Destination and format are locked."}{" "}
                 <button className="link" onClick={() => set({ ...value, edit: undefined })}>
                   {ja ? "新しいメッセージとして送る" : "Send as a new message"}
                 </button>
@@ -149,8 +166,14 @@ export function Messages({ id, ja, data, go }: Props) {
                 {problem(ja, invalid.message, invalid.path)}
               </p>
             )}
-            {!value.channel && <p className="text-muted text-sm">{ja ? "送信先チャンネルを選ぶと送信できます。" : "Choose a channel to continue."}</p>}
-            {expired && <p className="notice warn">{ja ? "送信日時は未来の日時にしてください。" : "Choose a future date."}</p>}
+            {!value.channel && (
+              <p className="text-muted text-sm">
+                {ja ? "送信先チャンネルを選ぶと送信できます。" : "Choose a channel to continue."}
+              </p>
+            )}
+            {expired && (
+              <p className="notice warn">{ja ? "送信日時は未来の日時にしてください。" : "Choose a future date."}</p>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button disabled={!parsed.success || !!expired} onClick={review}>
                 {value.at ? (ja ? "予約の内容を確認" : "Review schedule") : ja ? "送信内容を確認" : "Review message"}
@@ -162,7 +185,9 @@ export function Messages({ id, ja, data, go }: Props) {
           </aside>
         </div>
       )}
-      {tab === 1 && me && <Library {...{ ja, open, value }} storage={"cordpilot.messages." + me.discordId + "." + id} />}
+      {tab === 1 && me && (
+        <Library {...{ ja, open, value }} storage={"cordpilot.messages." + me.discordId + "." + id} />
+      )}
       {tab === 2 && <History {...{ id, ja, go, open }} />}
       {tab === 3 && <JsonEditor {...{ ja, open, value }} />}
     </fieldset>

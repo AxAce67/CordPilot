@@ -65,14 +65,22 @@ export function createApplier(rest: REST, plan: Plan, opts: ApplyOptions) {
   const reorderRoles = async (order: RoleRef[]) => {
     const desired = order.map(roleId);
     let roles = await sortedRoles();
-    if (roles.map((r) => r.id).sort().join() !== [...desired].sort().join())
+    if (
+      roles
+        .map((r) => r.id)
+        .sort()
+        .join() !== [...desired].sort().join()
+    )
       throw new Error("ロールの構成が変わったため並び替えを中止しました");
     if (roles.some((r, i) => r.position !== roles.length - i)) {
       const lowest = roles.at(-1)!;
       await rest.patch(Routes.guildRoles(g), { reason, body: [{ id: lowest.id, position: lowest.position }] });
       roles = await sortedRoles();
     }
-    const window = changedWindow(desired, roles.map((r) => r.id));
+    const window = changedWindow(
+      desired,
+      roles.map((r) => r.id),
+    );
     if (!window) return;
     const tail = desired.slice(window[0]);
     await rest.patch(Routes.guildRoles(g), { reason, body: tail.map((id, i) => ({ id, position: tail.length - i })) });
@@ -83,8 +91,24 @@ export function createApplier(rest: REST, plan: Plan, opts: ApplyOptions) {
     await rest.post(Routes.channelMessages(dm.id), { body: { content } });
   };
 
-  return { rest, g, reason, opts, newRoles, newChannels, postedPanels, roleId, channelId, parentId, overwrites, reorderRoles, sendDm };
+  return {
+    rest,
+    g,
+    reason,
+    opts,
+    newRoles,
+    newChannels,
+    postedPanels,
+    roleId,
+    channelId,
+    parentId,
+    overwrites,
+    reorderRoles,
+    sendDm,
+  };
 }
 
 export type Applier = ReturnType<typeof createApplier> & { why: string | undefined };
-export type Handlers<K extends Step["op"]> = { [P in K]: (a: Applier, step: Step & { op: P }) => Promise<StepOutput | void> };
+export type Handlers<K extends Step["op"]> = {
+  [P in K]: (a: Applier, step: Step & { op: P }) => Promise<StepOutput | void>;
+};

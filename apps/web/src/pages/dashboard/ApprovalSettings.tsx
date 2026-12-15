@@ -99,7 +99,16 @@ export function ApprovalSettings({ mode, busy, save }: { mode: Mode; busy: boole
         {ORDER.map((key) => {
           const Icon = ICONS[key];
           return (
-            <button key={key} type="button" role="radio" aria-checked={mode === key} disabled={busy} className="mode-row" data-mode={key} onClick={() => pick(key)}>
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={mode === key}
+              disabled={busy}
+              className="mode-row"
+              data-mode={key}
+              onClick={() => pick(key)}
+            >
               <Icon size={17} className="shrink-0 text-muted" />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2 font-medium">

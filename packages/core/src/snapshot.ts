@@ -23,7 +23,7 @@ import { GUILD_API_KEYS } from "./guild-attrs";
 import { ALL_PERMISSIONS, has } from "./permissions";
 
 export interface Principal {
-  roleIds?:string[];
+  roleIds?: string[];
   userId: string;
   permissions: string;
   topRole: { id: string; position: number } | null;
@@ -135,7 +135,8 @@ export async function fetchAccessSnapshot(rest: REST, guildId: string, actorUser
     managed: r.managed,
     unicodeEmoji: r.unicode_emoji ?? null,
   }));
-  const principal = (userId: string, member: APIGuildMember) => computePrincipal(guild, snapRoles, userId, member.roles);
+  const principal = (userId: string, member: APIGuildMember) =>
+    computePrincipal(guild, snapRoles, userId, member.roles);
 
   return {
     guild: {
@@ -183,7 +184,13 @@ export async function fetchSnapshot(rest: REST, guildId: string, actorUserId?: s
 
   return {
     ...access,
-    emojis: emojis.map((e) => ({ id: e.id!, name: e.name!, roles: e.roles ?? [], animated: e.animated ?? false, managed: e.managed ?? false })),
+    emojis: emojis.map((e) => ({
+      id: e.id!,
+      name: e.name!,
+      roles: e.roles ?? [],
+      animated: e.animated ?? false,
+      managed: e.managed ?? false,
+    })),
     stickers: stickers.map((st) => ({ id: st.id, name: st.name, description: st.description ?? "", tags: st.tags })),
     automod,
     welcomeScreen,
@@ -213,7 +220,12 @@ function computePrincipal(guild: APIGuild, roles: SnapRole[], userId: string, me
     if (!top || compareRoles(role, top) > 0) top = role;
   }
   if (guild.owner_id === userId || has(perms, PermissionFlagsBits.Administrator)) perms = ALL_PERMISSIONS;
-  return { roleIds:memberRoleIds,userId, permissions: perms.toString(), topRole: top ? { id: top.id, position: top.position } : null };
+  return {
+    roleIds: memberRoleIds,
+    userId,
+    permissions: perms.toString(),
+    topRole: top ? { id: top.id, position: top.position } : null,
+  };
 }
 
 function toSnapChannel(c: APIGuildChannel<GuildChannelType>): SnapChannel {

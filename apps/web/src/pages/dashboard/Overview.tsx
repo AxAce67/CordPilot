@@ -12,7 +12,9 @@ function Features({ features, base, ja }: { features: Overview["features"]; base
     <section className="mt-8">
       <div className="section-title">
         <h2>{ja ? "機能" : "Features"}</h2>
-        <span className="text-[13px] text-muted">{ja ? `${items.length}個中${used}個を使用中` : `${used} of ${items.length} in use`}</span>
+        <span className="text-[13px] text-muted">
+          {ja ? `${items.length}個中${used}個を使用中` : `${used} of ${items.length} in use`}
+        </span>
       </div>
       <div className="features">
         {items.map(([key, name, en, Icon, about, aboutEn]) => {
@@ -28,7 +30,17 @@ function Features({ features, base, ja }: { features: Overview["features"]; base
                 <small>{ja ? about : aboutEn}</small>
               </span>
               <span className="status" data-tone={on ? "ok" : undefined}>
-                {typeof value === "number" && value ? (ja ? value + "件" : value) : on ? (ja ? "オン" : "On") : ja ? "未設定" : "Off"}
+                {typeof value === "number" && value
+                  ? ja
+                    ? value + "件"
+                    : value
+                  : on
+                    ? ja
+                      ? "オン"
+                      : "On"
+                    : ja
+                      ? "未設定"
+                      : "Off"}
               </span>
             </Link>
           );
@@ -38,7 +50,17 @@ function Features({ features, base, ja }: { features: Overview["features"]; base
   );
 }
 
-function GettingStarted({ features, base, ja, id }: { features: Overview["features"]; base: string; ja: boolean; id: string }) {
+function GettingStarted({
+  features,
+  base,
+  ja,
+  id,
+}: {
+  features: Overview["features"];
+  base: string;
+  ja: boolean;
+  id: string;
+}) {
   const key = "cordpilot:start-hidden:" + id;
   const [hidden, hide] = useState(() => localStorage.getItem(key) === "1");
   const done = startSteps.filter(([k]) => !!features[k]).length;
@@ -49,7 +71,11 @@ function GettingStarted({ features, base, ja, id }: { features: Overview["featur
       <div className="start-head">
         <div>
           <h2>{ja ? "はじめの設定" : "Getting started"}</h2>
-          <p>{ja ? `おすすめの順番です。${startSteps.length}個中${done}個が完了しています。` : `Recommended order. ${done} of ${startSteps.length} done.`}</p>
+          <p>
+            {ja
+              ? `おすすめの順番です。${startSteps.length}個中${done}個が完了しています。`
+              : `Recommended order. ${done} of ${startSteps.length} done.`}
+          </p>
         </div>
         <button
           type="button"
@@ -102,7 +128,11 @@ export function Summary({ data, base }: { data: Overview; base: string }) {
       {pending.length > 0 && (
         <section className="callout warn mb-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2>{ja ? `${pending.length}件の変更があなたの承認を待っています` : `${pending.length} change${pending.length > 1 ? "s" : ""} waiting for your approval`}</h2>
+            <h2>
+              {ja
+                ? `${pending.length}件の変更があなたの承認を待っています`
+                : `${pending.length} change${pending.length > 1 ? "s" : ""} waiting for your approval`}
+            </h2>
             <Link to={base + "/approvals"} className="inline-flex items-center gap-1.5 text-[13px] font-medium">
               {ja ? "承認画面へ" : "Review"}
               <ArrowRight size={14} />
@@ -167,16 +197,24 @@ function Trends({ stats, base, ja }: { stats: NonNullable<Overview["insights"]>;
           {days.length ? (
             <div className="mt-4 grid h-32 grid-cols-7 items-end gap-2">
               {days.map((d) => (
-                <div className="flex h-full flex-col items-center justify-end gap-1.5 text-[11px] tabular-nums" key={d.day}>
+                <div
+                  className="flex h-full flex-col items-center justify-end gap-1.5 text-[11px] tabular-nums"
+                  key={d.day}
+                >
                   <span className="text-muted">{d.size}</span>
-                  <div className="w-full max-w-7 rounded-sm bg-brand" style={{ height: Math.max(2, Math.round((d.size * 80) / max)) }} />
+                  <div
+                    className="w-full max-w-7 rounded-sm bg-brand"
+                    style={{ height: Math.max(2, Math.round((d.size * 80) / max)) }}
+                  />
                   <span className="text-muted">{d.day.slice(5).replace("-", "/")}</span>
                 </div>
               ))}
             </div>
           ) : (
             <p className="mt-4 text-sm leading-6 text-muted">
-              {ja ? "Botが1日1回メンバー数を記録します。最初の記録までお待ちください。" : "The bot records member counts once a day. The first one will appear here."}
+              {ja
+                ? "Botが1日1回メンバー数を記録します。最初の記録までお待ちください。"
+                : "The bot records member counts once a day. The first one will appear here."}
             </p>
           )}
         </div>

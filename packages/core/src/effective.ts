@@ -9,7 +9,8 @@ export interface Subject {
 
 function base(snap: AccessSnapshot, subject: Subject): { perms: bigint; admin: boolean } {
   let perms = 0n;
-  for (const r of snap.roles) if (r.id === snap.guild.id || subject.roleIds.includes(r.id)) perms |= BigInt(r.permissions);
+  for (const r of snap.roles)
+    if (r.id === snap.guild.id || subject.roleIds.includes(r.id)) perms |= BigInt(r.permissions);
   const admin = subject.userId === snap.guild.ownerId || has(perms, PermissionFlagsBits.Administrator);
   return { perms: admin ? ALL_PERMISSIONS : perms, admin };
 }
@@ -35,7 +36,11 @@ export function channelPermissions(snap: AccessSnapshot, subject: Subject, chann
   const member = subject.userId && channel.overwrites.find((o) => o.type === 1 && o.id === subject.userId);
   if (member) apply(BigInt(member.allow), BigInt(member.deny));
   if (!has(perms, PermissionFlagsBits.ViewChannel)) return 0n;
-  if (channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement || channel.type === ChannelType.GuildForum) {
+  if (
+    channel.type === ChannelType.GuildText ||
+    channel.type === ChannelType.GuildAnnouncement ||
+    channel.type === ChannelType.GuildForum
+  ) {
     if (!has(perms, PermissionFlagsBits.SendMessages))
       perms &= ~(
         PermissionFlagsBits.MentionEveryone |
@@ -44,7 +49,10 @@ export function channelPermissions(snap: AccessSnapshot, subject: Subject, chann
         PermissionFlagsBits.EmbedLinks
       );
   }
-  if ((channel.type === ChannelType.GuildVoice || channel.type === ChannelType.GuildStageVoice) && !has(perms, PermissionFlagsBits.Connect))
+  if (
+    (channel.type === ChannelType.GuildVoice || channel.type === ChannelType.GuildStageVoice) &&
+    !has(perms, PermissionFlagsBits.Connect)
+  )
     perms &= ~(
       PermissionFlagsBits.Speak |
       PermissionFlagsBits.Stream |
@@ -72,10 +80,14 @@ export const isAdministratorRole = (snap: AccessSnapshot, roleId: string) =>
 export function whoCan(snap: AccessSnapshot, channel: SnapChannel, flag: bigint): ChannelAccess {
   const roleName = new Map(snap.roles.map((r) => [r.id, r.name]));
   const everyone = has(channelPermissions(snap, { roleIds: [] }, channel), flag);
-  const granted = snap.roles.filter((r) => r.id !== snap.guild.id && has(channelPermissions(snap, { roleIds: [r.id] }, channel), flag));
+  const granted = snap.roles.filter(
+    (r) => r.id !== snap.guild.id && has(channelPermissions(snap, { roleIds: [r.id] }, channel), flag),
+  );
   const roles = granted.filter((r) => !isAdministratorRole(snap, r.id)).map((r) => r.name);
   const administratorRoles = granted.filter((r) => isAdministratorRole(snap, r.id)).map((r) => r.name);
-  const members = channel.overwrites.filter((o) => o.type === 1 && has(BigInt(o.allow), flag)).map((o) => `member:${o.id}`);
+  const members = channel.overwrites
+    .filter((o) => o.type === 1 && has(BigInt(o.allow), flag))
+    .map((o) => `member:${o.id}`);
   const deniedRoles = channel.overwrites
     .filter((o) => o.type === 0 && o.id !== snap.guild.id && has(BigInt(o.deny), flag))
     .map((o) => roleName.get(o.id) ?? o.id);
@@ -86,12 +98,15 @@ export function whoCan(snap: AccessSnapshot, channel: SnapChannel, flag: bigint)
     administratorRoles: everyone ? [] : administratorRoles,
     members,
     ...(deniedRoles.length
-      ? { note: `次のロールは上書きで拒否されていますが、許可する別のロールを持っていれば使えます: ${deniedRoles.join(", ")}` }
+      ? {
+          note: `次のロールは上書きで拒否されていますが、許可する別のロールを持っていれば使えます: ${deniedRoles.join(", ")}`,
+        }
       : {}),
   };
 }
 
-export const describePermissions = (bits: bigint) => (bits === ALL_PERMISSIONS ? ["Administrator（全権限）"] : fromBits(bits));
+export const describePermissions = (bits: bigint) =>
+  bits === ALL_PERMISSIONS ? ["Administrator（全権限）"] : fromBits(bits);
 
 export function canUseChannel(snap: AccessSnapshot, id: string, flags = 0n) {
   const channel = snap.channels.find((ch) => ch.id === id);

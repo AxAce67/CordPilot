@@ -19,8 +19,15 @@ export function planExpressions(
     const problem = checkMediaUrl(image);
     if (problem) ctx.error(`${label}: ${problem}`);
   };
-  const byIdOrName = <T extends { id: string; name: string }>(list: T[], spec: { id?: string; name: string }, label: string) => {
-    const found = ctx.unique(list.filter((x) => (spec.id ? x.id === spec.id : x.name === spec.name)), label);
+  const byIdOrName = <T extends { id: string; name: string }>(
+    list: T[],
+    spec: { id?: string; name: string },
+    label: string,
+  ) => {
+    const found = ctx.unique(
+      list.filter((x) => (spec.id ? x.id === spec.id : x.name === spec.name)),
+      label,
+    );
     if (spec.id && found === undefined) ctx.error(`${label}（ID ${spec.id}）が見つかりません`);
     return found;
   };
@@ -51,7 +58,13 @@ export function planExpressions(
       roles.every((r) => r.kind === "role") &&
       [...roles.map((r) => (r as { id: string }).id)].sort().join() === [...existing.roles].sort().join();
     if (Object.keys(body).length || (roles && !sameRoles))
-      steps.push({ op: "update_emoji", emojiId: existing.id, name: existing.name, body, ...(roles && !sameRoles ? { roles } : {}) });
+      steps.push({
+        op: "update_emoji",
+        emojiId: existing.id,
+        name: existing.name,
+        body,
+        ...(roles && !sameRoles ? { roles } : {}),
+      });
   }
 
   for (const st of stickers) {
@@ -65,7 +78,8 @@ export function planExpressions(
       continue;
     }
     const body = Object.fromEntries(Object.entries(want).filter(([k, v]) => existing[k as keyof typeof want] !== v));
-    if (Object.keys(body).length) steps.push({ op: "update_sticker", stickerId: existing.id, name: existing.name, body });
+    if (Object.keys(body).length)
+      steps.push({ op: "update_sticker", stickerId: existing.id, name: existing.name, body });
   }
 
   for (const snd of sounds) {
@@ -74,7 +88,13 @@ export function planExpressions(
     if (existing === null || (snd.id && !existing)) continue;
     if (!existing) {
       needImage(snd.sound, label, "sound");
-      steps.push({ op: "create_sound", name: snd.name, sound: snd.sound ?? "", volume: snd.volume ?? 1, emoji: snd.emoji ?? null });
+      steps.push({
+        op: "create_sound",
+        name: snd.name,
+        sound: snd.sound ?? "",
+        volume: snd.volume ?? 1,
+        emoji: snd.emoji ?? null,
+      });
       continue;
     }
     const body: ApiBody = {};
@@ -85,22 +105,35 @@ export function planExpressions(
   }
 
   for (const ref of del.soundboard) {
-    const snd = ctx.unique(snap.sounds.filter((x) => x.id === ref || x.name === ref), `削除対象のサウンド「${ref}」`);
+    const snd = ctx.unique(
+      snap.sounds.filter((x) => x.id === ref || x.name === ref),
+      `削除対象のサウンド「${ref}」`,
+    );
     if (snd === undefined) ctx.warn(`削除対象のサウンド「${ref}」が見つからないためスキップします`);
     else if (snd) steps.push({ op: "delete_sound", soundId: snd.id, name: snd.name });
   }
 
   for (const ref of del.emojis) {
-    const e = ctx.unique(snap.emojis.filter((x) => x.id === ref || x.name === ref), `削除対象の絵文字「${ref}」`);
+    const e = ctx.unique(
+      snap.emojis.filter((x) => x.id === ref || x.name === ref),
+      `削除対象の絵文字「${ref}」`,
+    );
     if (e === undefined) ctx.warn(`削除対象の絵文字「${ref}」が見つからないためスキップします`);
     else if (e) steps.push({ op: "delete_emoji", emojiId: e.id, name: e.name });
   }
   for (const ref of del.stickers) {
-    const st = ctx.unique(snap.stickers.filter((x) => x.id === ref || x.name === ref), `削除対象のスタンプ「${ref}」`);
+    const st = ctx.unique(
+      snap.stickers.filter((x) => x.id === ref || x.name === ref),
+      `削除対象のスタンプ「${ref}」`,
+    );
     if (st === undefined) ctx.warn(`削除対象のスタンプ「${ref}」が見つからないためスキップします`);
     else if (st) steps.push({ op: "delete_sticker", stickerId: st.id, name: st.name });
   }
 
-  if (steps.length) ctx.requirePermission(PermissionFlagsBits.ManageGuildExpressions, "絵文字・スタンプの管理 (ManageGuildExpressions)");
+  if (steps.length)
+    ctx.requirePermission(
+      PermissionFlagsBits.ManageGuildExpressions,
+      "絵文字・スタンプの管理 (ManageGuildExpressions)",
+    );
   return steps;
 }

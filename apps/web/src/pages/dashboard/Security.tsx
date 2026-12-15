@@ -58,7 +58,14 @@ function NumberField({ ja, v, patch, field }: Editor & { field: Field }) {
   return (
     <label>
       {ja ? j : e}
-      <input type="number" required min={min} max={max} value={v[field] || ""} onChange={(e) => patch({ [field]: Number(e.target.value) })} />
+      <input
+        type="number"
+        required
+        min={min}
+        max={max}
+        value={v[field] || ""}
+        onChange={(e) => patch({ [field]: Number(e.target.value) })}
+      />
     </label>
   );
 }
@@ -73,13 +80,31 @@ const notes: Record<Rule, [string, string]> = {
     "Treats anyone posting in a decoy channel as spam.",
   ],
   spam: ["短時間の連続投稿や、同じ本文の繰り返しを検知します。", "Detects bursts and repeated messages."],
-  mentions: ["1つの投稿で多くの人に通知する投稿を検知します。@everyone と @here は人数に関係なく対象です。", "Detects mass pings, including @everyone and @here."],
-  invite: ["Discordの招待リンクを含む投稿を検知します。このサーバーの招待も対象です。", "Detects Discord invite links, including this server's."],
-  phishing: ["指定したドメインとそのサブドメインへのリンクを検知します。", "Detects links to listed domains and their subdomains."],
-  raid: ["短時間に大勢が参加したとき、しきい値を超えた後の参加者を対象にします。", "Applies to newcomers once a join spike passes the threshold."],
+  mentions: [
+    "1つの投稿で多くの人に通知する投稿を検知します。@everyone と @here は人数に関係なく対象です。",
+    "Detects mass pings, including @everyone and @here.",
+  ],
+  invite: [
+    "Discordの招待リンクを含む投稿を検知します。このサーバーの招待も対象です。",
+    "Detects Discord invite links, including this server's.",
+  ],
+  phishing: [
+    "指定したドメインとそのサブドメインへのリンクを検知します。",
+    "Detects links to listed domains and their subdomains.",
+  ],
+  raid: [
+    "短時間に大勢が参加したとき、しきい値を超えた後の参加者を対象にします。",
+    "Applies to newcomers once a join spike passes the threshold.",
+  ],
   young: ["作成されて間もないアカウントの参加を検知します。", "Detects newly created accounts joining."],
-  bots: ["Botが追加されたときに検知します。許可するBotは「通知・除外」でIDを除外してください。", "Detects added bots. Exclude allowed bot IDs in Alerts & exclusions."],
-  nuke: ["チャンネル削除やBANなどの管理操作が、同じ人から短時間に続いたときに検知します。", "Detects bursts of destructive admin actions by one actor."],
+  bots: [
+    "Botが追加されたときに検知します。許可するBotは「通知・除外」でIDを除外してください。",
+    "Detects added bots. Exclude allowed bot IDs in Alerts & exclusions.",
+  ],
+  nuke: [
+    "チャンネル削除やBANなどの管理操作が、同じ人から短時間に続いたときに検知します。",
+    "Detects bursts of destructive admin actions by one actor.",
+  ],
 };
 function Rules(props: Editor) {
   const { ja, v, patch } = props;
@@ -136,7 +161,11 @@ function Rules(props: Editor) {
                         </label>
                         {v.honeypot !== "monitor" && (
                           <label className="check">
-                            <input type="checkbox" checked={v.clean} onChange={(e) => patch({ clean: e.target.checked })} />
+                            <input
+                              type="checkbox"
+                              checked={v.clean}
+                              onChange={(e) => patch({ clean: e.target.checked })}
+                            />
                             {ja
                               ? "直近" + v.seconds + "秒の同じ人の投稿も最大10件削除"
                               : "Also delete up to 10 previous posts in the last " + v.seconds + "s"}
@@ -145,7 +174,12 @@ function Rules(props: Editor) {
                       </>
                     )}
                     {k === "phishing" && (
-                      <ListInput ja={ja} value={v.domains} label={ja ? "ドメイン" : "Domains"} change={(domains) => patch({ domains })} />
+                      <ListInput
+                        ja={ja}
+                        value={v.domains}
+                        label={ja ? "ドメイン" : "Domains"}
+                        change={(domains) => patch({ domains })}
+                      />
                     )}
                     {limits[k] && (
                       <div className="grid gap-3 sm:grid-cols-3">
@@ -164,7 +198,17 @@ function Rules(props: Editor) {
     </div>
   );
 }
-function ListInput({ label, value, change, ja }: { label: string; value: string[]; change: (a: string[]) => void; ja: boolean }) {
+function ListInput({
+  label,
+  value,
+  change,
+  ja,
+}: {
+  label: string;
+  value: string[];
+  change: (a: string[]) => void;
+  ja: boolean;
+}) {
   return (
     <label>
       {label}
@@ -182,38 +226,61 @@ function Settings(props: Editor) {
   return (
     <div className="stack">
       <Group title={ja ? "通知と隔離" : "Alerts & isolation"}>
-      <label>
-        {ja ? "運営への通知先" : "Staff alerts"}
-        <small className="text-muted">{ja ? "検知したときに知らせるチャンネルです。運営だけが見られるチャンネルを選んでください。" : "Where detections are reported. Choose a staff-only channel."}</small>
-        <ChannelPicker
-          data={data}
-          ja={ja}
-          value={v.log ?? ""}
-          change={(log) => patch({ log: log || undefined })}
-          empty={ja ? "履歴のみ" : "History only"}
-        />
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={v.dm} onChange={(e) => patch({ dm: e.target.checked })} />
-        {ja ? "対応時に本人へDMを送る" : "DM affected users"}
-      </label>
-      <NumberField {...props} field="minutes" />
+        <label>
+          {ja ? "運営への通知先" : "Staff alerts"}
+          <small className="text-muted">
+            {ja
+              ? "検知したときに知らせるチャンネルです。運営だけが見られるチャンネルを選んでください。"
+              : "Where detections are reported. Choose a staff-only channel."}
+          </small>
+          <ChannelPicker
+            data={data}
+            ja={ja}
+            value={v.log ?? ""}
+            change={(log) => patch({ log: log || undefined })}
+            empty={ja ? "履歴のみ" : "History only"}
+          />
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={v.dm} onChange={(e) => patch({ dm: e.target.checked })} />
+          {ja ? "対応時に本人へDMを送る" : "DM affected users"}
+        </label>
+        <NumberField {...props} field="minutes" />
       </Group>
-      <Group title={ja ? "除外設定" : "Exclusions"} description={ja ? "ここで選んだ人・ロール・チャンネルは、どのルールでも検知されません。" : "These are never checked by any rule."}>
-      <div className="grid w-full gap-2">
-        <h3 className="font-medium">{ja ? "メンバー・Bot" : "Members & bots"}</h3>
-        <MemberList id={props.id} ja={ja} value={v.users} label={ja ? "除外するメンバー・Bot" : "Excluded members & bots"} change={(users) => patch({ users })} />
-      </div>
-      {(["roles", "channels"] as const).map((k) => (
-        <div key={k}>
-          <h3 className="mb-2 font-medium">{k === "roles" ? (ja ? "ロール" : "Roles") : ja ? "チャンネル" : "Channels"}</h3>
-          <Checklist
-            items={k === "roles" ? data.roles.flatMap((r) => (r.id && r.id !== props.id ? [{ id: r.id, name: r.name }] : [])) : channels}
-            selected={v[k]}
-            change={(ids) => patch({ [k]: ids })}
+      <Group
+        title={ja ? "除外設定" : "Exclusions"}
+        description={
+          ja
+            ? "ここで選んだ人・ロール・チャンネルは、どのルールでも検知されません。"
+            : "These are never checked by any rule."
+        }
+      >
+        <div className="grid w-full gap-2">
+          <h3 className="font-medium">{ja ? "メンバー・Bot" : "Members & bots"}</h3>
+          <MemberList
+            id={props.id}
+            ja={ja}
+            value={v.users}
+            label={ja ? "除外するメンバー・Bot" : "Excluded members & bots"}
+            change={(users) => patch({ users })}
           />
         </div>
-      ))}
+        {(["roles", "channels"] as const).map((k) => (
+          <div key={k}>
+            <h3 className="mb-2 font-medium">
+              {k === "roles" ? (ja ? "ロール" : "Roles") : ja ? "チャンネル" : "Channels"}
+            </h3>
+            <Checklist
+              items={
+                k === "roles"
+                  ? data.roles.flatMap((r) => (r.id && r.id !== props.id ? [{ id: r.id, name: r.name }] : []))
+                  : channels
+              }
+              selected={v[k]}
+              change={(ids) => patch({ [k]: ids })}
+            />
+          </div>
+        ))}
       </Group>
     </div>
   );
@@ -271,7 +338,14 @@ export function outcomeText(outcome: string, ja: boolean) {
   if (!ja) return outcome;
   return outcome
     .split(", ")
-    .map((a) => outcomeLabels[a] ?? a.split(" ").map((t) => outcomeLabels[t] ?? t).join(" "))
+    .map(
+      (a) =>
+        outcomeLabels[a] ??
+        a
+          .split(" ")
+          .map((t) => outcomeLabels[t] ?? t)
+          .join(" "),
+    )
     .join("、");
 }
 function History({
@@ -329,7 +403,9 @@ function History({
                   if (
                     await ask({
                       title: ja ? "隔離を解除する変更案を作りますか？" : "Prepare timeout removal?",
-                      body: ja ? "この検知の後に別の理由で設定されたタイムアウトも一緒に解除されます。" : "Timeouts set later for other reasons are removed too.",
+                      body: ja
+                        ? "この検知の後に別の理由で設定されたタイムアウトも一緒に解除されます。"
+                        : "Timeouts set later for other reasons are removed too.",
                       action: ja ? "変更案を作る" : "Prepare",
                     })
                   )
@@ -383,7 +459,9 @@ export default function Security(props: Props) {
   if (error)
     return (
       <p role="alert">
-        {ja ? "設定を取得できません。管理者権限を確認してください。" : "Could not load settings. Check administrator permissions."}
+        {ja
+          ? "設定を取得できません。管理者権限を確認してください。"
+          : "Could not load settings. Check administrator permissions."}
       </p>
     );
   if (!info || !v) return <Pending />;
@@ -392,22 +470,35 @@ export default function Security(props: Props) {
   );
   const patch = (delta: Partial<Policy>) => edit((old) => ({ ...old!, ...delta }));
   const editor = { ...props, v, patch, channels };
-  const tabs = ja ? ["保護ルール", "通知・除外", "検知履歴", "ロックダウン"] : ["Rules", "Alerts & exclusions", "History", "Lockdown"];
+  const tabs = ja
+    ? ["保護ルール", "通知・除外", "検知履歴", "ロックダウン"]
+    : ["Rules", "Alerts & exclusions", "History", "Lockdown"];
   const parsed = policy.safeParse(v);
   const dirty = JSON.stringify(v) !== JSON.stringify(info.config);
   const field = parsed.error?.issues[0]?.path[0] as keyof Policy | undefined;
-  const fieldName = field && (field in ruleNames ? ruleNames[field as Rule] : field in fields ? fields[field as Field] : undefined);
+  const fieldName =
+    field && (field in ruleNames ? ruleNames[field as Rule] : field in fields ? fields[field as Field] : undefined);
   const problem = parsed.success
     ? undefined
     : (ja ? "入力を確認してください" : "Check input") + (fieldName ? ": " + fieldName[ja ? 0 : 1] : "");
   const warnings = [
     ...(info.intents && !info.intents.messageContent
-      ? [ja ? "Message Content Intent がオフのため、投稿の本文を検査できません。" : "Message Content Intent is off, so message text can't be checked."]
+      ? [
+          ja
+            ? "Message Content Intent がオフのため、投稿の本文を検査できません。"
+            : "Message Content Intent is off, so message text can't be checked.",
+        ]
       : []),
     ...(info.intents && !info.intents.members
-      ? [ja ? "Server Members Intent がオフのため、参加を検知できません。" : "Server Members Intent is off, so joins can't be detected."]
+      ? [
+          ja
+            ? "Server Members Intent がオフのため、参加を検知できません。"
+            : "Server Members Intent is off, so joins can't be detected.",
+        ]
       : []),
-    ...(info.missing.length ? [(ja ? "Botに次の権限がありません: " : "Bot is missing: ") + info.missing.join(", ")] : []),
+    ...(info.missing.length
+      ? [(ja ? "Botに次の権限がありません: " : "Bot is missing: ") + info.missing.join(", ")]
+      : []),
   ];
   return (
     <div className="tabbed">
@@ -448,17 +539,29 @@ export default function Security(props: Props) {
             <dl className="space-y-2">
               <div>
                 <dt className="text-text font-medium">{ja ? "監視のみ" : "Monitor"}</dt>
-                <dd>{ja ? "検知を記録して通知先に知らせます。投稿の削除や制限はしません。" : "Records and alerts without deleting or restricting."}</dd>
+                <dd>
+                  {ja
+                    ? "検知を記録して通知先に知らせます。投稿の削除や制限はしません。"
+                    : "Records and alerts without deleting or restricting."}
+                </dd>
               </div>
               <div>
                 <dt className="text-text font-medium">{ja ? "投稿を削除・一時隔離" : "Delete / Timeout"}</dt>
-                <dd>{ja ? "対象の投稿を削除します。一時隔離はタイムアウトを使います。" : "Deletes the message. Timeout isolates the member."}</dd>
+                <dd>
+                  {ja
+                    ? "対象の投稿を削除します。一時隔離はタイムアウトを使います。"
+                    : "Deletes the message. Timeout isolates the member."}
+                </dd>
               </div>
             </dl>
             <details>
-              <summary className="cursor-pointer text-text">{ja ? "管理者ロール" : "Administrator roles"} ({info.admins.length})</summary>
+              <summary className="cursor-pointer text-text">
+                {ja ? "管理者ロール" : "Administrator roles"} ({info.admins.length})
+              </summary>
               <p className="mt-2">{info.admins.join(", ") || "—"}</p>
-              <p className="mt-2 text-xs">{ja ? "管理者はどのルールでも検知されません。" : "Administrators are never checked."}</p>
+              <p className="mt-2 text-xs">
+                {ja ? "管理者はどのルールでも検知されません。" : "Administrators are never checked."}
+              </p>
             </details>
           </aside>
         </div>

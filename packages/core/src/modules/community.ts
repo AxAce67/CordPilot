@@ -3,7 +3,7 @@ import { PermissionFlagsBits as P, Routes, type APIGuildMember } from "discord-a
 import { z } from "zod";
 import { readAccess, type Actor, type Ctx } from "../access";
 import { exportStructure } from "../spec-export";
-import { DANGEROUS_PERMISSIONS,has, ALL_PERMISSIONS, fromBits, toBits } from "../permissions";
+import { DANGEROUS_PERMISSIONS, has, ALL_PERMISSIONS, fromBits, toBits } from "../permissions";
 import { PlanContext } from "../plan/context";
 import type { Plan, Step } from "../plan/types";
 import { describeChanges } from "../plan/describe";
@@ -66,7 +66,11 @@ export const CommunitySchema = z.object({
 });
 type Input = z.infer<typeof CommunitySchema>;
 type Panel = Input["panels"][number] & { messageId?: string };
-type Stored = Omit<Input, "panels"> & { enabled: true; verification?: z.infer<typeof gate> & { messageId?: string }; panels: Panel[] };
+type Stored = Omit<Input, "panels"> & {
+  enabled: true;
+  verification?: z.infer<typeof gate> & { messageId?: string };
+  panels: Panel[];
+};
 
 export async function readCommunity(ctx: Ctx, guild: string) {
   return (await getModuleConfig(ctx, guild, "community")) as Stored | null;
@@ -110,14 +114,25 @@ export async function management(ctx: Ctx, actor: Actor, guild: string) {
   const overrides = Object.fromEntries(
     snap.channels.map((c) => [
       c.id,
-      c.overwrites.filter((o) => o.type === 0).map((o) => ({ role: o.id, allow: fromBits(o.allow), deny: fromBits(o.deny) })),
+      c.overwrites
+        .filter((o) => o.type === 0)
+        .map((o) => ({ role: o.id, allow: fromBits(o.allow), deny: fromBits(o.deny) })),
     ]),
   );
   return {
-    everyone:Object.fromEntries(snap.channels.map(c=>{
-      const bits=channelPermissions(snap,{roleIds:[]},c)
-      return [c.id,!has(bits,P.ViewChannel)?"private":!has(bits,c.type===2||c.type===13?P.Connect:P.SendMessages)?"restricted":"open"]
-    })),
+    everyone: Object.fromEntries(
+      snap.channels.map((c) => {
+        const bits = channelPermissions(snap, { roleIds: [] }, c);
+        return [
+          c.id,
+          !has(bits, P.ViewChannel)
+            ? "private"
+            : !has(bits, c.type === 2 || c.type === 13 ? P.Connect : P.SendMessages)
+              ? "restricted"
+              : "open",
+        ];
+      }),
+    ),
     webReady: turnstileReady(),
     roles,
     categories,
@@ -126,7 +141,7 @@ export async function management(ctx: Ctx, actor: Actor, guild: string) {
     canReadAutoMod: rules !== null,
     overrides,
     permissions: fromBits(ALL_PERMISSIONS),
-    dangerous:fromBits(DANGEROUS_PERMISSIONS),
+    dangerous: fromBits(DANGEROUS_PERMISSIONS),
     assignable: roles.filter((r) => !staff.has(r.id!) && canAssign(plan, r.id!)).map((r) => r.id!),
     community: CommunitySchema.parse(community ?? { panels: [] }),
   };
@@ -143,7 +158,10 @@ function gateSteps(ctx: PlanContext<Snapshot>, next: Stored | null, current: Sto
   if (!v) return;
   if (requiresWeb(v) && !turnstileReady()) ctx.error("Turnstile keys are required / Turnstile の設定が必要です");
   const reserved = [v.verified, v.pending].filter(Boolean);
-  if (new Set(reserved).size !== reserved.length || [next.joinRole, ...(next.panels[0]?.roleIds ?? [])].some((r) => r && reserved.includes(r)))
+  if (
+    new Set(reserved).size !== reserved.length ||
+    [next.joinRole, ...(next.panels[0]?.roleIds ?? [])].some((r) => r && reserved.includes(r))
+  )
     ctx.error("認証専用のロールを選択してください / Reserve distinct verification roles");
   const body = {
     embeds: [
@@ -160,11 +178,15 @@ function gateSteps(ctx: PlanContext<Snapshot>, next: Stored | null, current: Sto
   const base = { panelKey: "verify", channelId: v.channelId, body };
   if (old?.messageId && old.channelId === v.channelId) {
     v.messageId = old.messageId;
-    if (stableStringify(old) !== stableStringify(v)) steps.push({ ...base, op: "update_panel", messageId: old.messageId });
+    if (stableStringify(old) !== stableStringify(v))
+      steps.push({ ...base, op: "update_panel", messageId: old.messageId });
   } else steps.push({ ...base, op: "post_panel" });
 }
 function panelBody(panel: Panel, snap: Snapshot) {
-  const options = panel.roleIds.map((value) => ({ value, label: snap.roles.find((r) => r.id === value)?.name ?? value }));
+  const options = panel.roleIds.map((value) => ({
+    value,
+    label: snap.roles.find((r) => r.id === value)?.name ?? value,
+  }));
   const components =
     panel.style === "select"
       ? [{ type: 3, custom_id: "cp-role:select", options }]
@@ -195,7 +217,12 @@ export function communityPlan(snap: Snapshot, raw: unknown, current: Stored | nu
     const c = snap.channels.find((c) => c.id === item.channelId && c.type === 0);
     if (!c) ctx.error("テキストチャンネルを指定してください");
     else if (gate && item === gate) {
-      if (!has(channelPermissions(snap, { roleIds: gate.pending ? [gate.pending] : [] }, c), P.ViewChannel | P.ReadMessageHistory))
+      if (
+        !has(
+          channelPermissions(snap, { roleIds: gate.pending ? [gate.pending] : [] }, c),
+          P.ViewChannel | P.ReadMessageHistory,
+        )
+      )
         ctx.error("未認証メンバーが認証パネルを読めません / Check unverified channel access");
       if (
         !has(
@@ -213,7 +240,8 @@ export function communityPlan(snap: Snapshot, raw: unknown, current: Stored | nu
     const base = { panelKey: panel.key, channelId: panel.channelId, body: panelBody(panel, snap) };
     if (old?.messageId && old.channelId === panel.channelId) {
       panel.messageId = old.messageId;
-      if (stableStringify(panel) !== stableStringify(old)) steps.push({ ...base, op: "update_panel", messageId: old.messageId });
+      if (stableStringify(panel) !== stableStringify(old))
+        steps.push({ ...base, op: "update_panel", messageId: old.messageId });
     } else steps.push({ ...base, op: "post_panel" });
   }
   if (stableStringify(next) !== stableStringify(current)) {
@@ -230,7 +258,8 @@ export async function changeCommunityRole(ctx: Ctx, guild: string, user: string,
 }
 export async function assignRole(ctx: Ctx, guild: string, user: string, role: string, toggle = false) {
   const snap = await fetchAccessSnapshot(ctx.rest, guild);
-  if ((await staffRoles(ctx, guild)).has(role) || !canAssign(new PlanContext(snap), role)) throw new Error("Role not available");
+  if ((await staffRoles(ctx, guild)).has(role) || !canAssign(new PlanContext(snap), role))
+    throw new Error("Role not available");
   const path = Routes.guildMemberRole(guild, user, role);
   if (toggle && ((await ctx.rest.get(Routes.guildMember(guild, user))) as APIGuildMember).roles.includes(role)) {
     await ctx.rest.delete(path);

@@ -10,7 +10,9 @@ export function NotFound() {
       <div className="mx-auto max-w-md px-4 py-32 text-center">
         <p className="text-sm font-semibold text-brand">404</p>
         <h1 className="mt-2 text-2xl font-bold">{t("notFound.title")}</h1>
-        <Link to="/" className={`${buttonClass("secondary")} mt-8`}>{t("notFound.back")}</Link>
+        <Link to="/" className={`${buttonClass("secondary")} mt-8`}>
+          {t("notFound.back")}
+        </Link>
       </div>
     </Page>
   );

@@ -19,7 +19,8 @@ export function planWidget(ctx: PlanContext, spec: GuildSpec | undefined, create
   if (w.channel !== undefined) {
     const ref = w.channel === null ? null : resolveChannel(ctx, w.channel, undefined, created, "ウィジェットの招待先");
     const current = widget.channelId;
-    if (ref === null ? current !== null : ref && !(ref.kind === "existing" && ref.id === current)) step.channel = ref ?? null;
+    if (ref === null ? current !== null : ref && !(ref.kind === "existing" && ref.id === current))
+      step.channel = ref ?? null;
   }
   if (step.enabled === undefined && step.channel === undefined) return undefined;
   ctx.requirePermission(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");

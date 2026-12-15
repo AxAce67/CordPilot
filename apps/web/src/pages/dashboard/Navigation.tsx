@@ -11,7 +11,11 @@ import { prepareEditor } from "./Management";
 import { isEditor, navGroups, sections } from "./sections";
 export function ServerIcon({ guild }: { guild: Guild }) {
   return guild.icon ? (
-    <img className="server-letter" alt="" src={"https://cdn.discordapp.com/icons/" + guild.id + "/" + guild.icon + ".png?size=64"} />
+    <img
+      className="server-letter"
+      alt=""
+      src={"https://cdn.discordapp.com/icons/" + guild.id + "/" + guild.icon + ".png?size=64"}
+    />
   ) : (
     <span className="server-letter">{Array.from(guild.name)[0]}</span>
   );
@@ -24,7 +28,9 @@ function SearchPanel({ id, close }: { id: string; close: () => void }) {
   const base = "/dashboard/" + id;
   const pages = sections.filter(([key, j, e]) => match([key, j, e].join(" ")));
   const channels = data
-    ? channelGroups(data).flatMap((g) => g.channels.filter((c) => match(g.name + " #" + c.name)).map((c) => ({ ...c, parent: g.name })))
+    ? channelGroups(data).flatMap((g) =>
+        g.channels.filter((c) => match(g.name + " #" + c.name)).map((c) => ({ ...c, parent: g.name })),
+      )
     : [];
   return (
     <Dialog title={ja ? "クイック検索" : "Quick search"} close={close}>
@@ -97,7 +103,17 @@ function scrollHint(nav: HTMLElement | null) {
     nav.removeEventListener("scroll", update);
   };
 }
-function GuildNav({ guild, active, pending, close }: { guild: Guild; active?: string; pending?: number; close: () => void }) {
+function GuildNav({
+  guild,
+  active,
+  pending,
+  close,
+}: {
+  guild: Guild;
+  active?: string;
+  pending?: number;
+  close: () => void;
+}) {
   const ja = useI18n().lang === "ja";
   const reads = useGuildReads();
   const timer = useRef<number | undefined>(undefined);
@@ -162,7 +178,19 @@ function ServerNav({ close }: { close: () => void }) {
   );
 }
 
-export function Sidebar({ guild, active, pending, me, logout }: { guild?: Guild; active?: string; pending?: number; me?: Me; logout: () => void }) {
+export function Sidebar({
+  guild,
+  active,
+  pending,
+  me,
+  logout,
+}: {
+  guild?: Guild;
+  active?: string;
+  pending?: number;
+  me?: Me;
+  logout: () => void;
+}) {
   const { lang, t } = useI18n();
   const ja = lang === "ja";
   const [modal, set] = useState<"search" | "nav" | "servers">();

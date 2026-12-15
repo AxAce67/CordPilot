@@ -6,7 +6,15 @@ import { operations } from "@cordpilot/db";
 import { and, eq } from "drizzle-orm";
 import { AccessDenied, loadSnapshot, type Actor, type Ctx } from "../access";
 import { applyPlan } from "../apply";
-import { lockGuild, approverOf, markAwaiting, needsApproval, readApprovalMode, sendApprovalRequest, storeApprovalMode } from "../approval";
+import {
+  lockGuild,
+  approverOf,
+  markAwaiting,
+  needsApproval,
+  readApprovalMode,
+  sendApprovalRequest,
+  storeApprovalMode,
+} from "../approval";
 import { formatPlan } from "../format";
 import { publish } from "../messages/deliver";
 import { assign } from "../modules/assignment";
@@ -34,8 +42,10 @@ export async function discardOperation(ctx: Ctx, actor: Actor, ref: OperationRef
 
 export async function startApply(ctx: Ctx, actor: Actor, ref: OperationRef): Promise<StartOutcome> {
   const op = await ownedOperation(ctx, actor, ref);
-  if (op.status === "awaiting_approval") return { status: "rejected", reason: "DMで承認待ちです。Discordで承認してください" };
-  if (op.status !== "planned") return { status: "rejected", reason: `この操作は適用できる状態ではありません (status: ${op.status})` };
+  if (op.status === "awaiting_approval")
+    return { status: "rejected", reason: "DMで承認待ちです。Discordで承認してください" };
+  if (op.status !== "planned")
+    return { status: "rejected", reason: `この操作は適用できる状態ではありません (status: ${op.status})` };
   return execute(ctx, actor, op);
 }
 
@@ -45,7 +55,8 @@ async function execute(ctx: Ctx, actor: Actor, op: Operation): Promise<StartOutc
     if (!(await lockGuild(scoped, op.guildId)))
       return { status: "rejected" as const, reason: "このサーバーで別の操作を確認中です。再実行してください" };
     const current = await ownedOperation(scoped, actor, op.id);
-    if (current.status !== op.status) return { status: "rejected" as const, reason: "この操作はすでに処理されています" };
+    if (current.status !== op.status)
+      return { status: "rejected" as const, reason: "この操作はすでに処理されています" };
     return prepare(scoped, actor, current);
   });
   if (result.status !== "started") return result;
@@ -58,13 +69,16 @@ async function prepare(
   ctx: Ctx,
   actor: Actor,
   op: Operation,
-): Promise<Exclude<StartOutcome, { status: "started" }> | { status: "started"; total: number; preview: string; plan: Plan }> {
+): Promise<
+  Exclude<StartOutcome, { status: "started" }> | { status: "started"; total: number; preview: string; plan: Plan }
+> {
   await failStaleApplies(ctx, op.guildId);
   const busy = await ctx.db.query.operations.findFirst({
     columns: { id: true },
     where: and(eq(operations.guildId, op.guildId), eq(operations.status, "applying")),
   });
-  if (busy) return { status: "rejected", reason: "このサーバーでは別の操作を適用中です。終わってから再実行してください" };
+  if (busy)
+    return { status: "rejected", reason: "このサーバーでは別の操作を適用中です。終わってから再実行してください" };
 
   const snap = await loadSnapshot(ctx, actor, op.guildId);
   const built = await planners[op.kind]!.build(ctx, actor, snap, op.input);
@@ -76,7 +90,11 @@ async function prepare(
       .update(operations)
       .set({ status: "superseded" })
       .where(and(eq(operations.id, op.id), eq(operations.status, op.status)));
-    return { status: "rejected", reason: "プレビュー後にサーバーの状態が変わったため中止しました。もう一度planしてください", preview };
+    return {
+      status: "rejected",
+      reason: "プレビュー後にサーバーの状態が変わったため中止しました。もう一度planしてください",
+      preview,
+    };
   }
   if (hasErrors(fresh)) return { status: "rejected", reason: "エラーがあるため適用できません", preview };
 
@@ -120,7 +138,8 @@ async function requestApproval(
   if (!approverId)
     return {
       status: "rejected",
-      reason: "承認者が設定されていません。ローカル版では .env の APPROVER_USER_ID に自分のDiscordユーザーIDを設定してください",
+      reason:
+        "承認者が設定されていません。ローカル版では .env の APPROVER_USER_ID に自分のDiscordユーザーIDを設定してください",
       preview,
     };
   const approval = await sendApprovalRequest(ctx, { operationId, approverId, guildName, preview }).catch(() => null);
@@ -130,7 +149,8 @@ async function requestApproval(
       reason: "承認用のDMを送れませんでした。Botと共通のサーバーのメンバーからDMを受け取れる設定か確認してください",
       preview,
     };
-  if (!(await markAwaiting(ctx, operationId, approval))) return { status: "rejected", reason: "この操作はすでに処理されています" };
+  if (!(await markAwaiting(ctx, operationId, approval)))
+    return { status: "rejected", reason: "この操作はすでに処理されています" };
   return { status: "awaiting_approval", expiresAt: approval.expiresAt, preview };
 }
 
@@ -162,7 +182,9 @@ function runPlan(ctx: Ctx, actor: Actor, op: Operation, fresh: Plan) {
     assignTicket: (step) => assign(ctx.db, op.guildId, step),
     reviewMember: (step) => settleReview(ctx, op.guildId, actor.userId, step.id, step.approve),
     writeModuleConfig: (module, config) =>
-      module === "automation" ? saveAutomation(ctx, op.guildId, config) : saveModuleConfig(ctx, op.guildId, module, config),
+      module === "automation"
+        ? saveAutomation(ctx, op.guildId, config)
+        : saveModuleConfig(ctx, op.guildId, module, config),
     onProgress: (results) => touch({ result: { ok: true, results } }).then(() => {}),
   })
     .then((result) => {
@@ -178,23 +200,31 @@ function runPlan(ctx: Ctx, actor: Actor, op: Operation, fresh: Plan) {
     .catch(() => console.error("操作結果を保存できませんでした", op.id));
 }
 
-type DecisionSource = { via: "dashboard"; actor: Actor; guildId: string } | { via: "dm"; userId: string; channelId: string; messageId: string };
+type DecisionSource =
+  | { via: "dashboard"; actor: Actor; guildId: string }
+  | { via: "dm"; userId: string; channelId: string; messageId: string };
 
 export async function decideApproval(ctx: Ctx, operationId: string, source: DecisionSource, approve: boolean) {
   const op =
     source.via === "dashboard"
       ? await ownedOperation(ctx, source.actor, { id: operationId, guildId: source.guildId })
       : await ctx.db.query.operations.findFirst({ where: eq(operations.id, operationId) });
-  if (!op || op.status !== "awaiting_approval" || !op.approval) return { ok: false as const, message: "この承認リクエストはすでに処理済みです" };
+  if (!op || op.status !== "awaiting_approval" || !op.approval)
+    return { ok: false as const, message: "この承認リクエストはすでに処理済みです" };
 
   const actor: Actor = { userId: op.actorUserId, source: op.source };
   if (source.via === "dm") {
-    if (op.approval.approverId !== source.userId || op.approval.channelId !== source.channelId || op.approval.messageId !== source.messageId)
+    if (
+      op.approval.approverId !== source.userId ||
+      op.approval.channelId !== source.channelId ||
+      op.approval.messageId !== source.messageId
+    )
       return { ok: false as const, forbidden: true, message: "承認先のDMを確認してください" };
   } else {
     if (source.actor.source !== "dashboard" || source.actor.userId !== op.approval.approverId)
       throw new AccessDenied("承認できるのは依頼したユーザーだけです");
-    if (approve && op.kind === "approval_mode") throw new AccessDenied("承認モードの変更はDiscordのDMで承認してください");
+    if (approve && op.kind === "approval_mode")
+      throw new AccessDenied("承認モードの変更はDiscordのDMで承認してください");
   }
   const expired = !(Date.parse(op.approval.expiresAt) > Date.now());
   if (!approve || expired) await loadSnapshot(ctx, actor, op.guildId);
@@ -214,6 +244,15 @@ export async function decideApproval(ctx: Ctx, operationId: string, source: Deci
   }
   const started = await execute(ctx, actor, op);
   if (started.status !== "started")
-    return { ok: false as const, retryable: true, message: started.status === "rejected" ? started.reason : "適用を開始できませんでした" };
-  return { ok: true as const, status: "started" as const, message: `承認しました。${started.total}件を適用しています…`, actor };
+    return {
+      ok: false as const,
+      retryable: true,
+      message: started.status === "rejected" ? started.reason : "適用を開始できませんでした",
+    };
+  return {
+    ok: true as const,
+    status: "started" as const,
+    message: `承認しました。${started.total}件を適用しています…`,
+    actor,
+  };
 }

@@ -24,20 +24,20 @@ export * from "./modules/templates";
 export { CommunitySchema, management, readCommunity, changeCommunityRole } from "./modules/community";
 export { assign } from "./modules/assignment";
 export { renderNotice } from "./modules/community-text";
-export {MessageSchema} from "./messages/schema";
-export {runDeliveries} from "./messages/deliver";
-export {publicationHistory,stopPublication,postControl} from "./messages/store";
+export { MessageSchema } from "./messages/schema";
+export { runDeliveries } from "./messages/deliver";
+export { publicationHistory, stopPublication, postControl } from "./messages/store";
 
-export {securityChange,type Rule,type Policy} from "./security/schema"
-export {readPolicy,securityOverview} from "./security"
-export {intentStatus} from "./security/intents"
+export { securityChange, type Rule, type Policy } from "./security/schema";
+export { readPolicy, securityOverview } from "./security";
+export { intentStatus } from "./security/intents";
 
-export {logActivity,pruneActivity,activityPage} from "./staff/activity"
-export {staffChange,categories} from "./staff/schema"
-export {memberProfile, memberDirectory} from "./staff/cases"
+export { logActivity, pruneActivity, activityPage } from "./staff/activity";
+export { staffChange, categories } from "./staff/schema";
+export { memberProfile, memberDirectory } from "./staff/cases";
 
-export {pressGate,verifyWeb,reviews,decideMember,census,enroll,expireAdmissions} from "./modules/admissions"
+export { pressGate, verifyWeb, reviews, decideMember, census, enroll, expireAdmissions } from "./modules/admissions";
 
-export {matchesAge,automationChange,type Automation,type Rule as Workflow} from "./automation/schema"
-export {readAutomation,automationPage} from "./automation/config"
-export {backupList,backupDetail,scheduledBackup} from "./automation/backups"
+export { matchesAge, automationChange, type Automation, type Rule as Workflow } from "./automation/schema";
+export { readAutomation, automationPage } from "./automation/config";
+export { backupList, backupDetail, scheduledBackup } from "./automation/backups";

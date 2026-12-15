@@ -4,7 +4,11 @@ import type { GuildMember, Interaction } from "discord.js";
 import { communityEvent, roleInteraction } from "../src/community";
 
 const note = { channelId: "room", title: "{user}", description: "{server}", color: "#555555" };
-const config = { welcome: note, leave: note, panels: [{ channelId: "room", messageId: "active", roleIds: ["member"] }] };
+const config = {
+  welcome: note,
+  leave: note,
+  panels: [{ channelId: "room", messageId: "active", roleIds: ["member"] }],
+};
 const ctx = { db: { query: { moduleConfigs: { findFirst: async () => ({ config }) } } } } as unknown as Ctx;
 
 it.each(["welcome", "leave"] as const)("renders %s embeds without pings", async (event) => {
@@ -14,7 +18,10 @@ it.each(["welcome", "leave"] as const)("renders %s embeds without pings", async 
     guild: { id: "guild", name: "Example", channels: { fetch: async () => ({ isSendable: () => true, send }) } },
   } as unknown as GuildMember;
   await communityEvent(ctx, member, event);
-  expect(send).toHaveBeenCalledWith({ embeds: [{ title: "@everyone", description: "Example", color: 0x555555 }], allowedMentions: { parse: [] } });
+  expect(send).toHaveBeenCalledWith({
+    embeds: [{ title: "@everyone", description: "Example", color: 0x555555 }],
+    allowedMentions: { parse: [] },
+  });
 });
 it("rejects clicks from a replaced role panel before contacting Discord", async () => {
   const editReply = vi.fn(),
@@ -70,7 +77,11 @@ function publication(customId: string, type: string, choice?: string, channelId 
     deferReply: vi.fn(),
     editReply,
   };
-  const run = () => roleInteraction({ db, rest: { get, put, delete: remove } } as unknown as Ctx, interaction as unknown as Interaction);
+  const run = () =>
+    roleInteraction(
+      { db, rest: { get, put, delete: remove } } as unknown as Ctx,
+      interaction as unknown as Interaction,
+    );
   return { run, editReply, put, remove, get };
 }
 
@@ -81,7 +92,7 @@ it.each([
   ["post:current:0", "menu", "another"],
   ["post:current:0", "role", undefined, "other"],
 ])("rejects outdated or mismatched publication controls %#", async (...args) => {
-  const [customId,type,choice,channel] = args;
+  const [customId, type, choice, channel] = args;
   const click = publication(customId, type, choice, channel);
   expect(await click.run()).toBe(true);
   expect(click.get).not.toHaveBeenCalled();

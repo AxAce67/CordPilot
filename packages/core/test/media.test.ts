@@ -3,7 +3,19 @@ import { checkMediaUrl, fetchMedia, isPublicAddress } from "../src/media";
 
 describe("image fetching guards", () => {
   it("rejects private, loopback, link-local and mapped addresses", () => {
-    for (const ip of ["127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1"])
+    for (const ip of [
+      "127.0.0.1",
+      "10.1.2.3",
+      "172.20.0.1",
+      "192.168.1.1",
+      "169.254.169.254",
+      "100.64.0.1",
+      "0.0.0.0",
+      "::1",
+      "fd00::1",
+      "fe80::1",
+      "::ffff:127.0.0.1",
+    ])
       expect(isPublicAddress(ip), ip).toBe(false);
     for (const ip of ["8.8.8.8", "1.1.1.1", "2606:4700:4700::1111"]) expect(isPublicAddress(ip), ip).toBe(true);
   });
@@ -17,6 +29,8 @@ describe("image fetching guards", () => {
   });
 
   it("refuses to connect when a hostname resolves to a private address", async () => {
-    await expect(fetchMedia("https://localhost/x.png", { maxBytes: 1000, formats: ["png"] })).rejects.toThrow("内部ネットワーク");
+    await expect(fetchMedia("https://localhost/x.png", { maxBytes: 1000, formats: ["png"] })).rejects.toThrow(
+      "内部ネットワーク",
+    );
   });
 });

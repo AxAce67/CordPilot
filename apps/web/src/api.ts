@@ -1,7 +1,9 @@
-import type {Publication} from "../../../packages/core/src/messages/schema";
+import type { Publication } from "../../../packages/core/src/messages/schema";
 import type { TicketsConfigInput } from "../../../packages/core/src/modules/tickets";
 
-export type ManagementData = Awaited<ReturnType<typeof import("../../../packages/core/src/modules/community").management>>;
+export type ManagementData = Awaited<
+  ReturnType<typeof import("../../../packages/core/src/modules/community").management>
+>;
 export type TicketSettings = TicketsConfigInput & Required<Pick<TicketsConfigInput, "panels">>;
 
 export class ApiError extends Error {
@@ -41,7 +43,7 @@ export interface Me {
 }
 
 export interface Guild {
-  icon?:string;
+  icon?: string;
   id: string;
   name: string;
 }
@@ -68,15 +70,20 @@ export interface OAuthClientInfo {
 
 export const api = {
   config: () => request<PublicConfig>("/api/public/config"),
-  oauthClient: (clientId: string) => request<OAuthClientInfo>(`/api/public/oauth-client?client_id=${encodeURIComponent(clientId)}`),
+  oauthClient: (clientId: string) =>
+    request<OAuthClientInfo>(`/api/public/oauth-client?client_id=${encodeURIComponent(clientId)}`),
   me: () => request<Me>("/api/v1/me"),
   guilds: () => request<Guild[]>("/api/v1/guilds"),
   apps: () => request<ConnectedApp[]>("/api/v1/apps"),
   revokeApp: (id: string) => request("/api/v1/apps/" + encodeURIComponent(id) + "/revoke", post()),
   auth: {
-    discord: (callbackURL: string) => request<{ url: string }>("/api/auth/sign-in/social", post({ provider: "discord", callbackURL })),
+    discord: (callbackURL: string) =>
+      request<{ url: string }>("/api/auth/sign-in/social", post({ provider: "discord", callbackURL })),
     consent: (accept: boolean, oauthQuery: string) =>
-      request<{ url?: string; redirect_uri?: string; redirectURI?: string }>("/api/auth/oauth2/consent", post({ accept, oauth_query: oauthQuery })),
+      request<{ url?: string; redirect_uri?: string; redirectURI?: string }>(
+        "/api/auth/oauth2/consent",
+        post({ accept, oauth_query: oauthQuery }),
+      ),
     signOut: () => request("/api/auth/sign-out", post()),
   },
 };
@@ -94,7 +101,7 @@ export interface Operation {
   approvalExpiresAt?: string | null;
 }
 export interface Detail extends Operation {
-  publication?:Publication;
+  publication?: Publication;
   preview: string;
   previewPages: number;
   outputs: string[];
@@ -110,9 +117,12 @@ interface Ticket {
   createdAt: string;
   claimedBy: string | null;
 }
-interface TicketPage { rows: Ticket[]; more: boolean }
+interface TicketPage {
+  rows: Ticket[];
+  more: boolean;
+}
 export interface Overview {
- insights?: Awaited<ReturnType<typeof import("../../../packages/core/src/modules/admissions").insights>> | null
+  insights?: Awaited<ReturnType<typeof import("../../../packages/core/src/modules/admissions").insights>> | null;
   server: { name: string; channels: number; roles: number; openTickets: number };
   features: Record<string, boolean | number>;
   mode: Mode;
@@ -120,39 +130,64 @@ export interface Overview {
   pending: Operation[];
   more: boolean;
 }
-interface Outcome { status: string; reason?: string; operationId?: string }
-interface PlanPreview { operationId: string | null; preview: string; notes: string[] }
+interface Outcome {
+  status: string;
+  reason?: string;
+  operationId?: string;
+}
+interface PlanPreview {
+  operationId: string | null;
+  preview: string;
+  notes: string[];
+}
 
 export function guildApi(id: string) {
   const base = `/api/v1/guilds/${encodeURIComponent(id)}`;
   const path = (op: string) => `${base}/operations/${encodeURIComponent(op)}`;
   return {
-    automation:()=>request<Awaited<ReturnType<typeof import("../../../packages/core/src/automation/config").automationPage>>>(base+"/automation"),
-    backups:(create=false)=>request<{id:string;created:string;slot:string}[]>(base+"/backups",create?post():{}),
-    backup:(key:string)=>request<Pick<ManagementData,"roles"|"channels"|"categories">>(base+"/backups/"+encodeURIComponent(key)),
-    reviews:()=>request<{id:string;user:string;joined:string}[]>(base+"/reviews"),
-    decide:(id:string,approve:boolean)=>request(base+"/reviews",post({id,approve})),
-    site:()=>request<{key:string}>(base+"/verify"),
-    verify:(id:string,token:string)=>request(base+"/verify",post({id,token})),
-    publish:(value:Publication)=>request<{operationId:string}>(base+"/messages",post(value)),
-    messages:()=>request<DeliveryHistory>(base+"/messages"),
-    members:(q:string)=>request<{id:string;username:string}[]>(base+"/messages/members?q="+encodeURIComponent(q)),
-    stop:(job:string)=>request(base+"/messages/"+encodeURIComponent(job)+"/stop",post()),
-    messageAction:(channel:string,messageId:string,action:string)=>request<{operationId:string}>(base+"/messages/action",post({channel,messageId,action})),
-    activity:(category="")=>request<Activity>(base+"/activity"+(category?"?category="+encodeURIComponent(category):"")),
-    directory:(q:string,after?:string)=>request<Directory>(base+"/members?"+new URLSearchParams({...(q?{q}:{}),...(after?{after}:{})})),
-    profile:(user:string)=>request<Profile>(base+"/members/"+encodeURIComponent(user)),
-    moderation: ()=>request<{id:string;createdAt:string;kind:string;target:string}[]>(base+"/moderation"),
-    security:(days:number)=>request<SecurityData>(base+"/security?days="+days),
-    management: ()=>request<ManagementData>(base+"/manage"),
-    viewAs:(query:{role:string}|{member:string})=>request<{who:string;channels:{id:string;readOnly:boolean}[]}>(base+"/view-as",post(query)),
-    inspect: (q:{left:string;channel?:string;member?:string;role?:string})=>request<[string[],string[]]>(base+"/inspect",post(q)),
-    plan: (kind:string,value:unknown)=>request<{operationId:string}>(base+"/plan",post({kind,value})),
-    stats: ()=>request<import("../../../packages/core/src/modules/ticket-stats").TicketStats>(base+"/tickets/stats"),
-    ticketList: (status: string, page: number) => request<TicketPage>(base + "/tickets/list?status=" + encodeURIComponent(status) + "&page=" + page),
+    automation: () =>
+      request<Awaited<ReturnType<typeof import("../../../packages/core/src/automation/config").automationPage>>>(
+        base + "/automation",
+      ),
+    backups: (create = false) =>
+      request<{ id: string; created: string; slot: string }[]>(base + "/backups", create ? post() : {}),
+    backup: (key: string) =>
+      request<Pick<ManagementData, "roles" | "channels" | "categories">>(base + "/backups/" + encodeURIComponent(key)),
+    reviews: () => request<{ id: string; user: string; joined: string }[]>(base + "/reviews"),
+    decide: (id: string, approve: boolean) => request(base + "/reviews", post({ id, approve })),
+    site: () => request<{ key: string }>(base + "/verify"),
+    verify: (id: string, token: string) => request(base + "/verify", post({ id, token })),
+    publish: (value: Publication) => request<{ operationId: string }>(base + "/messages", post(value)),
+    messages: () => request<DeliveryHistory>(base + "/messages"),
+    members: (q: string) =>
+      request<{ id: string; username: string }[]>(base + "/messages/members?q=" + encodeURIComponent(q)),
+    stop: (job: string) => request(base + "/messages/" + encodeURIComponent(job) + "/stop", post()),
+    messageAction: (channel: string, messageId: string, action: string) =>
+      request<{ operationId: string }>(base + "/messages/action", post({ channel, messageId, action })),
+    activity: (category = "") =>
+      request<Activity>(base + "/activity" + (category ? "?category=" + encodeURIComponent(category) : "")),
+    directory: (q: string, after?: string) =>
+      request<Directory>(
+        base + "/members?" + new URLSearchParams({ ...(q ? { q } : {}), ...(after ? { after } : {}) }),
+      ),
+    profile: (user: string) => request<Profile>(base + "/members/" + encodeURIComponent(user)),
+    moderation: () => request<{ id: string; createdAt: string; kind: string; target: string }[]>(base + "/moderation"),
+    security: (days: number) => request<SecurityData>(base + "/security?days=" + days),
+    management: () => request<ManagementData>(base + "/manage"),
+    viewAs: (query: { role: string } | { member: string }) =>
+      request<{ who: string; channels: { id: string; readOnly: boolean }[] }>(base + "/view-as", post(query)),
+    inspect: (q: { left: string; channel?: string; member?: string; role?: string }) =>
+      request<[string[], string[]]>(base + "/inspect", post(q)),
+    plan: (kind: string, value: unknown) => request<{ operationId: string }>(base + "/plan", post({ kind, value })),
+    stats: () =>
+      request<import("../../../packages/core/src/modules/ticket-stats").TicketStats>(base + "/tickets/stats"),
+    ticketList: (status: string, page: number) =>
+      request<TicketPage>(base + "/tickets/list?status=" + encodeURIComponent(status) + "&page=" + page),
     tickets: () => request<TicketSettings | null>(base + "/tickets"),
-    planTickets: (settings: TicketSettings) => request<{operationId: string; preview: string}>(base + "/tickets", post(settings)),
-    list: (page: number,summary=false) => request<Overview>(`${base}/operations?page=${page}&summary=${Number(summary)}`),
+    planTickets: (settings: TicketSettings) =>
+      request<{ operationId: string; preview: string }>(base + "/tickets", post(settings)),
+    list: (page: number, summary = false) =>
+      request<Overview>(`${base}/operations?page=${page}&summary=${Number(summary)}`),
     detail: (op: string, page: number) => request<Detail>(`${path(op)}/detail?page=${page}`),
     decision: (op: string, approve: boolean) => request<Outcome>(path(op) + "/decision", post({ approve })),
     revert: (op: string) => request<PlanPreview>(path(op) + "/revert", post({})),
@@ -162,12 +197,23 @@ export function guildApi(id: string) {
   };
 }
 
-type Delivery={id:string;channel:string;at:string;title:string;repeat:string|null;custom:boolean};
-export type DeliveryHistory={jobs:(Delivery&{state:string})[];sent:(Delivery&{messageId:string})[]};
+type Delivery = { id: string; channel: string; at: string; title: string; repeat: string | null; custom: boolean };
+export type DeliveryHistory = { jobs: (Delivery & { state: string })[]; sent: (Delivery & { messageId: string })[] };
 
-export type SecurityData={intents:{members:boolean;messageContent:boolean}|null;config:import("../../../packages/core/src/security/schema").Policy;locked:string[];missing:string[];admins:string[];events:{id:string;rule:string;userId:string;channelId:string|null;outcome:string;createdAt:string}[]}
+export type SecurityData = {
+  intents: { members: boolean; messageContent: boolean } | null;
+  config: import("../../../packages/core/src/security/schema").Policy;
+  locked: string[];
+  missing: string[];
+  admins: string[];
+  events: { id: string; rule: string; userId: string; channelId: string | null; outcome: string; createdAt: string }[];
+};
 
-type Wire<T>=T extends Date?string:T extends object?{[K in keyof T]:Wire<T[K]>}:T
-export type Directory=Wire<Awaited<ReturnType<typeof import("../../../packages/core/src/staff/cases").memberDirectory>>>
-export type Profile=Wire<Awaited<ReturnType<typeof import("../../../packages/core/src/staff/cases").memberProfile>>>
-export type Activity=Wire<Awaited<ReturnType<typeof import("../../../packages/core/src/staff/activity").activityPage>>>
+type Wire<T> = T extends Date ? string : T extends object ? { [K in keyof T]: Wire<T[K]> } : T;
+export type Directory = Wire<
+  Awaited<ReturnType<typeof import("../../../packages/core/src/staff/cases").memberDirectory>>
+>;
+export type Profile = Wire<Awaited<ReturnType<typeof import("../../../packages/core/src/staff/cases").memberProfile>>>;
+export type Activity = Wire<
+  Awaited<ReturnType<typeof import("../../../packages/core/src/staff/activity").activityPage>>
+>;

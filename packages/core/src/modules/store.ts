@@ -5,7 +5,9 @@ import { ticketStats } from "./ticket-stats";
 import { formatDuration, TICKET_MODULE, toTicketsInput, type TicketsConfig } from "./tickets";
 
 export async function getModuleConfig(ctx: Ctx, guildId: string, module: string): Promise<unknown> {
-  const row = await ctx.db.query.moduleConfigs.findFirst({ where: and(eq(moduleConfigs.guildId, guildId), eq(moduleConfigs.module, module)) });
+  const row = await ctx.db.query.moduleConfigs.findFirst({
+    where: and(eq(moduleConfigs.guildId, guildId), eq(moduleConfigs.module, module)),
+  });
   return row?.config ?? null;
 }
 
@@ -19,7 +21,10 @@ export async function saveModuleConfig(ctx: Ctx, guildId: string, module: string
   await ctx.db
     .insert(moduleConfigs)
     .values({ guildId, module, enabled, config })
-    .onConflictDoUpdate({ target: [moduleConfigs.guildId, moduleConfigs.module], set: { enabled, config, updatedAt: new Date() } });
+    .onConflictDoUpdate({
+      target: [moduleConfigs.guildId, moduleConfigs.module],
+      set: { enabled, config, updatedAt: new Date() },
+    });
 }
 
 export async function getTicketsConfig(ctx: Ctx, actor: Actor, guildId: string) {
@@ -28,17 +33,33 @@ export async function getTicketsConfig(ctx: Ctx, actor: Actor, guildId: string) 
   return config ? toTicketsInput(config) : null;
 }
 
-export async function listTickets(ctx: Ctx, actor: Actor, guildId: string, status: "open" | "closed" | "all" = "open", limit = 100, offset = 0) {
+export async function listTickets(
+  ctx: Ctx,
+  actor: Actor,
+  guildId: string,
+  status: "open" | "closed" | "all" = "open",
+  limit = 100,
+  offset = 0,
+) {
   await readAccess(ctx, actor, guildId);
   return ctx.db
     .select({
-      number: tickets.number, type: tickets.typeKey, status: tickets.status, channelId: tickets.channelId,
-      openerId: tickets.openerId, claimedBy: tickets.claimedBy, createdAt: tickets.createdAt, closedAt: tickets.closedAt,
+      number: tickets.number,
+      type: tickets.typeKey,
+      status: tickets.status,
+      channelId: tickets.channelId,
+      openerId: tickets.openerId,
+      claimedBy: tickets.claimedBy,
+      createdAt: tickets.createdAt,
+      closedAt: tickets.closedAt,
     })
     .from(tickets)
-    .where(status === "all" ? eq(tickets.guildId, guildId) : and(eq(tickets.guildId, guildId), eq(tickets.status, status)))
+    .where(
+      status === "all" ? eq(tickets.guildId, guildId) : and(eq(tickets.guildId, guildId), eq(tickets.status, status)),
+    )
     .orderBy(desc(tickets.createdAt), desc(tickets.number))
-    .limit(limit).offset(offset);
+    .limit(limit)
+    .offset(offset);
 }
 
 export async function getTicketStats(ctx: Ctx, actor: Actor, guildId: string, days = 30) {

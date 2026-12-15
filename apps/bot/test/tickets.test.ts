@@ -20,7 +20,9 @@ describe("ticket logic", () => {
     const ow = channelOverwrites("g", "bot", "u1", type);
     expect(ow[0]).toMatchObject({ id: "g", deny: [PermissionFlagsBits.ViewChannel] });
     expect(ow.map((o) => o.id)).toEqual(["g", "staff", "u1", "bot"]);
-    expect(ow.find((o) => o.id === "bot")).toMatchObject({ allow: expect.arrayContaining([PermissionFlagsBits.ManageChannels]) });
+    expect(ow.find((o) => o.id === "bot")).toMatchObject({
+      allow: expect.arrayContaining([PermissionFlagsBits.ManageChannels]),
+    });
   });
 
   it("treats staff roles and server managers as staff", () => {
@@ -31,7 +33,11 @@ describe("ticket logic", () => {
 
   it("round-trips custom IDs and ignores foreign ones", () => {
     expect(parseCustomId("tk:open:main:support")).toEqual({ kind: "open", panel: "main", type: "support" });
-    expect(parseCustomId(customId.ticket("claim", "abc"))).toEqual({ kind: "ticket", action: "claim", ticketId: "abc" });
+    expect(parseCustomId(customId.ticket("claim", "abc"))).toEqual({
+      kind: "ticket",
+      action: "claim",
+      ticketId: "abc",
+    });
     expect(parseCustomId("cp:approve:x")).toBeUndefined();
     expect(parseCustomId("tk:hack:abc")).toBeUndefined();
   });
@@ -76,16 +82,23 @@ describe("ticket views", () => {
     feedback: null,
   } as unknown as Ticket;
   const config = {
-    language: "ja", types: [{ key: "bug", label: "不具合の報告", staffRoleIds: ["s"], rating: true }],
+    language: "ja",
+    types: [{ key: "bug", label: "不具合の報告", staffRoleIds: ["s"], rating: true }],
   } as TicketsConfig;
 
   it("uses native embeds and preserves button identities", () => {
     const message = staffView(ticket, {
       ...config,
-      templates: { staff: { title: "窓口 {number}", color: "#ff1122", buttons: { claim: { label: "開始", style: "success" } } } },
+      templates: {
+        staff: { title: "窓口 {number}", color: "#ff1122", buttons: { claim: { label: "開始", style: "success" } } },
+      },
     });
     expect(message.embeds).toMatchObject([{ title: "窓口 #0042", color: 0xff1122 }]);
-    expect(message.components[0]?.components[0]).toMatchObject({ custom_id: `tk:claim:${ticket.id}`, label: "開始", style: 3 });
+    expect(message.components[0]?.components[0]).toMatchObject({
+      custom_id: `tk:claim:${ticket.id}`,
+      label: "開始",
+      style: 3,
+    });
   });
 
   it("sends one embed with only action rows for each ticket message", () => {
@@ -102,7 +115,7 @@ describe("ticket views", () => {
       expect(view.embeds).toHaveLength(1);
       expect(view).not.toHaveProperty("flags");
       expect(view.components.length).toBeGreaterThan(0);
-      expect(view.components.every(row => row.type === 1)).toBe(true);
+      expect(view.components.every((row) => row.type === 1)).toBe(true);
       expect(JSON.stringify(view)).not.toMatch(/\p{Extended_Pictographic}/u);
     }
     expect(views[0]!.embeds[0]?.description).toContain("対応待ち");
@@ -122,7 +135,19 @@ describe("ticket views", () => {
   });
 
   it("reads Components V2 text for transcripts", () => {
-    const message = { components: [{ toJSON: () => ({ type: 17, components: [{ type: 10, content: "hello" }, { type: 9, components: [{ type: 10, content: "world" }] }] }) }] };
+    const message = {
+      components: [
+        {
+          toJSON: () => ({
+            type: 17,
+            components: [
+              { type: 10, content: "hello" },
+              { type: 9, components: [{ type: 10, content: "world" }] },
+            ],
+          }),
+        },
+      ],
+    };
     expect(componentText(message as never)).toEqual(["hello", "world"]);
   });
 
@@ -141,9 +166,15 @@ describe("ticket views", () => {
 
   it("keeps default labels when only the style changes", () => {
     for (const language of ["ja", "en"] as const) {
-      const message = staffView(ticket, { ...config, language, templates: { staff: { buttons: { claim: { style: "danger" } } } } });
+      const message = staffView(ticket, {
+        ...config,
+        language,
+        templates: { staff: { buttons: { claim: { style: "danger" } } } },
+      });
       expect(message.components[0]).toMatchObject({
-        components: expect.arrayContaining([expect.objectContaining({ label: buttonDefault("claim", language).label, style: 4 })]),
+        components: expect.arrayContaining([
+          expect.objectContaining({ label: buttonDefault("claim", language).label, style: 4 }),
+        ]),
       });
     }
   });

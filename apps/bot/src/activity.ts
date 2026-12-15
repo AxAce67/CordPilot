@@ -10,7 +10,8 @@ const audit = new Map<number, string>([
   [AuditLogEvent.MemberKick, "moderation.kick"],
 ]);
 export function observe(client: Client, ctx: Ctx) {
-  const send = (data: Parameters<typeof logActivity>[1]) => void logActivity(ctx, data).catch(() => console.error("activity log failed"));
+  const send = (data: Parameters<typeof logActivity>[1]) =>
+    void logActivity(ctx, data).catch(() => console.error("activity log failed"));
   const purge = () => void pruneActivity(ctx).catch(() => console.error("activity pruning failed"));
   purge();
   setInterval(purge, 3600000).unref();
@@ -53,7 +54,12 @@ export function observe(client: Client, ctx: Ctx) {
   client.on(Events.GuildMemberUpdate, (a, b) => {
     const base = { guildId: b.guild.id, userId: b.id, roles: [...b.roles.cache.keys()] };
     if (a.nickname !== b.nickname)
-      send({ ...base, category: "member", event: "nickname", detail: (a.nickname ?? "—") + " → " + (b.nickname ?? "—") });
+      send({
+        ...base,
+        category: "member",
+        event: "nickname",
+        detail: (a.nickname ?? "—") + " → " + (b.nickname ?? "—"),
+      });
     if (a.communicationDisabledUntilTimestamp !== b.communicationDisabledUntilTimestamp)
       send({
         ...base,
@@ -61,8 +67,10 @@ export function observe(client: Client, ctx: Ctx) {
         event: b.communicationDisabledUntilTimestamp ? "timeout" : "remove_timeout",
         detail: b.communicationDisabledUntil?.toISOString(),
       });
-    for (const r of b.roles.cache.keys()) if (!a.roles.cache.has(r)) send({ ...base, category: "role", event: "grant", detail: r });
-    for (const r of a.roles.cache.keys()) if (!b.roles.cache.has(r)) send({ ...base, category: "role", event: "revoke", detail: r });
+    for (const r of b.roles.cache.keys())
+      if (!a.roles.cache.has(r)) send({ ...base, category: "role", event: "grant", detail: r });
+    for (const r of a.roles.cache.keys())
+      if (!b.roles.cache.has(r)) send({ ...base, category: "role", event: "revoke", detail: r });
   });
   client.on(Events.VoiceStateUpdate, (a, b) => {
     const base = {
@@ -81,11 +89,18 @@ export function observe(client: Client, ctx: Ctx) {
       });
     if (a.mute !== b.mute && b.channelId) send({ ...base, event: b.mute ? "mute" : "unmute" });
   });
-  client.on(Events.GuildRoleCreate, (r) => send({ guildId: r.guild.id, category: "role", event: "create", detail: r.name + " · " + r.id }));
-  client.on(Events.GuildRoleDelete, (r) => send({ guildId: r.guild.id, category: "role", event: "delete", detail: r.name + " · " + r.id }));
-  client.on(Events.ChannelCreate, (c) => send({ guildId: c.guild.id, category: "channel", event: "create", channelId: c.id, detail: c.name }));
+  client.on(Events.GuildRoleCreate, (r) =>
+    send({ guildId: r.guild.id, category: "role", event: "create", detail: r.name + " · " + r.id }),
+  );
+  client.on(Events.GuildRoleDelete, (r) =>
+    send({ guildId: r.guild.id, category: "role", event: "delete", detail: r.name + " · " + r.id }),
+  );
+  client.on(Events.ChannelCreate, (c) =>
+    send({ guildId: c.guild.id, category: "channel", event: "create", channelId: c.id, detail: c.name }),
+  );
   client.on(Events.ChannelDelete, (c) => {
-    if (!c.isDMBased()) send({ guildId: c.guild.id, category: "channel", event: "delete", channelId: c.id, detail: c.name });
+    if (!c.isDMBased())
+      send({ guildId: c.guild.id, category: "channel", event: "delete", channelId: c.id, detail: c.name });
   });
   client.on(Events.ChannelUpdate, (a, b) => {
     if (a.isDMBased() || b.isDMBased() || a.isThread() || b.isThread()) return;
@@ -113,7 +128,8 @@ export function observe(client: Client, ctx: Ctx) {
       event: name.split(".")[1]!,
       actorId: entry.executorId ?? undefined,
       roles: entry.targetId ? g.members.cache.get(entry.targetId)?.roles.cache.map((r) => r.id) : undefined,
-      userId: category === "moderation" || entry.action === AuditLogEvent.BotAdd ? (entry.targetId ?? undefined) : undefined,
+      userId:
+        category === "moderation" || entry.action === AuditLogEvent.BotAdd ? (entry.targetId ?? undefined) : undefined,
       detail: entry.changes?.map((c) => c.key).join(", "),
     });
   });

@@ -1,14 +1,35 @@
 import { it, expect, vi } from "vitest";
 import { PermissionFlagsBits as P, ChannelType } from "discord-api-types/v10";
-import { AccessDenied, applyPlan, buildActionPlan, listGuilds, redactSecrets, ServerActionsSchema, type Snapshot, type Ctx } from "../src";
+import {
+  AccessDenied,
+  applyPlan,
+  buildActionPlan,
+  listGuilds,
+  redactSecrets,
+  ServerActionsSchema,
+  type Snapshot,
+  type Ctx,
+} from "../src";
 import { fetchResources, visibleThreads, findChannelId } from "../src/operations/resources";
-const actor = { userId: "42", permissions: String(P.ManageGuild | P.SendMessages | P.ViewChannel), roleIds: [], topRole: null };
+const actor = {
+  userId: "42",
+  permissions: String(P.ManageGuild | P.SendMessages | P.ViewChannel),
+  roleIds: [],
+  topRole: null,
+};
 const snap = {
   guild: { id: "1", ownerId: "100" },
   bot: { ...actor, userId: "2", permissions: "8" },
   actor,
   roles: [{ id: "1", permissions: actor.permissions }],
-  channels: [{ id: "3", type: 0, name: "general", overwrites: [{ id: "42", type: 1, deny: String(P.SendMessages), allow: "0" }] }],
+  channels: [
+    {
+      id: "3",
+      type: 0,
+      name: "general",
+      overwrites: [{ id: "42", type: 1, deny: String(P.SendMessages), allow: "0" }],
+    },
+  ],
 } as unknown as Snapshot;
 it("checks the member overwrite even when the bot is administrator", async () => {
   const get = vi.fn(async () => ({ threads: [] }));
@@ -21,7 +42,9 @@ it("does not prefetch history or reveal private threads without permission", asy
   const rest = { get } as unknown as Ctx["rest"];
   expect(await visibleThreads(rest, snap)).toEqual([]);
   expect(findChannelId(snap, [{ id: "6", parentId: "3" }], "6")).toBeUndefined();
-  const actions = ServerActionsSchema.parse([{ action: "pin_message", channel: "general", messageId: "111111111111111111" }]);
+  const actions = ServerActionsSchema.parse([
+    { action: "pin_message", channel: "general", messageId: "111111111111111111" },
+  ]);
   await fetchResources(rest, snap, actions);
   expect(get.mock.calls).toHaveLength(2);
   expect(findChannelId({ ...snap, actor: undefined }, [], "3")).toBe("3");

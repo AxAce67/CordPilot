@@ -1,10 +1,21 @@
-import { ChannelType, type APIAutoModerationRule, type APIAutoModerationRuleTriggerMetadata } from "discord-api-types/v10";
+import {
+  ChannelType,
+  type APIAutoModerationRule,
+  type APIAutoModerationRuleTriggerMetadata,
+} from "discord-api-types/v10";
 import { CHANNEL_ATTRS, currentValue } from "./channel-attrs";
 import { GUILD_ATTRS, guildValue, systemMessages } from "./guild-attrs";
 import { fromBits } from "./permissions";
 import { PRESETS, TRIGGER_TYPES } from "./plan/automod";
 import { currentOverwrites, overwritesEqual } from "./plan/overwrites";
-import { CHANNEL_TYPE_TO_KIND, compareRoles, type AccessSnapshot, type SnapChannel, type SnapOverwrite, type Snapshot } from "./snapshot";
+import {
+  CHANNEL_TYPE_TO_KIND,
+  compareRoles,
+  type AccessSnapshot,
+  type SnapChannel,
+  type SnapOverwrite,
+  type Snapshot,
+} from "./snapshot";
 import type { ChannelSpec, GuildSpec, OverwriteSpec, ServerSpecInput } from "./spec";
 import { hex, stableStringify } from "./util";
 
@@ -27,12 +38,15 @@ function exportGuild(snap: Snapshot): GuildSpec {
   } as GuildSpec;
 }
 
-const invert = <T extends Record<string, number>>(m: T) => Object.fromEntries(Object.entries(m).map(([k, v]) => [v, k])) as Record<number, keyof T>;
+const invert = <T extends Record<string, number>>(m: T) =>
+  Object.fromEntries(Object.entries(m).map(([k, v]) => [v, k])) as Record<number, keyof T>;
 const TRIGGER_NAMES = invert(TRIGGER_TYPES);
 const PRESET_NAMES = invert(PRESETS);
 
 function exportAutoMod(rule: APIAutoModerationRule): AutoModSpecInput {
-  const md = rule.trigger_metadata as APIAutoModerationRuleTriggerMetadata & { mention_raid_protection_enabled?: boolean };
+  const md = rule.trigger_metadata as APIAutoModerationRuleTriggerMetadata & {
+    mention_raid_protection_enabled?: boolean;
+  };
   const type = TRIGGER_NAMES[rule.trigger_type]!;
   const words = { keywords: md.keyword_filter ?? [], regex: md.regex_patterns ?? [], allow: md.allow_list ?? [] };
   const trigger =
@@ -60,7 +74,9 @@ function exportAutoMod(rule: APIAutoModerationRule): AutoModSpecInput {
   };
 }
 
-export function exportStructure(snap: AccessSnapshot & Pick<Snapshot, "automod">): Pick<ServerSpecInput, "roles" | "categories" | "channels" | "automod"> {
+export function exportStructure(
+  snap: AccessSnapshot & Pick<Snapshot, "automod">,
+): Pick<ServerSpecInput, "roles" | "categories" | "channels" | "automod"> {
   const roleName = new Map(snap.roles.map((r) => [r.id, r.id === snap.guild.id ? "@everyone" : r.name]));
   const toOverwrites = (list: SnapOverwrite[]): OverwriteSpec[] =>
     list
@@ -69,7 +85,8 @@ export function exportStructure(snap: AccessSnapshot & Pick<Snapshot, "automod">
         target: o.type === 1 ? `member:${o.id}` : roleName.get(o.id)!,
         allow: fromBits(o.allow),
         deny: fromBits(o.deny),
-      })).sort((a, b) => a.target.localeCompare(b.target));
+      }))
+      .sort((a, b) => a.target.localeCompare(b.target));
   const channels = [...snap.channels].sort((a, b) => a.position - b.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
   const byId = new Map(channels.map((c) => [c.id, c]));
 
@@ -118,8 +135,15 @@ export function exportSpec(snap: Snapshot): ServerSpecInput {
   return {
     guild: exportGuild(snap),
     ...exportStructure(snap),
-    emojis: snap.emojis.filter((e) => !e.managed).map((e) => ({ id: e.id, name: e.name, ...(e.roles.length ? { roles: e.roles } : {}) })),
-    stickers: snap.stickers.map((st) => ({ id: st.id, name: st.name, ...(st.description ? { description: st.description } : {}), emoji: st.tags })),
+    emojis: snap.emojis
+      .filter((e) => !e.managed)
+      .map((e) => ({ id: e.id, name: e.name, ...(e.roles.length ? { roles: e.roles } : {}) })),
+    stickers: snap.stickers.map((st) => ({
+      id: st.id,
+      name: st.name,
+      ...(st.description ? { description: st.description } : {}),
+      emoji: st.tags,
+    })),
     soundboard: snap.sounds.map((x) => ({ id: x.id, name: x.name, volume: x.volume, emoji: x.emoji })),
     ...(snap.welcomeScreen
       ? {

@@ -1,6 +1,11 @@
 import { DiscordAPIError, REST } from "@discordjs/rest";
 import type { Db } from "@cordpilot/db";
-import { PermissionFlagsBits, RESTJSONErrorCodes, Routes, type RESTGetAPICurrentUserGuildsResult } from "discord-api-types/v10";
+import {
+  PermissionFlagsBits,
+  RESTJSONErrorCodes,
+  Routes,
+  type RESTGetAPICurrentUserGuildsResult,
+} from "discord-api-types/v10";
 import { has } from "./permissions";
 import { revalidating } from "./util";
 import { fetchSnapshot, fetchAccessSnapshot, type AccessSnapshot } from "./snapshot";
@@ -33,7 +38,8 @@ export function createRest(token = process.env.DISCORD_TOKEN): REST {
   return new REST({ version: "10" }).setToken(token);
 }
 
-const canManageGuild = (perms: bigint) => has(perms, PermissionFlagsBits.ManageGuild) || has(perms, PermissionFlagsBits.Administrator);
+const canManageGuild = (perms: bigint) =>
+  has(perms, PermissionFlagsBits.ManageGuild) || has(perms, PermissionFlagsBits.Administrator);
 
 const botGuilds = new WeakMap<REST, ReturnType<typeof revalidating<{ id: string; name: string; icon?: string }[]>>>();
 function listBotGuilds(rest: REST, fresh = false) {
@@ -49,22 +55,26 @@ async function fetchBotGuilds(rest: REST) {
   for (let after: string | undefined; ;) {
     const query = new URLSearchParams({ limit: "200", ...(after ? { after } : {}) });
     const page = (await rest.get(Routes.userGuilds(), { query })) as RESTGetAPICurrentUserGuildsResult;
-    out.push(...page.map((g) => ({ id: g.id, name: g.name, ...(g.icon?{icon:g.icon}:{}) })));
+    out.push(...page.map((g) => ({ id: g.id, name: g.name, ...(g.icon ? { icon: g.icon } : {}) })));
     if (page.length < 200) return out;
     after = page.at(-1)!.id;
   }
 }
 
 export async function listGuilds(ctx: Ctx, actor: Actor) {
-  if (!actor.userGuilds && (actor.userId !== null || actor.source !== "mcp")) throw new AccessDenied("サーバー一覧を取得できません");
+  if (!actor.userGuilds && (actor.userId !== null || actor.source !== "mcp"))
+    throw new AccessDenied("サーバー一覧を取得できません");
   if (!actor.userGuilds) return listBotGuilds(ctx.rest);
   const [botGuilds, userGuilds] = await Promise.all([listBotGuilds(ctx.rest, actor.fresh), actor.userGuilds()]);
-  const manageable = new Set(userGuilds.filter((g) => g.owner || canManageGuild(BigInt(g.permissions))).map((g) => g.id));
+  const manageable = new Set(
+    userGuilds.filter((g) => g.owner || canManageGuild(BigInt(g.permissions))).map((g) => g.id),
+  );
   return botGuilds.filter((g) => manageable.has(g.id));
 }
 
 export const loadSnapshot = (ctx: Ctx, actor: Actor, guildId: string) => authorized(ctx, actor, guildId, fetchSnapshot);
-export const loadAccess = (ctx: Ctx, actor: Actor, guildId: string) => authorized(ctx, actor, guildId, fetchAccessSnapshot);
+export const loadAccess = (ctx: Ctx, actor: Actor, guildId: string) =>
+  authorized(ctx, actor, guildId, fetchAccessSnapshot);
 
 const READ_FRESH_MS = 15_000;
 const READ_STALE_MS = 120_000;
@@ -78,7 +88,11 @@ export function readAccess(ctx: Ctx, actor: Actor, guildId: string) {
     recent = revalidating<AccessSnapshot>(READ_FRESH_MS, READ_STALE_MS);
     recentAccess.set(ctx.rest, recent);
   }
-  return recent(JSON.stringify([guildId, actor.userId]), () => loadAccess(ctx, actor, guildId), actor.fresh ? FRESH_MS : READ_FRESH_MS);
+  return recent(
+    JSON.stringify([guildId, actor.userId]),
+    () => loadAccess(ctx, actor, guildId),
+    actor.fresh ? FRESH_MS : READ_FRESH_MS,
+  );
 }
 
 async function authorized<T extends AccessSnapshot>(
@@ -93,12 +107,14 @@ async function authorized<T extends AccessSnapshot>(
     snap = await fetch(ctx.rest, guildId, actor.userId ?? undefined);
   } catch (e) {
     const notJoined: number[] = [RESTJSONErrorCodes.UnknownGuild, RESTJSONErrorCodes.MissingAccess];
-    if (e instanceof DiscordAPIError && notJoined.includes(Number(e.code))) throw new AccessDenied("Botがこのサーバーに参加していません");
+    if (e instanceof DiscordAPIError && notJoined.includes(Number(e.code)))
+      throw new AccessDenied("Botがこのサーバーに参加していません");
     throw e;
   }
   if (snap.actor === null || (actor.userId && snap.actor?.userId !== actor.userId))
     throw new AccessDenied("このサーバーのメンバーではありません");
-  if (snap.actor && !canManageGuild(BigInt(snap.actor.permissions))) throw new AccessDenied("このサーバーの「サーバー管理」権限がありません");
+  if (snap.actor && !canManageGuild(BigInt(snap.actor.permissions)))
+    throw new AccessDenied("このサーバーの「サーバー管理」権限がありません");
   return snap;
 }
 

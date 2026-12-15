@@ -116,7 +116,11 @@ it("correlates destructive audit events by actor without sanctioning them", asyn
     ["2", "b"],
     ["3", "a"],
   ])
-    client.emit(Events.GuildAuditLogEntryCreate, { id, executorId, action: AuditLogEvent.ChannelDelete, createdTimestamp: 1 }, guild);
+    client.emit(
+      Events.GuildAuditLogEntryCreate,
+      { id, executorId, action: AuditLogEvent.ChannelDelete, createdTimestamp: 1 },
+      guild,
+    );
   await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
   expect(member.timeout).not.toHaveBeenCalled();
 });

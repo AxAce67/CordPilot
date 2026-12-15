@@ -24,12 +24,22 @@ interface TagSpec {
   emoji?: string;
   moderated?: boolean;
 }
-const canonTag = (t: TagSpec) => ({ name: t.name, ...(t.emoji ? { emoji: t.emoji } : {}), ...(t.moderated ? { moderated: true } : {}) });
+const canonTag = (t: TagSpec) => ({
+  name: t.name,
+  ...(t.emoji ? { emoji: t.emoji } : {}),
+  ...(t.moderated ? { moderated: true } : {}),
+});
 
 export const CHANNEL_ATTRS: readonly ChannelAttr[] = [
   { key: "topic", api: "topic", label: "トピック", types: TEXT_LIKE, empty: "" },
   { key: "nsfw", api: "nsfw", label: "NSFW", types: [...TEXT_LIKE, ...VOICE_LIKE], empty: false },
-  { key: "slowmode", api: "rate_limit_per_user", label: "低速モード(秒)", types: [T.GuildText, T.GuildForum, ...VOICE_LIKE], empty: 0 },
+  {
+    key: "slowmode",
+    api: "rate_limit_per_user",
+    label: "低速モード(秒)",
+    types: [T.GuildText, T.GuildForum, ...VOICE_LIKE],
+    empty: 0,
+  },
   { key: "bitrate", api: "bitrate", label: "ビットレート", types: VOICE_LIKE, empty: 64000 },
   { key: "userLimit", api: "user_limit", label: "人数上限", types: VOICE_LIKE, empty: 0 },
   { key: "region", api: "rtc_region", label: "地域", types: VOICE_LIKE, empty: null },
@@ -42,8 +52,20 @@ export const CHANNEL_ATTRS: readonly ChannelAttr[] = [
     fromApi: (r) => (r.video_quality_mode === 2 ? "full" : "auto"),
     toApi: (v) => (v === "full" ? 2 : 1),
   },
-  { key: "threadArchive", api: "default_auto_archive_duration", label: "スレッド自動アーカイブ(分)", types: TEXT_LIKE, empty: 4320 },
-  { key: "threadSlowmode", api: "default_thread_rate_limit_per_user", label: "スレッド低速モード(秒)", types: [T.GuildText, T.GuildForum], empty: 0 },
+  {
+    key: "threadArchive",
+    api: "default_auto_archive_duration",
+    label: "スレッド自動アーカイブ(分)",
+    types: TEXT_LIKE,
+    empty: 4320,
+  },
+  {
+    key: "threadSlowmode",
+    api: "default_thread_rate_limit_per_user",
+    label: "スレッド低速モード(秒)",
+    types: [T.GuildText, T.GuildForum],
+    empty: 0,
+  },
   {
     key: "tags",
     api: "available_tags",
@@ -100,7 +122,7 @@ export const CHANNEL_ATTRS: readonly ChannelAttr[] = [
     types: [T.GuildForum],
     empty: false,
     afterCreate: true,
-    fromApi: (r) => ((Number(r.flags ?? 0) & REQUIRE_TAG) !== 0),
+    fromApi: (r) => (Number(r.flags ?? 0) & REQUIRE_TAG) !== 0,
     toApi: (v, r) => (v ? Number(r.flags ?? 0) | REQUIRE_TAG : Number(r.flags ?? 0) & ~REQUIRE_TAG),
   },
 ];

@@ -15,7 +15,10 @@ export function planRoles(ctx: PlanContext, roles: RoleSpec[]) {
       ctx.error(`${label}が重複して定義されています`);
       continue;
     }
-    const existing = ctx.unique(snap.roles.filter((x) => (r.id ? x.id === r.id : x.name === r.name)), label);
+    const existing = ctx.unique(
+      snap.roles.filter((x) => (r.id ? x.id === r.id : x.name === r.name)),
+      label,
+    );
     if (existing === null) continue;
     if (r.id && !existing) {
       ctx.error(`${label}（ID ${r.id}）が見つかりません`);
@@ -27,7 +30,8 @@ export function planRoles(ctx: PlanContext, roles: RoleSpec[]) {
     }
 
     const want: ApiBody = {};
-    if (r.color !== undefined) want.color = typeof r.color === "number" ? r.color : Number.parseInt(r.color.replace("#", ""), 16);
+    if (r.color !== undefined)
+      want.color = typeof r.color === "number" ? r.color : Number.parseInt(r.color.replace("#", ""), 16);
     if (r.hoist !== undefined) want.hoist = r.hoist;
     if (r.mentionable !== undefined) want.mentionable = r.mentionable;
     if (r.icon !== undefined) {

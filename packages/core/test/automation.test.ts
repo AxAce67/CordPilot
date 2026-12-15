@@ -44,8 +44,10 @@ it("reserves ticket commands, blocks unsafe links and caps retention", () => {
   expect(automation.safeParse({ ...initial, commands: [command] }).success).toBe(true);
   expect(automation.safeParse({ ...initial, commands: [{ ...command, name: "ticket" }] }).success).toBe(false);
   expect(
-    automation.safeParse({ ...initial, commands: [{ ...command, reply: { body: "test", link: { label: "open", url: "javascript:void(0)" } } }] })
-      .success,
+    automation.safeParse({
+      ...initial,
+      commands: [{ ...command, reply: { body: "test", link: { label: "open", url: "javascript:void(0)" } } }],
+    }).success,
   ).toBe(false);
   expect(automation.safeParse({ ...initial, keep: 31 }).success).toBe(false);
 });

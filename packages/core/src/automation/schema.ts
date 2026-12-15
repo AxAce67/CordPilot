@@ -89,7 +89,12 @@ export const initial: Automation = {
   keep: 7,
   rules: [],
   commands: [],
-  profile: { language: "ja", color: "#555555", denied: "権限がありません。", waiting: "しばらく待ってからお試しください。" },
+  profile: {
+    language: "ja",
+    color: "#555555",
+    denied: "権限がありません。",
+    waiting: "しばらく待ってからお試しください。",
+  },
   workflowsOn: false,
   commandsOn: false,
   voiceOn: false,
@@ -101,10 +106,18 @@ export function matchesAge(hours: number, age: number) {
 export function reviewJoin(config: Automation, age: number) {
   return (
     config.workflowsOn &&
-    config.rules.some((r) => r.enabled && r.trigger.type === "join" && r.action.type === "review" && matchesAge(r.trigger.hours, age))
+    config.rules.some(
+      (r) => r.enabled && r.trigger.type === "join" && r.action.type === "review" && matchesAge(r.trigger.hours, age),
+    )
   );
 }
 
 export function actionsFor(t: Rule["trigger"]["type"]): Rule["action"]["type"][] {
-  return t === "join" ? ["dm", "post", "review"] : t === "role" ? ["dm", "post"] : t === "keyword" ? ["reply", "post"] : ["post"];
+  return t === "join"
+    ? ["dm", "post", "review"]
+    : t === "role"
+      ? ["dm", "post"]
+      : t === "keyword"
+        ? ["reply", "post"]
+        : ["post"];
 }

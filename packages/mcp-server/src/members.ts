@@ -32,8 +32,13 @@ export function registerMemberTools({ server, ctx, actor, tool, planned }: Kit) 
     "list_members",
     {
       title: "List members by conditions",
-      description: "Count and list members matching conditions (role, no roles, join date, bots). Needs the Server Members Intent.",
-      inputSchema: { guild_id: guildId, select: MemberSelectorSchema, limit: z.number().int().min(1).max(200).default(50) },
+      description:
+        "Count and list members matching conditions (role, no roles, join date, bots). Needs the Server Members Intent.",
+      inputSchema: {
+        guild_id: guildId,
+        select: MemberSelectorSchema,
+        limit: z.number().int().min(1).max(200).default(50),
+      },
       annotations: { readOnlyHint: true },
     },
     tool(async ({ guild_id, select, limit }) => text(json(await listMembers(ctx, actor, guild_id, select, limit)))),
@@ -110,7 +115,8 @@ export function registerMemberTools({ server, ctx, actor, tool, planned }: Kit) 
     "list_member_reviews",
     {
       title: "List members waiting for review",
-      description: "Administrator only. Members held for manual review by verification (oldest first, up to 100), with the review id.",
+      description:
+        "Administrator only. Members held for manual review by verification (oldest first, up to 100), with the review id.",
       inputSchema: { guild_id: guildId },
       annotations: { readOnlyHint: true },
     },
@@ -127,6 +133,8 @@ export function registerMemberTools({ server, ctx, actor, tool, planned }: Kit) 
       inputSchema: { guild_id: guildId, review_id: z.string().min(1), approve: z.boolean() },
       annotations: { readOnlyHint: true },
     },
-    tool(async ({ guild_id, review_id, approve }) => planned(await planMemberReview(ctx, actor, guild_id, { id: review_id, approve }))),
+    tool(async ({ guild_id, review_id, approve }) =>
+      planned(await planMemberReview(ctx, actor, guild_id, { id: review_id, approve })),
+    ),
   );
 }

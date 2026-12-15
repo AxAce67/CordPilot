@@ -2,7 +2,11 @@ import type { Automation, Ctx } from "@cordpilot/core";
 import { executions } from "@cordpilot/db";
 import { and, eq } from "drizzle-orm";
 export async function run(ctx: Ctx, guild: string, key: string, label: string, job: () => Promise<unknown>) {
-  const [claim] = await ctx.db.insert(executions).values({ guild, key, label, status: "running" }).onConflictDoNothing().returning();
+  const [claim] = await ctx.db
+    .insert(executions)
+    .values({ guild, key, label, status: "running" })
+    .onConflictDoNothing()
+    .returning();
   if (!claim) return;
   let status = "done";
   try {
@@ -25,7 +29,11 @@ export function cooling(key: string, seconds: number) {
 export function pruneTimers() {
   for (const [k, time] of next) if (time <= Date.now()) next.delete(k);
 }
-export function payload(settings: Automation, reply: Automation["commands"][number]["reply"], values: Record<string, string>) {
+export function payload(
+  settings: Automation,
+  reply: Automation["commands"][number]["reply"],
+  values: Record<string, string>,
+) {
   const render = (s: string) => s.replace(/\{(user|server|count|arg|ticket)\}/g, (_, key) => values[key] ?? "");
   return {
     embeds: [
@@ -36,7 +44,12 @@ export function payload(settings: Automation, reply: Automation["commands"][numb
       },
     ],
     components: reply.link
-      ? [{ type: 1 as const, components: [{ type: 2 as const, style: 5 as const, label: reply.link.label, url: reply.link.url }] }]
+      ? [
+          {
+            type: 1 as const,
+            components: [{ type: 2 as const, style: 5 as const, label: reply.link.label, url: reply.link.url }],
+          },
+        ]
       : [],
     allowedMentions: { parse: [] },
   };

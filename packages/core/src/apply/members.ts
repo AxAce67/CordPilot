@@ -19,14 +19,19 @@ export const memberSteps: Handlers<
   update_member: async ({ rest, g, why }, step) => {
     const minutes = step.timeoutMinutes;
     const timeout =
-      minutes === undefined ? {} : { communication_disabled_until: minutes && new Date(Date.now() + minutes * 60_000).toISOString() };
+      minutes === undefined
+        ? {}
+        : { communication_disabled_until: minutes && new Date(Date.now() + minutes * 60_000).toISOString() };
     await rest.patch(Routes.guildMember(g, step.userId), { reason: why, body: { ...step.body, ...timeout } });
   },
   kick_member: async ({ rest, g, why }, step) => {
     await rest.delete(Routes.guildMember(g, step.userId), { reason: why });
   },
   ban_member: async ({ rest, g, why }, step) => {
-    await rest.put(Routes.guildBan(g, step.userId), { reason: why, body: { delete_message_seconds: step.deleteMessageSeconds } });
+    await rest.put(Routes.guildBan(g, step.userId), {
+      reason: why,
+      body: { delete_message_seconds: step.deleteMessageSeconds },
+    });
   },
   unban_member: async ({ rest, g, why }, step) => {
     await rest.delete(Routes.guildBan(g, step.userId), { reason: why });

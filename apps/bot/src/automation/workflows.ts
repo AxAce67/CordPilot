@@ -17,7 +17,8 @@ async function execute(ctx: Ctx, g: Guild, c: Automation, r: Workflow, e: Event)
       ticket: e.ticket ? String(e.ticket) : "",
     });
     if (a.type === "dm" && e.member) return e.member.send(body);
-    if (a.type === "reply" && e.message) return e.message.reply({ ...body, allowedMentions: { parse: [], repliedUser: false } });
+    if (a.type === "reply" && e.message)
+      return e.message.reply({ ...body, allowedMentions: { parse: [], repliedUser: false } });
     if (a.type === "post") {
       const channel = await g.channels.fetch(a.channel);
       if (channel?.isSendable()) return channel.send(body);
@@ -32,9 +33,16 @@ export async function onMember(ctx: Ctx, m: GuildMember, added?: string[]) {
   for (const r of c.rules) {
     if (!r.enabled) continue;
     const t = r.trigger;
-    if (added ? t.type === "role" && added.includes(t.role) : t.type === "join" && matchesAge(t.hours, Date.now() - m.user.createdTimestamp)) {
+    if (
+      added
+        ? t.type === "role" && added.includes(t.role)
+        : t.type === "join" && matchesAge(t.hours, Date.now() - m.user.createdTimestamp)
+    ) {
       if (added && cooling(m.guild.id + r.name + m.id, 60)) continue;
-      await execute(ctx, m.guild, c, r, { key: (added ? "role:" + Date.now() : "join:" + m.joinedTimestamp) + ":" + m.id, member: m });
+      await execute(ctx, m.guild, c, r, {
+        key: (added ? "role:" + Date.now() : "join:" + m.joinedTimestamp) + ":" + m.id,
+        member: m,
+      });
     }
   }
 }
@@ -42,7 +50,13 @@ export async function onKeyword(ctx: Ctx, m: Message, c: Automation) {
   if (!m.guild || m.author.bot || m.webhookId || !m.content || !c.workflowsOn) return;
   for (const r of c.rules) {
     const t = r.trigger;
-    if (!r.enabled || t.type !== "keyword" || m.channelId !== t.channel || !m.content.toLowerCase().includes(t.keyword.toLowerCase())) continue;
+    if (
+      !r.enabled ||
+      t.type !== "keyword" ||
+      m.channelId !== t.channel ||
+      !m.content.toLowerCase().includes(t.keyword.toLowerCase())
+    )
+      continue;
     if (!cooling(m.guild.id + r.name + m.author.id, 15)) await execute(ctx, m.guild, c, r, { key: m.id, message: m });
   }
 }
@@ -50,7 +64,13 @@ export function weekSlot(now: Date, weekday: number, time: string) {
   const local = new Date(+now + 9 * 3600000);
   const [hours, minutes] = time.split(":").map(Number);
   const delta =
-    ((local.getUTCDay() - weekday) * 1440 + local.getUTCHours() * 60 + local.getUTCMinutes() - hours! * 60 - minutes! + 10080) % 10080;
+    ((local.getUTCDay() - weekday) * 1440 +
+      local.getUTCHours() * 60 +
+      local.getUTCMinutes() -
+      hours! * 60 -
+      minutes! +
+      10080) %
+    10080;
   return delta < 5 ? new Date(+local - delta * 60000).toISOString().slice(0, 10) : null;
 }
 export async function scheduled(ctx: Ctx, g: Guild, c: Automation, now: Date) {
@@ -77,7 +97,9 @@ export async function scheduled(ctx: Ctx, g: Guild, c: Automation, now: Date) {
               ctx.db
                 .select({ key: executions.key })
                 .from(executions)
-                .where(and(eq(executions.guild, g.id), eq(executions.key, sql`${r.name + ":"} || ${tickets.id}::text`))),
+                .where(
+                  and(eq(executions.guild, g.id), eq(executions.key, sql`${r.name + ":"} || ${tickets.id}::text`)),
+                ),
             ),
           ),
         )

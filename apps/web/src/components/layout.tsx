@@ -112,7 +112,12 @@ function Header() {
             </Link>
           )}
           <span className="ml-1 max-md:hidden">{invite}</span>
-          <button onClick={() => setOpen(!open)} className={`${buttonClass("ghost", "sm")} lg:hidden`} aria-expanded={open} aria-label="Menu">
+          <button
+            onClick={() => setOpen(!open)}
+            className={`${buttonClass("ghost", "sm")} lg:hidden`}
+            aria-expanded={open}
+            aria-label="Menu"
+          >
             {open ? <X className="size-4" /> : <Menu className="size-4" />}
           </button>
         </div>
@@ -137,24 +142,33 @@ function Footer() {
   const { t } = useI18n();
   const config = useConfig();
   const columns = [
-    [t("footer.product"), [
-      [t("nav.features"), "/#features"],
-      [t("nav.setup"), "/#setup"],
-      [t("nav.dashboard"), "/dashboard"],
-      ...(config ? [[t("nav.invite"), inviteUrl(config.discordClientId)]] : []),
-    ]],
-    [t("footer.resources"), [
-      [t("nav.docs"), "/docs"],
-      [t("footer.tools"), "/docs/tools"],
-      [t("footer.selfHost"), "/docs/self-hosting"],
-      [t("footer.source"), GITHUB],
-      [t("footer.issues"), `${GITHUB}/issues`],
-    ]],
-    [t("footer.legal"), [
-      [t("nav.terms"), "/terms"],
-      [t("nav.privacy"), "/privacy"],
-      [t("footer.license"), `${GITHUB}/blob/main/LICENSE`],
-    ]],
+    [
+      t("footer.product"),
+      [
+        [t("nav.features"), "/#features"],
+        [t("nav.setup"), "/#setup"],
+        [t("nav.dashboard"), "/dashboard"],
+        ...(config ? [[t("nav.invite"), inviteUrl(config.discordClientId)]] : []),
+      ],
+    ],
+    [
+      t("footer.resources"),
+      [
+        [t("nav.docs"), "/docs"],
+        [t("footer.tools"), "/docs/tools"],
+        [t("footer.selfHost"), "/docs/self-hosting"],
+        [t("footer.source"), GITHUB],
+        [t("footer.issues"), `${GITHUB}/issues`],
+      ],
+    ],
+    [
+      t("footer.legal"),
+      [
+        [t("nav.terms"), "/terms"],
+        [t("nav.privacy"), "/privacy"],
+        [t("footer.license"), `${GITHUB}/blob/main/LICENSE`],
+      ],
+    ],
   ] as const;
   return (
     <footer className="site-footer">

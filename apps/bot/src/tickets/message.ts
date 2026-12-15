@@ -1,4 +1,12 @@
-import { buttonDefault, discordButtonStyle, isRatingButton, renderText, type Surface, type TicketButton, type TicketsConfig } from "@cordpilot/core";
+import {
+  buttonDefault,
+  discordButtonStyle,
+  isRatingButton,
+  renderText,
+  type Surface,
+  type TicketButton,
+  type TicketsConfig,
+} from "@cordpilot/core";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type StringSelectMenuBuilder } from "discord.js";
 import { customId, ticketLabel } from "./logic";
 import type { Ticket } from "./runtime";
@@ -15,7 +23,7 @@ export function stateOf(ticket: Ticket) {
 
 export function messageFor(ticket: Ticket, config: TicketsConfig | null, surface: Surface) {
   const lang = config?.language ?? "ja";
-  const type = config?.types.find(t => t.key === ticket.typeKey);
+  const type = config?.types.find((t) => t.key === ticket.typeKey);
   const template = config?.templates?.[surface];
   const number = ticketLabel(ticket.number);
   const label = type?.label ?? ticket.typeKey;
@@ -26,7 +34,9 @@ export function messageFor(ticket: Ticket, config: TicketsConfig | null, surface
     const edit = template?.buttons?.[action];
     const builder = new ButtonBuilder().setLabel(edit?.label ?? base.label);
     if (action === "link")
-      return builder.setStyle(ButtonStyle.Link).setURL(`https://discord.com/channels/${ticket.guildId}/${ticket.channelId}`);
+      return builder
+        .setStyle(ButtonStyle.Link)
+        .setURL(`https://discord.com/channels/${ticket.guildId}/${ticket.channelId}`);
     const id = isRatingButton(action) ? `tk:rate:${ticket.id}:${action.slice(4)}` : customId.ticket(action, ticket.id);
     return builder.setCustomId(id).setStyle(discordButtonStyle(edit?.style ?? base.style));
   }
@@ -35,13 +45,15 @@ export function messageFor(ticket: Ticket, config: TicketsConfig | null, surface
     const vars = { details, user: `<@${ticket.openerId}>`, number, type: label, status: state };
     const description = template?.description ? renderText(template.description, vars, 4096) : details.slice(0, 4096);
     return {
-      embeds: [{
-        title: template?.title ? renderText(template.title, vars, 256) : title?.slice(0, 256),
-        description: description || undefined,
-        color: template?.color ? parseInt(template.color.replace("#", ""), 16) : color,
-        ...(thumbnail ? { thumbnail: { url: thumbnail } } : {}),
-      }],
-      components: rows.map(row => row.toJSON()),
+      embeds: [
+        {
+          title: template?.title ? renderText(template.title, vars, 256) : title?.slice(0, 256),
+          description: description || undefined,
+          color: template?.color ? parseInt(template.color.replace("#", ""), 16) : color,
+          ...(thumbnail ? { thumbnail: { url: thumbnail } } : {}),
+        },
+      ],
+      components: rows.map((row) => row.toJSON()),
     };
   }
 

@@ -4,7 +4,17 @@ import { Clients } from "../../components/Clients";
 import { buttonClass, DiscordIcon } from "../../components/ui";
 import type { HomeContent } from "./content";
 
-export function Setup({ content, mcpUrl, invite, inviteLabel }: { content: HomeContent["setup"]; mcpUrl: string; invite?: string; inviteLabel: string }) {
+export function Setup({
+  content,
+  mcpUrl,
+  invite,
+  inviteLabel,
+}: {
+  content: HomeContent["setup"];
+  mcpUrl: string;
+  invite?: string;
+  inviteLabel: string;
+}) {
   const visual = [
     <div className="grid gap-3">
       {invite && (
@@ -14,7 +24,9 @@ export function Setup({ content, mcpUrl, invite, inviteLabel }: { content: HomeC
         </a>
       )}
       <ul className="setup-checks">
-        {content.checks.map((c) => <li key={c}>{c}</li>)}
+        {content.checks.map((c) => (
+          <li key={c}>{c}</li>
+        ))}
       </ul>
     </div>,
     <Clients url={mcpUrl} />,
@@ -32,7 +44,9 @@ export function Setup({ content, mcpUrl, invite, inviteLabel }: { content: HomeC
           <p className="mb-2.5 text-[12.5px] font-medium text-muted">{label}</p>
           <ul className="grid gap-2">
             {items.map((p) => (
-              <li key={p} className="rounded-lg border border-border bg-bg px-3.5 py-2 text-[13.5px]">{p}</li>
+              <li key={p} className="rounded-lg border border-border bg-bg px-3.5 py-2 text-[13.5px]">
+                {p}
+              </li>
             ))}
           </ul>
         </div>

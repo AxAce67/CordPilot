@@ -32,9 +32,15 @@ export async function syncCommands(ctx: Ctx, g: Guild, c: Automation) {
     const signature = JSON.stringify([description, options]);
     if (old?.signature === signature) continue;
     if (!old && live.some((x) => x.name === name)) {
-      await run(ctx, guild, "conflict:" + name + ":" + Math.floor(Date.now() / 86400000), "/" + name + " · conflict", async () => {
-        throw Error("Command name taken");
-      });
+      await run(
+        ctx,
+        guild,
+        "conflict:" + name + ":" + Math.floor(Date.now() / 86400000),
+        "/" + name + " · conflict",
+        async () => {
+          throw Error("Command name taken");
+        },
+      );
       continue;
     }
     const body = { name, description, options };
@@ -68,10 +74,23 @@ export async function customCommand(ctx: Ctx, i: ChatInputCommandInteraction<"ca
     where: and(eq(commands.guild, guild), eq(commands.id, i.commandId), eq(commands.name, name)),
   });
   const denied =
-    !c.commandsOn || !cmd || !own || (cmd.channel && cmd.channel !== i.channelId) || (cmd.role && !i.member.roles.cache.has(cmd.role));
-  const error = denied ? c.profile.denied : (await limited(ctx, guild, i.user.id, name, cmd!.cooldown)) ? c.profile.waiting : null;
+    !c.commandsOn ||
+    !cmd ||
+    !own ||
+    (cmd.channel && cmd.channel !== i.channelId) ||
+    (cmd.role && !i.member.roles.cache.has(cmd.role));
+  const error = denied
+    ? c.profile.denied
+    : (await limited(ctx, guild, i.user.id, name, cmd!.cooldown))
+      ? c.profile.waiting
+      : null;
   await run(ctx, guild, i.id, "/" + name + (error ? " · blocked" : ""), async () => {
-    if (error || !cmd) return i.reply({ content: error ?? c.profile.denied, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+    if (error || !cmd)
+      return i.reply({
+        content: error ?? c.profile.denied,
+        flags: MessageFlags.Ephemeral,
+        allowedMentions: { parse: [] },
+      });
     return i.reply(
       payload(c, cmd.reply, {
         user: i.user.username,

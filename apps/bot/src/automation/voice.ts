@@ -30,7 +30,10 @@ function panel(ja: boolean) {
   return {
     content: ja ? "部屋のオーナーが操作できます。" : "Room owner controls",
     components: [
-      { type: 1 as const, components: labels.map((label, i) => ({ type: 2 as const, style: 2 as const, label, custom_id: "room:" + i })) },
+      {
+        type: 1 as const,
+        components: labels.map((label, i) => ({ type: 2 as const, style: 2 as const, label, custom_id: "room:" + i })),
+      },
     ],
   };
 }
@@ -52,7 +55,12 @@ export async function voiceChange(ctx: Ctx, a: VoiceState, b: VoiceState) {
     type: ChannelType.GuildVoice,
     userLimit: c.voice.limit,
     parent: b.channel.parentId,
-    permissionOverwrites: b.channel.permissionOverwrites.cache.map((o) => ({ id: o.id, type: o.type, allow: o.allow, deny: o.deny })),
+    permissionOverwrites: b.channel.permissionOverwrites.cache.map((o) => ({
+      id: o.id,
+      type: o.type,
+      allow: o.allow,
+      deny: o.deny,
+    })),
   });
   try {
     await ctx.db.insert(rooms).values({ guild: g.id, channel: room.id, owner: m.id });
@@ -75,13 +83,21 @@ async function toggle(ctx: Ctx, room: VoiceChannel, locked: boolean) {
   await ctx.db.update(rooms).set({ locked: !locked }).where(eq(rooms.channel, room.id));
 }
 export async function roomInteraction(ctx: Ctx, i: Interaction) {
-  if (!(i.isButton() || i.isModalSubmit() || i.isUserSelectMenu()) || !i.customId.startsWith("room:") || !i.inCachedGuild()) return false;
+  if (
+    !(i.isButton() || i.isModalSubmit() || i.isUserSelectMenu()) ||
+    !i.customId.startsWith("room:") ||
+    !i.inCachedGuild()
+  )
+    return false;
   const room = i.channel;
   const ja = i.locale === "ja",
     flags = MessageFlags.Ephemeral;
   const row = room ? await find(ctx, i.guildId, room.id) : undefined;
   if (!row || room?.type !== ChannelType.GuildVoice || row.owner !== i.user.id || !room.members.has(i.user.id)) {
-    await i.reply({ flags, content: ja ? "入室中のオーナー専用です。" : "Only the current owner in this room can do this." });
+    await i.reply({
+      flags,
+      content: ja ? "入室中のオーナー専用です。" : "Only the current owner in this room can do this.",
+    });
     return true;
   }
   if (i.isButton() && i.customId === "room:0") {
@@ -129,7 +145,9 @@ export async function roomInteraction(ctx: Ctx, i: Interaction) {
     } else await toggle(ctx, room, row.locked);
     await i.editReply(ja ? "更新しました。" : "Updated.");
   } catch {
-    await i.editReply(ja ? "変更できません。入力と既存の権限を確認してください。" : "Check inputs and existing permissions.");
+    await i.editReply(
+      ja ? "変更できません。入力と既存の権限を確認してください。" : "Check inputs and existing permissions.",
+    );
   }
   return true;
 }

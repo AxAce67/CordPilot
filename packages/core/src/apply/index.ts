@@ -2,7 +2,14 @@ import type { REST } from "@discordjs/rest";
 import type { Plan, Step } from "../plan";
 import { safeFailure } from "../util";
 import { actionSteps } from "./actions";
-import { createApplier, type ApplyOptions, type Applier, type Handlers, type StepOutput, type StepResult } from "./context";
+import {
+  createApplier,
+  type ApplyOptions,
+  type Applier,
+  type Handlers,
+  type StepOutput,
+  type StepResult,
+} from "./context";
 import { memberSteps } from "./members";
 import { moduleSteps } from "./modules";
 import { structureSteps } from "./structure";

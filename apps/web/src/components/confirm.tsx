@@ -21,7 +21,11 @@ export function ConfirmHost() {
   useEffect(() => {
     if (!current || ref.current?.open) return;
     ref.current?.showModal();
-    ref.current?.querySelector<HTMLButtonElement>(current.danger ? ".confirm-actions button" : ".confirm-actions button:last-child")?.focus();
+    ref.current
+      ?.querySelector<HTMLButtonElement>(
+        current.danger ? ".confirm-actions button" : ".confirm-actions button:last-child",
+      )
+      ?.focus();
   }, [current]);
   const close = (ok: boolean) => {
     current?.done(ok);
@@ -61,9 +65,7 @@ export function ConfirmHost() {
             <Button type="button" variant="secondary" onClick={() => close(false)}>
               {lang === "ja" ? "キャンセル" : "Cancel"}
             </Button>
-            <Button variant={current.danger ? "danger" : "primary"}>
-              {current.action}
-            </Button>
+            <Button variant={current.danger ? "danger" : "primary"}>{current.action}</Button>
           </div>
         </form>
       )}

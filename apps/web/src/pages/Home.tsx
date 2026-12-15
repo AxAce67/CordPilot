@@ -78,7 +78,9 @@ export function Home() {
               <p className="lp-lead mt-6">{c.hero.lead}</p>
               <div className="mt-9">{ctas}</div>
               <p className="mt-6 text-sm text-muted">
-                {lang === "ja" ? "無料・APIキー不要。Claude Code、Codex、Claudeアプリで使えます。" : "Free, no API key. Works with Claude Code, Codex and the Claude app."}
+                {lang === "ja"
+                  ? "無料・APIキー不要。Claude Code、Codex、Claudeアプリで使えます。"
+                  : "Free, no API key. Works with Claude Code, Codex and the Claude app."}
               </p>
             </div>
             <HeroDemo chat={c.chat} />
@@ -143,7 +145,9 @@ export function Home() {
               <div className="border-t border-white/5" />
               <BotMessage time={c.tickets.opened.time}>
                 <p>
-                  <span className="rounded-[3px] bg-[#5865f2]/30 px-0.5 text-[#c9cdfb]">{c.tickets.opened.mention.split(" ")[0]}</span>{" "}
+                  <span className="rounded-[3px] bg-[#5865f2]/30 px-0.5 text-[#c9cdfb]">
+                    {c.tickets.opened.mention.split(" ")[0]}
+                  </span>{" "}
                   {c.tickets.opened.mention.split(" ").slice(1).join(" ")}
                 </p>
                 <Embed
@@ -209,7 +213,12 @@ export function Home() {
         </Section>
 
         <Section id="setup" title={c.setup.title} lead={c.setup.lead}>
-          <Setup content={c.setup} mcpUrl={config?.mcpUrl ?? FALLBACK_MCP_URL} invite={invite} inviteLabel={c.hero.invite} />
+          <Setup
+            content={c.setup}
+            mcpUrl={config?.mcpUrl ?? FALLBACK_MCP_URL}
+            invite={invite}
+            inviteLabel={c.hero.invite}
+          />
         </Section>
 
         <Section id="faq" title={c.faq.title}>

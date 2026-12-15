@@ -5,14 +5,27 @@ import { crossed, staffPlan } from "../src/staff/cases";
 import { defaults, settings, staffChange, type Settings } from "../src/staff/schema";
 
 const channel = "111111111111111111";
-const config: Settings = { ...defaults, logs: [{ category: "message", title: "Log", color: "#ababab", days: 1, channel }] };
-const event = { category: "message" as const, guildId: "g", event: "delete", body: "private", userId: "u", roles: ["r"], channelId: "c" };
+const config: Settings = {
+  ...defaults,
+  logs: [{ category: "message", title: "Log", color: "#ababab", days: 1, channel }],
+};
+const event = {
+  category: "message" as const,
+  guildId: "g",
+  event: "delete",
+  body: "private",
+  userId: "u",
+  roles: ["r"],
+  channelId: "c",
+};
 it("requires separate opt-ins for an event and its message body", () => {
   expect(prepare(defaults, event)).toBeUndefined();
   expect(prepare(config, event)?.detail).toBe("");
   expect(
-    prepare({ ...config, content: true }, { ...event, body: "private https://example.invalid/" + ["webhooks", "123", "secret"].join("/") })
-      ?.detail,
+    prepare(
+      { ...config, content: true },
+      { ...event, body: "private https://example.invalid/" + ["webhooks", "123", "secret"].join("/") },
+    )?.detail,
   ).toBe("private [redacted]");
 });
 it("skips excluded members, roles, channels and the destination itself", () => {
@@ -27,9 +40,13 @@ it("only triggers newly crossed thresholds and orders the highest first", () => 
   expect(crossed({ ...defaults, automatic: true }, 1, 10).map((t) => t.points)).toEqual([10, 5, 3]);
 });
 it("rejects duplicate thresholds, unlimited log retention and zero point warnings", () => {
-  expect(settings.safeParse({ ...config, thresholds: [...config.thresholds, ...config.thresholds] }).success).toBe(false);
+  expect(settings.safeParse({ ...config, thresholds: [...config.thresholds, ...config.thresholds] }).success).toBe(
+    false,
+  );
   expect(settings.safeParse({ ...config, logs: config.logs.map((r) => ({ ...r, days: 0 })) }).success).toBe(false);
-  expect(staffChange.safeParse({ action: "warn", user: channel, reason: "x", dm: false, points: 0 }).success).toBe(false);
+  expect(staffChange.safeParse({ action: "warn", user: channel, reason: "x", dm: false, points: 0 }).success).toBe(
+    false,
+  );
 });
 const ctx = { db: { query: { moduleConfigs: { findFirst: async () => null } } } } as unknown as Ctx;
 const plan = (permissions = "8", previous = defaults) =>

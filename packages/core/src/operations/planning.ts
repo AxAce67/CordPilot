@@ -1,11 +1,11 @@
-import {automationPlan} from "../automation/config"
-import {staffPlan} from "../staff/cases"
-import {securityPlan} from "../security"
-import {publicationPlan} from "../messages/plan";
+import { automationPlan } from "../automation/config";
+import { staffPlan } from "../staff/cases";
+import { securityPlan } from "../security";
+import { publicationPlan } from "../messages/plan";
 import { assignmentPlan } from "../modules/assignment";
 import { reviewPlan } from "../modules/admissions";
 import { stableStringify } from "../util";
-import { AccessDenied,requireAdmin } from "../access";
+import { AccessDenied, requireAdmin } from "../access";
 import { CommunitySchema, communityPlan, readCommunity, staffRoles } from "../modules/community";
 import { approvalModes, operations } from "@cordpilot/db";
 import { Routes, type APIGuildMember } from "discord-api-types/v10";
@@ -34,16 +34,21 @@ import { fetchResources, fetchTarget } from "./resources";
 const BULK_THRESHOLD = 10;
 
 interface Planner {
-  build(ctx: Ctx, actor: Actor, snap: Snapshot, input: unknown): Promise<{ plan: Plan; input: unknown; before: unknown }>;
+  build(
+    ctx: Ctx,
+    actor: Actor,
+    snap: Snapshot,
+    input: unknown,
+  ): Promise<{ plan: Plan; input: unknown; before: unknown }>;
 }
 
 export const planners: Record<string, Planner> = {
   ticket_assignment: { build: (ctx, actor, snap, input) => assignmentPlan(ctx, actor, snap.guild.id, input) },
   member_review: { build: reviewPlan },
-  automation:{build:automationPlan},
-  staff:{build:staffPlan},
-  security:{build:securityPlan},
-  publication:{build:publicationPlan},
+  automation: { build: automationPlan },
+  staff: { build: staffPlan },
+  security: { build: securityPlan },
+  publication: { build: publicationPlan },
   server_spec: {
     async build(ctx, actor, snap, raw) {
       const spec = ServerSpecSchema.parse(raw);
@@ -73,13 +78,18 @@ export const planners: Record<string, Planner> = {
   module_config: {
     async build(ctx, actor, snap, raw) {
       const { module, config, previous } = z
-        .object({ module: z.enum([TICKET_MODULE, "community"]), config: z.unknown(), previous: CommunitySchema.optional() })
+        .object({
+          module: z.enum([TICKET_MODULE, "community"]),
+          config: z.unknown(),
+          previous: CommunitySchema.optional(),
+        })
         .parse(raw);
       if (module === "community") {
         const current = await readCommunity(ctx, snap.guild.id);
         const saved = CommunitySchema.parse(current ?? { panels: [] });
-        if(saved.verification || CommunitySchema.nullable().parse(config)?.verification) requireAdmin(snap)
-        if (previous && stableStringify(previous) !== stableStringify(saved)) throw new AccessDenied("設定が変更されました。再読み込みしてください");
+        if (saved.verification || CommunitySchema.nullable().parse(config)?.verification) requireAdmin(snap);
+        if (previous && stableStringify(previous) !== stableStringify(saved))
+          throw new AccessDenied("設定が変更されました。再読み込みしてください");
         return {
           plan: communityPlan(snap, config, current, await staffRoles(ctx, snap.guild.id)),
           input: { module, config, previous: saved },
@@ -108,14 +118,32 @@ export const planners: Record<string, Planner> = {
       const userIds = [...new Set(actions.flatMap((a) => ("user" in a && a.user ? [a.user] : [])))];
       const targets = new Map<string, TargetMember>();
       if (userIds.length > BULK_THRESHOLD) {
-        const [all, bans] = await Promise.all([members ?? fetchAllMembers(ctx.rest, guildId), fetchAllBans(ctx.rest, guildId)]);
+        const [all, bans] = await Promise.all([
+          members ?? fetchAllMembers(ctx.rest, guildId),
+          fetchAllBans(ctx.rest, guildId),
+        ]);
         for (const [id, t] of targetsFromLists(userIds, all, bans)) targets.set(id, t);
-      } else for (const id of userIds) targets.set(id, await fetchTarget(ctx.rest, guildId, id,actions.some(a=>a.action==="unban"&&a.user===id)));
+      } else
+        for (const id of userIds)
+          targets.set(
+            id,
+            await fetchTarget(
+              ctx.rest,
+              guildId,
+              id,
+              actions.some((a) => a.action === "unban" && a.user === id),
+            ),
+          );
       const pruneCounts = new Map<number, number>();
       for (const a of actions)
         if (a.action === "prune") {
-          const roleIds = a.includeRoles.flatMap((ref) => snap.roles.find((r) => r.id === ref || r.name === ref)?.id ?? []);
-          const query = new URLSearchParams({ days: String(a.days), ...(roleIds.length ? { include_roles: roleIds.join(",") } : {}) });
+          const roleIds = a.includeRoles.flatMap(
+            (ref) => snap.roles.find((r) => r.id === ref || r.name === ref)?.id ?? [],
+          );
+          const query = new URLSearchParams({
+            days: String(a.days),
+            ...(roleIds.length ? { include_roles: roleIds.join(",") } : {}),
+          });
           const res = (await ctx.rest.get(Routes.guildPrune(guildId), { query })) as { pruned: number };
           pruneCounts.set(a.days, res.pruned);
         }
@@ -126,7 +154,14 @@ export const planners: Record<string, Planner> = {
   },
 };
 
-export async function createOperation(ctx: Ctx, actor: Actor, snap: Snapshot, kind: string, input: unknown, revertOf?: string) {
+export async function createOperation(
+  ctx: Ctx,
+  actor: Actor,
+  snap: Snapshot,
+  kind: string,
+  input: unknown,
+  revertOf?: string,
+) {
   const guildId = snap.guild.id;
   const built = await planners[kind]!.build(ctx, actor, snap, input);
   const { plan } = built;

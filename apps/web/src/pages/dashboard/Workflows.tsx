@@ -11,18 +11,30 @@ function Response({ value, change, c, ja }: { value: Reply; change: (v: Reply) =
     <div className="stack">
       <label>
         {ja ? "見出し" : "Title"}
-        <input maxLength={150} value={value.title ?? ""} onChange={(e) => change({ ...value, title: e.target.value || undefined })} />
+        <input
+          maxLength={150}
+          value={value.title ?? ""}
+          onChange={(e) => change({ ...value, title: e.target.value || undefined })}
+        />
       </label>
       <label>
         {ja ? "本文" : "Body"}
-        <textarea required rows={4} maxLength={1700} value={value.body} onChange={(e) => change({ ...value, body: e.target.value })} />
+        <textarea
+          required
+          rows={4}
+          maxLength={1700}
+          value={value.body}
+          onChange={(e) => change({ ...value, body: e.target.value })}
+        />
       </label>
       <small>{"{user} · {server} · {count} · {arg} · {ticket}"}</small>
       <label>
         <input
           type="checkbox"
           checked={!!link}
-          onChange={(e) => change({ ...value, link: e.target.checked ? { label: ja ? "開く" : "Open", url: "" } : undefined })}
+          onChange={(e) =>
+            change({ ...value, link: e.target.checked ? { label: ja ? "開く" : "Open", url: "" } : undefined })
+          }
         />
         {ja ? "リンクボタン" : "Link button"}
       </label>
@@ -30,7 +42,12 @@ function Response({ value, change, c, ja }: { value: Reply; change: (v: Reply) =
         <>
           <label>
             {ja ? "ボタン名" : "Label"}
-            <input required maxLength={80} value={link.label} onChange={(e) => change({ ...value, link: { ...link, label: e.target.value } })} />
+            <input
+              required
+              maxLength={80}
+              value={link.label}
+              onChange={(e) => change({ ...value, link: { ...link, label: e.target.value } })}
+            />
           </label>
           <label>
             URL
@@ -83,12 +100,17 @@ export function Command({ data, ja, c, patch }: Editor) {
     <>
       <Toggle
         title={ja ? "カスタムコマンドを使う" : "Use custom commands"}
-        description={ja ? "/rules のようなスラッシュコマンドを作り、決まった返信をさせます。" : "Create slash commands such as /rules that send a fixed reply."}
+        description={
+          ja
+            ? "/rules のようなスラッシュコマンドを作り、決まった返信をさせます。"
+            : "Create slash commands such as /rules that send a fixed reply."
+        }
         checked={c.commandsOn}
         change={(commandsOn) => patch({ commandsOn })}
       />
       {c.commands.map((cmd, i) => {
-        const change = (d: Partial<typeof cmd>) => patch({ commands: c.commands.map((x, j) => (i === j ? { ...x, ...d } : x)) });
+        const change = (d: Partial<typeof cmd>) =>
+          patch({ commands: c.commands.map((x, j) => (i === j ? { ...x, ...d } : x)) });
         return (
           <div className="split item-card" key={i}>
             <div className="stack">
@@ -104,16 +126,30 @@ export function Command({ data, ja, c, patch }: Editor) {
               </label>
               <label>
                 {ja ? "説明" : "Description"}
-                <input required maxLength={100} value={cmd.description} onChange={(e) => change({ description: e.target.value })} />
+                <input
+                  required
+                  maxLength={100}
+                  value={cmd.description}
+                  onChange={(e) => change({ description: e.target.value })}
+                />
               </label>
               <label className="check">
-                <input type="checkbox" checked={cmd.argument} onChange={(e) => change({ argument: e.target.checked })} />
+                <input
+                  type="checkbox"
+                  checked={cmd.argument}
+                  onChange={(e) => change({ argument: e.target.checked })}
+                />
                 {ja ? "テキスト引数を必須にする" : "Require text argument"} · {"{arg}"}
               </label>
               <Role {...{ data, ja }} value={cmd.role} change={(role) => change({ role: role || undefined })} />
               <label>
                 {ja ? "実行チャンネル" : "Run in"}
-                <Channel {...{ data, ja }} optional value={cmd.channel ?? ""} change={(channel) => change({ channel: channel || undefined })} />
+                <Channel
+                  {...{ data, ja }}
+                  optional
+                  value={cmd.channel ?? ""}
+                  change={(channel) => change({ channel: channel || undefined })}
+                />
               </label>
               <label>
                 {ja ? "クールダウン（秒）" : "Cooldown (seconds)"}
@@ -126,7 +162,11 @@ export function Command({ data, ja, c, patch }: Editor) {
                   onChange={(e) => change({ cooldown: Number(e.target.value) })}
                 />
               </label>
-              <Button type="button" variant="ghost" onClick={() => patch({ commands: c.commands.filter((x) => x !== cmd) })}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => patch({ commands: c.commands.filter((x) => x !== cmd) })}
+              >
                 {ja ? "削除" : "Remove"}
               </Button>
             </div>
@@ -138,7 +178,11 @@ export function Command({ data, ja, c, patch }: Editor) {
         type="button"
         variant="secondary"
         disabled={c.commands.length >= 25}
-        onClick={() => patch({ commands: [...c.commands, { name: "", description: "", argument: false, cooldown: 10, reply: sample() }] })}
+        onClick={() =>
+          patch({
+            commands: [...c.commands, { name: "", description: "", argument: false, cooldown: 10, reply: sample() }],
+          })
+        }
       >
         {ja ? "コマンドを追加" : "Add command"}
       </Button>
@@ -157,7 +201,14 @@ function action(type: Rule["action"]["type"], previous?: Rule["action"]): Rule["
   if (type === "post") return { type, channel: previous?.type === "post" ? previous.channel : "", reply };
   return type === "review" ? { type } : { type, reply };
 }
-function Workflow({ data, ja, c, r, set, remove }: Editor & { r: Rule; set: (delta: Partial<Rule>) => void; remove: () => void }) {
+function Workflow({
+  data,
+  ja,
+  c,
+  r,
+  set,
+  remove,
+}: Editor & { r: Rule; set: (delta: Partial<Rule>) => void; remove: () => void }) {
   const t = r.trigger,
     a = r.action;
   const labels = {
@@ -221,7 +272,11 @@ function Workflow({ data, ja, c, r, set, remove }: Editor & { r: Rule; set: (del
           </label>
         )}
         {a.type === "review" ? (
-          <p>{ja ? "参加認証で同意後に審査待ちになります。" : "Requires verification. Requests queue after accepting the rules."}</p>
+          <p>
+            {ja
+              ? "参加認証で同意後に審査待ちになります。"
+              : "Requires verification. Requests queue after accepting the rules."}
+          </p>
         ) : (
           <Response {...{ c, ja }} value={a.reply} change={(reply) => set({ action: { ...a, reply } })} />
         )}
@@ -229,10 +284,17 @@ function Workflow({ data, ja, c, r, set, remove }: Editor & { r: Rule; set: (del
     </div>
   );
 }
-function Conditions({ t, data, ja, set }: Pick<Editor, "data" | "ja"> & { t: Rule["trigger"]; set: (d: Partial<Rule>) => void }) {
+function Conditions({
+  t,
+  data,
+  ja,
+  set,
+}: Pick<Editor, "data" | "ja"> & { t: Rule["trigger"]; set: (d: Partial<Rule>) => void }) {
   return (
     <>
-      {t.type === "role" && <Role {...{ data, ja }} required value={t.role} change={(role) => set({ trigger: { ...t, role } })} />}
+      {t.type === "role" && (
+        <Role {...{ data, ja }} required value={t.role} change={(role) => set({ trigger: { ...t, role } })} />
+      )}
       {t.type === "join" && (
         <label>
           {ja ? "アカウント作成後の時間上限（0は全員）" : "Account age under hours (0 = all)"}
@@ -254,7 +316,12 @@ function Conditions({ t, data, ja, set }: Pick<Editor, "data" | "ja"> & { t: Rul
           </label>
           <label>
             {ja ? "含まれる文字列" : "Contains"}
-            <input required maxLength={100} value={t.keyword} onChange={(e) => set({ trigger: { ...t, keyword: e.target.value } })} />
+            <input
+              required
+              maxLength={100}
+              value={t.keyword}
+              onChange={(e) => set({ trigger: { ...t, keyword: e.target.value } })}
+            />
           </label>
         </>
       )}
@@ -285,7 +352,12 @@ function Conditions({ t, data, ja, set }: Pick<Editor, "data" | "ja"> & { t: Rul
           </label>
           <label>
             JST
-            <input type="time" required value={t.time} onChange={(e) => set({ trigger: { ...t, time: e.target.value } })} />
+            <input
+              type="time"
+              required
+              value={t.time}
+              onChange={(e) => set({ trigger: { ...t, time: e.target.value } })}
+            />
           </label>
         </>
       )}
@@ -319,7 +391,9 @@ export function Workflows(editor: Editor) {
         type="button"
         variant="secondary"
         disabled={c.rules.length >= 25}
-        onClick={() => patch({ rules: [...c.rules, { name: "", enabled: true, trigger: triggers.join, action: action("dm") }] })}
+        onClick={() =>
+          patch({ rules: [...c.rules, { name: "", enabled: true, trigger: triggers.join, action: action("dm") }] })
+        }
       >
         {ja ? "ルールを追加" : "Add rule"}
       </Button>

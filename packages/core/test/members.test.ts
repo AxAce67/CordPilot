@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { ALL_PERMISSIONS, buildMemberPlan, expandSelectors, MemberActionsSchema, MemberSelectorSchema, selectMembers, toBits, type Snapshot, type TargetMember } from "../src";
+import {
+  ALL_PERMISSIONS,
+  buildMemberPlan,
+  expandSelectors,
+  MemberActionsSchema,
+  MemberSelectorSchema,
+  selectMembers,
+  toBits,
+  type Snapshot,
+  type TargetMember,
+} from "../src";
 
 const id = (n: number) => `1000000000000${String(n).padStart(5, "0")}`;
 const G = id(0);
@@ -72,7 +82,9 @@ describe("buildMemberPlan", () => {
   });
 
   it("refuses roles at or above the bot, and members above the bot", () => {
-    expect(messages(plan([{ action: "add_roles", user: ALICE, roles: ["Senior"] }]))).toContain("Botの最上位ロール以上");
+    expect(messages(plan([{ action: "add_roles", user: ALICE, roles: ["Senior"] }]))).toContain(
+      "Botの最上位ロール以上",
+    );
     expect(messages(plan([{ action: "kick", user: BOB }]))).toContain("Botの最上位ロール以上");
   });
 
@@ -83,11 +95,17 @@ describe("buildMemberPlan", () => {
 
   it("keeps timeout duration relative so the plan stays comparable", () => {
     const p = plan([{ action: "timeout", user: ALICE, minutes: 60, reason: "spam" }]);
-    expect(p.steps).toEqual([{ op: "update_member", userId: ALICE, user: "u10 (" + ALICE + ")", body: {}, timeoutMinutes: 60, reason: "spam" }]);
+    expect(p.steps).toEqual([
+      { op: "update_member", userId: ALICE, user: "u10 (" + ALICE + ")", body: {}, timeoutMinutes: 60, reason: "spam" },
+    ]);
   });
 
   it("bans non-members by ID and unbans only banned users", () => {
-    const p = plan([{ action: "ban", user: STRANGER }, { action: "unban", user: STRANGER }, { action: "unban", user: ALICE }]);
+    const p = plan([
+      { action: "ban", user: STRANGER },
+      { action: "unban", user: STRANGER },
+      { action: "unban", user: ALICE },
+    ]);
     expect(p.steps.map((s) => s.op)).toEqual(["ban_member", "unban_member"]);
     expect(messages(p)).toContain("BANされていない");
     expect(messages(plan([{ action: "kick", user: STRANGER }]))).toContain("メンバーではありません");
@@ -100,8 +118,20 @@ describe("buildMemberPlan", () => {
   });
 
   it("applies the acting user's hierarchy and permissions too", () => {
-    const actor = { userId: id(20), permissions: toBits(["ManageRoles"]).toString(), topRole: { id: id(301), position: 3 } };
-    const m = messages(plan([{ action: "add_roles", user: ALICE, roles: ["Admin"] }, { action: "kick", user: ALICE }], snap(actor)));
+    const actor = {
+      userId: id(20),
+      permissions: toBits(["ManageRoles"]).toString(),
+      topRole: { id: id(301), position: 3 },
+    };
+    const m = messages(
+      plan(
+        [
+          { action: "add_roles", user: ALICE, roles: ["Admin"] },
+          { action: "kick", user: ALICE },
+        ],
+        snap(actor),
+      ),
+    );
     expect(m).toContain("あなたの最上位ロール以上");
     expect(m).toContain("あなたに「メンバーをキック (KickMembers)」権限がありません");
   });
@@ -124,7 +154,8 @@ describe("member selectors", () => {
   ] as never[];
 
   it("filters by roles, join date and bots", () => {
-    const ids = (sel: unknown) => selectMembers(snap(), all, MemberSelectorSchema.parse(sel)).map((x: { user: { id: string } }) => x.user.id);
+    const ids = (sel: unknown) =>
+      selectMembers(snap(), all, MemberSelectorSchema.parse(sel)).map((x: { user: { id: string } }) => x.user.id);
     expect(ids({ noRoles: true })).toEqual([id(1), id(30)]);
     expect(ids({ noRoles: true, includeBots: true })).toEqual([id(1), id(30), id(31)]);
     expect(ids({ hasRole: ["Member", "Senior"] })).toEqual([id(10), id(11)]);
@@ -132,13 +163,21 @@ describe("member selectors", () => {
   });
 
   it("expands into per-member actions, skipping the owner and members the bot cannot moderate", () => {
-    const { actions, notes } = expandSelectors(snap(), all, MemberActionsSchema.parse([{ action: "kick", select: { joinedBefore: "2025-12-01T00:00:00Z" } }]));
+    const { actions, notes } = expandSelectors(
+      snap(),
+      all,
+      MemberActionsSchema.parse([{ action: "kick", select: { joinedBefore: "2025-12-01T00:00:00Z" } }]),
+    );
     expect(actions.map((a) => "user" in a && a.user)).toEqual([id(10), id(12), id(30)]);
     expect(notes.join()).toContain("1人を除外");
   });
 
   it("does not time out administrators picked by a selector", () => {
-    const { actions } = expandSelectors(snap(), all, MemberActionsSchema.parse([{ action: "timeout", minutes: 5, select: { hasRole: ["Admin"] } }]));
+    const { actions } = expandSelectors(
+      snap(),
+      all,
+      MemberActionsSchema.parse([{ action: "timeout", minutes: 5, select: { hasRole: ["Admin"] } }]),
+    );
     expect(actions).toEqual([]);
   });
 });

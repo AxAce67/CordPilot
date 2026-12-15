@@ -24,7 +24,13 @@ export function Order({
 }) {
   return (
     <div className="flex gap-1">
-      <button type="button" disabled={!index} className="p-1 disabled:opacity-25" aria-label={ja ? "上へ" : "Move up"} onClick={() => move(-1)}>
+      <button
+        type="button"
+        disabled={!index}
+        className="p-1 disabled:opacity-25"
+        aria-label={ja ? "上へ" : "Move up"}
+        onClick={() => move(-1)}
+      >
         <ChevronUp size={17} />
       </button>
       <button
@@ -48,7 +54,8 @@ function Fields({ ja, e, update }: Part) {
   return (
     <div className="space-y-3">
       {fields.map((f, i) => {
-        const patch = (delta: Partial<typeof f>) => update({ fields: fields.map((item, j) => (j === i ? { ...item, ...delta } : item)) });
+        const patch = (delta: Partial<typeof f>) =>
+          update({ fields: fields.map((item, j) => (j === i ? { ...item, ...delta } : item)) });
         return (
           <div className="space-y-2 border-l-2 border-border pl-3" key={i}>
             <div className="flex justify-between items-center">
@@ -94,7 +101,12 @@ function Fields({ ja, e, update }: Part) {
 }
 
 function Details({ ja, e, update }: Part) {
-  const field = (label: string, value: string | undefined, change: (s: string | undefined) => void, maxLength = 2048) => (
+  const field = (
+    label: string,
+    value: string | undefined,
+    change: (s: string | undefined) => void,
+    maxLength = 2048,
+  ) => (
     <label>
       {label}
       <input maxLength={maxLength} value={value ?? ""} onChange={(ev) => change(ev.target.value || undefined)} />
@@ -102,26 +114,46 @@ function Details({ ja, e, update }: Part) {
   );
   return (
     <details>
-      <summary className="cursor-pointer py-2 font-medium">{ja ? "投稿者・画像・フッター" : "Author, images & footer"}</summary>
+      <summary className="cursor-pointer py-2 font-medium">
+        {ja ? "投稿者・画像・フッター" : "Author, images & footer"}
+      </summary>
       <div className="space-y-3">
-        {field(ja ? "投稿者" : "Author", e.author?.name, (name) => update({ author: name ? { ...e.author, name } : undefined }), 256)}
+        {field(
+          ja ? "投稿者" : "Author",
+          e.author?.name,
+          (name) => update({ author: name ? { ...e.author, name } : undefined }),
+          256,
+        )}
         {e.author && (
           <>
             {field("Author URL", e.author.url, (url) => update({ author: { ...e.author!, url } }))}
-            {field(ja ? "アイコンURL" : "Icon URL", e.author.icon_url, (icon_url) => update({ author: { ...e.author!, icon_url } }))}
+            {field(ja ? "アイコンURL" : "Icon URL", e.author.icon_url, (icon_url) =>
+              update({ author: { ...e.author!, icon_url } }),
+            )}
           </>
         )}
-        {field(ja ? "サムネイルURL" : "Thumbnail URL", e.thumbnail?.url, (url) => update({ thumbnail: url ? { url } : undefined }))}
+        {field(ja ? "サムネイルURL" : "Thumbnail URL", e.thumbnail?.url, (url) =>
+          update({ thumbnail: url ? { url } : undefined }),
+        )}
         {field(ja ? "画像URL" : "Image URL", e.image?.url, (url) => update({ image: url ? { url } : undefined }))}
-        {field(ja ? "フッター" : "Footer", e.footer?.text, (text) => update({ footer: text ? { ...e.footer, text } : undefined }), 2048)}
+        {field(
+          ja ? "フッター" : "Footer",
+          e.footer?.text,
+          (text) => update({ footer: text ? { ...e.footer, text } : undefined }),
+          2048,
+        )}
         {e.footer &&
-          field(ja ? "フッターアイコンURL" : "Footer icon URL", e.footer.icon_url, (icon_url) => update({ footer: { ...e.footer!, icon_url } }))}
+          field(ja ? "フッターアイコンURL" : "Footer icon URL", e.footer.icon_url, (icon_url) =>
+            update({ footer: { ...e.footer!, icon_url } }),
+          )}
         <label>
           {ja ? "タイムスタンプ" : "Timestamp"}
           <input
             type="datetime-local"
             value={localTime(e.timestamp ?? "")}
-            onChange={(ev) => update({ timestamp: ev.target.value ? new Date(ev.target.value).toISOString() : undefined })}
+            onChange={(ev) =>
+              update({ timestamp: ev.target.value ? new Date(ev.target.value).toISOString() : undefined })
+            }
           />
         </label>
       </div>
@@ -134,7 +166,8 @@ export function Embeds({ ja, value, patch }: Editor) {
   return (
     <div className="space-y-4">
       {list.map((e, i) => {
-        const update = (v: Partial<RichEmbed>) => patch({ embeds: list.map((item, j) => (j === i ? { ...item, ...v } : item)) });
+        const update = (v: Partial<RichEmbed>) =>
+          patch({ embeds: list.map((item, j) => (j === i ? { ...item, ...v } : item)) });
         return (
           <div key={i} className="space-y-3 rounded-lg border border-border bg-surface p-4">
             <div className="flex justify-between items-center">
@@ -147,11 +180,20 @@ export function Embeds({ ja, value, patch }: Editor) {
             </div>
             <label>
               {ja ? "タイトル" : "Title"}
-              <input value={e.title ?? ""} maxLength={256} onChange={(ev) => update({ title: ev.target.value || undefined })} />
+              <input
+                value={e.title ?? ""}
+                maxLength={256}
+                onChange={(ev) => update({ title: ev.target.value || undefined })}
+              />
             </label>
             <label>
               {ja ? "タイトルURL" : "Title URL"}
-              <input type="url" placeholder="https://" value={e.url ?? ""} onChange={(ev) => update({ url: ev.target.value || undefined })} />
+              <input
+                type="url"
+                placeholder="https://"
+                value={e.url ?? ""}
+                onChange={(ev) => update({ url: ev.target.value || undefined })}
+              />
             </label>
             <MessageText
               label={ja ? "説明" : "Description"}
@@ -182,7 +224,13 @@ export function Embeds({ ja, value, patch }: Editor) {
         );
       })}
       <div className="flex justify-between items-center flex-wrap gap-2">
-        <Button type="button" size="sm" variant="secondary" disabled={list.length >= 10} onClick={() => patch({ embeds: [...list, {}] })}>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={list.length >= 10}
+          onClick={() => patch({ embeds: [...list, {}] })}
+        >
           <Plus size={14} />
           {ja ? "Embedを追加" : "Add embed"}
         </Button>

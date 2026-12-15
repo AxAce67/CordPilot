@@ -25,7 +25,18 @@ export function Moderation(props: Props) {
       live = false;
     };
   }, [id]);
-  const labels: Record<string, string> = {warn:"警告",note:"メモ",revoke:"取り消し",ban_member:"BAN",unban_member:"BAN解除",kick_member:"キック", timeout: "タイムアウト", remove_timeout: "解除", warning: "警告", automod: "AutoMod" };
+  const labels: Record<string, string> = {
+    warn: "警告",
+    note: "メモ",
+    revoke: "取り消し",
+    ban_member: "BAN",
+    unban_member: "BAN解除",
+    kick_member: "キック",
+    timeout: "タイムアウト",
+    remove_timeout: "解除",
+    warning: "警告",
+    automod: "AutoMod",
+  };
   return (
     <div className="sections">
       <div className="split">
@@ -33,24 +44,29 @@ export function Moderation(props: Props) {
         <AutoMod {...props} />
       </div>
       <section>
-      <div className="section-title"><h2>{ja ? "自分が行った対応" : "Your moderation actions"}</h2></div>
-      {rows === null ? (
-        <p className="notice danger">{ja ? "取得できませんでした" : "Could not load log"}</p>
-      ) : (
-        rows && (
-          <div className={rows.length ? "records" : undefined}>
-            {!rows.length && <p className="empty panel">{ja ? "適用済みの操作はありません" : "No applied actions"}</p>}
-            {rows.map((r) => (
-              <Link className="backup-row justify-between" key={r.id} to={"?op=" + r.id}>
-                <span>
-                  <strong className="font-medium">{ja ? labels[r.kind]??r.kind : r.kind}</strong> <span className="text-muted">· {r.target}</span>
-                </span>
-                <time className="text-muted">{date(r.createdAt)}</time>
-              </Link>
-            ))}
-          </div>
-        )
-      )}
+        <div className="section-title">
+          <h2>{ja ? "自分が行った対応" : "Your moderation actions"}</h2>
+        </div>
+        {rows === null ? (
+          <p className="notice danger">{ja ? "取得できませんでした" : "Could not load log"}</p>
+        ) : (
+          rows && (
+            <div className={rows.length ? "records" : undefined}>
+              {!rows.length && (
+                <p className="empty panel">{ja ? "適用済みの操作はありません" : "No applied actions"}</p>
+              )}
+              {rows.map((r) => (
+                <Link className="backup-row justify-between" key={r.id} to={"?op=" + r.id}>
+                  <span>
+                    <strong className="font-medium">{ja ? (labels[r.kind] ?? r.kind) : r.kind}</strong>{" "}
+                    <span className="text-muted">· {r.target}</span>
+                  </span>
+                  <time className="text-muted">{date(r.createdAt)}</time>
+                </Link>
+              ))}
+            </div>
+          )
+        )}
       </section>
     </div>
   );
@@ -130,12 +146,13 @@ function AutoMod({ data, ja, plan }: Props) {
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
-        const trigger = spam === "spam" ? { type: spam } : { ...existing?.trigger, type: spam, limit: Number(f.get("limit")) };
+        const trigger =
+          spam === "spam" ? { type: spam } : { ...existing?.trigger, type: spam, limit: Number(f.get("limit")) };
         const actions = (existing?.actions ?? [])
-          .filter(a => a.type === "alert" ? !!log : a.type !== "block" || f.has("block"))
-          .map(a => a.type === "alert" ? {...a,channel:log} : a);
-        if (f.has("block") && !actions.some(a=>a.type==="block")) actions.push({ type:"block" });
-        if (log && !actions.some(a=>a.type==="alert")) actions.push({ type:"alert",channel:log });
+          .filter((a) => (a.type === "alert" ? !!log : a.type !== "block" || f.has("block")))
+          .map((a) => (a.type === "alert" ? { ...a, channel: log } : a));
+        if (f.has("block") && !actions.some((a) => a.type === "block")) actions.push({ type: "block" });
+        if (log && !actions.some((a) => a.type === "alert")) actions.push({ type: "alert", channel: log });
         plan({
           automod: [
             {

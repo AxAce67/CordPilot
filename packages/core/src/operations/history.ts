@@ -32,7 +32,13 @@ export async function failStaleApplies(ctx: Ctx, guildId: string) {
   await ctx.db
     .update(operations)
     .set({ status: "failed", error: "適用中に処理が停止しました。get_server_structure で現状を確認してください" })
-    .where(and(eq(operations.guildId, guildId), eq(operations.status, "applying"), lt(operations.updatedAt, new Date(Date.now() - STALE_MS))));
+    .where(
+      and(
+        eq(operations.guildId, guildId),
+        eq(operations.status, "applying"),
+        lt(operations.updatedAt, new Date(Date.now() - STALE_MS)),
+      ),
+    );
 }
 
 const PREVIEW_PAGE_LINES = 200;
@@ -72,7 +78,10 @@ function pageOf(text: string, page: number) {
   const lines = text.split("\n");
   const pages = Math.max(1, Math.ceil(lines.length / PREVIEW_PAGE_LINES));
   const body = lines.slice((page - 1) * PREVIEW_PAGE_LINES, page * PREVIEW_PAGE_LINES).join("\n");
-  return { previewPages: pages, preview: pages === 1 ? body : `${body}\n（${page}/${pages}ページ。続きは page を指定してください）` };
+  return {
+    previewPages: pages,
+    preview: pages === 1 ? body : `${body}\n（${page}/${pages}ページ。続きは page を指定してください）`,
+  };
 }
 
 export async function waitForOperation(ctx: Ctx, actor: Actor, operationId: string, timeoutMs: number) {
@@ -121,7 +130,9 @@ function features(m: Record<string, Record<string, any> | undefined>) {
     roles: !!(community.joinRole || community.panels?.length),
     verification: !!community.verification,
     tickets: !!m.tickets?.types?.length,
-    security: Object.entries(security).filter(([k, v]) => typeof v === "string" && v !== "off" && !["trap", "log"].includes(k)).length,
+    security: Object.entries(security).filter(
+      ([k, v]) => typeof v === "string" && v !== "off" && !["trap", "log"].includes(k),
+    ).length,
     logs: !!m.staff?.logs?.length,
     moderation: !!m.staff?.automatic,
     automation: !!(automation.workflowsOn || automation.commandsOn || automation.voiceOn),
@@ -160,7 +171,12 @@ export async function operationOverview(ctx: Ctx, actor: Actor, guildId: string,
         ),
       )
       .orderBy(desc(operations.createdAt)),
-    page === 1 ? ctx.db.select({ module: moduleConfigs.module, config: moduleConfigs.config }).from(moduleConfigs).where(eq(moduleConfigs.guildId, guildId)) : [],
+    page === 1
+      ? ctx.db
+          .select({ module: moduleConfigs.module, config: moduleConfigs.config })
+          .from(moduleConfigs)
+          .where(eq(moduleConfigs.guildId, guildId))
+      : [],
   ]);
   return {
     mode,
@@ -201,10 +217,12 @@ export async function moderationLog(ctx: Ctx, actor: Actor, guildId: string) {
   return rows.flatMap(({ id, createdAt, plan }) => {
     for (const s of (plan as Plan).steps) {
       if (s.op === "staff_case") return [{ id, createdAt, kind: s.entry.action, target: s.entry.user }];
-      if (s.op === "ban_member" || s.op === "unban_member" || s.op === "kick_member") return [{ id, createdAt, kind: s.op, target: s.userId }];
+      if (s.op === "ban_member" || s.op === "unban_member" || s.op === "kick_member")
+        return [{ id, createdAt, kind: s.op, target: s.userId }];
       if (s.op === "update_member" && s.timeoutMinutes !== undefined)
         return [{ id, createdAt, kind: s.timeoutMinutes === null ? "remove_timeout" : "timeout", target: s.userId }];
-      if (s.op === "create_automod" || s.op === "update_automod") return [{ id, createdAt, kind: "automod", target: s.name }];
+      if (s.op === "create_automod" || s.op === "update_automod")
+        return [{ id, createdAt, kind: "automod", target: s.name }];
       if (s.op === "send_message") {
         const target = String(s.body.content).match(/^\[Warning\] <@(\d+)>/)?.[1];
         if (target) return [{ id, createdAt, kind: "warning", target }];

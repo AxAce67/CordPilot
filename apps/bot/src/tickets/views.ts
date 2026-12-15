@@ -19,7 +19,18 @@ const STATE_COLOR: Record<TicketState, number> = {
 };
 
 const stateLabel = (state: TicketState, lang: Lang) =>
-  t(lang, ({ waiting: "statusWaiting", active: "statusActive", confirming: "statusConfirming", closed: "statusClosed", deleted: "statusDeleted" } as const)[state]);
+  t(
+    lang,
+    (
+      {
+        waiting: "statusWaiting",
+        active: "statusActive",
+        confirming: "statusConfirming",
+        closed: "statusClosed",
+        deleted: "statusDeleted",
+      } as const
+    )[state],
+  );
 
 export const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 const priorityLabel = (p: string, lang: Lang) => t(lang, `priority_${p}` as "priority_normal");
@@ -37,7 +48,7 @@ export function ticketView(ticket: Ticket, config: Config, thumbnail?: string) {
       status,
       t(lang, "greeting", { user: `<@${ticket.openerId}>` }),
       type?.welcomeMessage ?? t(lang, "welcomeDefault"),
-      ...ticket.answers.map(a => `**${a.label}**\n${a.value.trim() || "—"}`),
+      ...ticket.answers.map((a) => `**${a.label}**\n${a.value.trim() || "—"}`),
     ].join("\n"),
     color: STATE_COLOR[state],
     thumbnail,
@@ -52,9 +63,13 @@ export function staffView(ticket: Ticket, config: Config) {
     const priority = new StringSelectMenuBuilder()
       .setCustomId(customId.ticket("priority", ticket.id))
       .setPlaceholder(t(lang, "priorityPlaceholder"))
-      .addOptions(PRIORITIES.map(p => ({ label: priorityLabel(p, lang), value: p, default: p === ticket.priority })));
+      .addOptions(PRIORITIES.map((p) => ({ label: priorityLabel(p, lang), value: p, default: p === ticket.priority })));
     rows.push(
-      row(button(ticket.claimedBy ? "unclaim" : "claim"), button("closeRequest").setDisabled(Boolean(ticket.closeRequest)), button("transcript")),
+      row(
+        button(ticket.claimedBy ? "unclaim" : "claim"),
+        button("closeRequest").setDisabled(Boolean(ticket.closeRequest)),
+        button("transcript"),
+      ),
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(priority),
     );
   }
@@ -74,7 +89,10 @@ export function closeRequestView(ticket: Ticket, config: Config, deadline: Date,
   return build({
     details: answer
       ? t(lang, answer === "resolved" ? "answeredResolved" : "answeredNotYet")
-      : [t(lang, "resolvedQuestion", { user: `<@${ticket.openerId}>` }), t(lang, "autoCloseAt", { time: relativeTime(deadline) })].join("\n"),
+      : [
+          t(lang, "resolvedQuestion", { user: `<@${ticket.openerId}>` }),
+          t(lang, "autoCloseAt", { time: relativeTime(deadline) }),
+        ].join("\n"),
     color: STATE_COLOR.confirming,
     rows: answer ? [] : [row(button("resolved"), button("notYet"))],
   });
@@ -108,14 +126,31 @@ export function logCardView(ticket: Ticket, config: Config) {
     [
       t(lang, "cardCreated", { time: shortTime(ticket.createdAt) }),
       ...(ticket.firstResponseAt
-        ? [t(lang, "cardFirstReply", { duration: formatDuration(ticket.firstResponseAt.getTime() - ticket.createdAt.getTime(), lang) })]
+        ? [
+            t(lang, "cardFirstReply", {
+              duration: formatDuration(ticket.firstResponseAt.getTime() - ticket.createdAt.getTime(), lang),
+            }),
+          ]
         : []),
-      ...(ticket.closedAt ? [t(lang, "cardResolved", { duration: formatDuration(ticket.closedAt.getTime() - ticket.createdAt.getTime(), lang) })] : []),
+      ...(ticket.closedAt
+        ? [
+            t(lang, "cardResolved", {
+              duration: formatDuration(ticket.closedAt.getTime() - ticket.createdAt.getTime(), lang),
+            }),
+          ]
+        : []),
     ].join(" ・ "),
     ...(ticket.closedAt
-      ? [t(lang, "cardClosedBy", { user: ticket.closedBy ? `<@${ticket.closedBy}>` : t(lang, "system"), reason: ticket.closeReason || t(lang, "noReason") })]
+      ? [
+          t(lang, "cardClosedBy", {
+            user: ticket.closedBy ? `<@${ticket.closedBy}>` : t(lang, "system"),
+            reason: ticket.closeReason || t(lang, "noReason"),
+          }),
+        ]
       : []),
-    ...(ticket.rating ? [`${t(lang, "cardRating", { rating: ticket.rating })}${ticket.feedback ? `「${ticket.feedback}」` : ""}`] : []),
+    ...(ticket.rating
+      ? [`${t(lang, "cardRating", { rating: ticket.rating })}${ticket.feedback ? `「${ticket.feedback}」` : ""}`]
+      : []),
   ];
   return build({
     title: `${number} ${label}`,

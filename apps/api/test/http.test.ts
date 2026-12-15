@@ -13,7 +13,11 @@ it("accepts same-origin and native clients and rejects foreign origins", async (
   }
 });
 it("bounds input before dispatch", async () => {
-  const res = await app.request("/mcp", { method: "POST", body: "x", headers: { "content-length": String(17 * 1024 * 1024) } });
+  const res = await app.request("/mcp", {
+    method: "POST",
+    body: "x",
+    headers: { "content-length": String(17 * 1024 * 1024) },
+  });
   expect(res.status).toBe(413);
 });
 it("isolates identities and reports the remaining wait", () => {

@@ -48,21 +48,21 @@ createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <ScrollOnNavigate />
         <Suspense>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/verify/:guild/:id" element={<Verify/>}/>
-          <Route path="/login" element={<Login />} />
-          <Route path="/consent" element={<Consent />} />
-          <Route element={<DashboardSession />}>
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/dashboard/account" element={<Account />} />
-            <Route path="/dashboard/:guildId/:section?" element={<GuildPage />} />
-          </Route>
-          <Route path="/docs/:slug?" element={<Docs />} />
-          <Route path="/terms" element={<Legal policy="terms" />} />
-          <Route path="/privacy" element={<Legal policy="privacy" />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/verify/:guild/:id" element={<Verify />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/consent" element={<Consent />} />
+            <Route element={<DashboardSession />}>
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/dashboard/account" element={<Account />} />
+              <Route path="/dashboard/:guildId/:section?" element={<GuildPage />} />
+            </Route>
+            <Route path="/docs/:slug?" element={<Docs />} />
+            <Route path="/terms" element={<Legal policy="terms" />} />
+            <Route path="/privacy" element={<Legal policy="privacy" />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
         </Suspense>
       </BrowserRouter>
       <ConfirmHost />

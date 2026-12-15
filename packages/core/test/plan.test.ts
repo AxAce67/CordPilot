@@ -39,7 +39,14 @@ const role = (n: number, name: string, position: number, extra: Partial<SnapRole
   unicodeEmoji: null,
   ...extra,
 });
-const channel = (n: number, name: string, type: number, parentId: string | null, position: number, extra: Partial<SnapChannel> = {}): SnapChannel => ({
+const channel = (
+  n: number,
+  name: string,
+  type: number,
+  parentId: string | null,
+  position: number,
+  extra: Partial<SnapChannel> = {},
+): SnapChannel => ({
   id: id(n),
   name,
   type,
@@ -77,7 +84,11 @@ const guild = (over: Partial<Snapshot["guild"]> = {}): Snapshot["guild"] => ({
 function snap(over: Partial<Snapshot> = {}): Snapshot {
   return {
     guild: guild(),
-    bot: { userId: "2", permissions: toBits(["ManageRoles", "ManageChannels", "ViewChannel", "SendMessages"]).toString(), topRole: { id: BOT_ROLE, position: 5 } },
+    bot: {
+      userId: "2",
+      permissions: toBits(["ManageRoles", "ManageChannels", "ViewChannel", "SendMessages"]).toString(),
+      topRole: { id: BOT_ROLE, position: 5 },
+    },
     roles: [
       role(0, "@everyone", 0, { permissions: toBits(["ViewChannel", "SendMessages"]).toString() }),
       role(300, "Member", 1),
@@ -140,7 +151,10 @@ describe("buildPlan", () => {
       categories: [
         {
           name: "Staff Room",
-          overwrites: [{ target: "@everyone", deny: ["ViewChannel"] }, { target: "Staff", allow: ["ViewChannel"] }],
+          overwrites: [
+            { target: "@everyone", deny: ["ViewChannel"] },
+            { target: "Staff", allow: ["ViewChannel"] },
+          ],
           channels: [{ name: "Staff Chat" }, { name: "Staff Voice", type: "voice" }],
         },
       ],
@@ -158,7 +172,13 @@ describe("buildPlan", () => {
 
   it("matches text channels by Discord-normalized name", () => {
     expect(plan({ channels: [{ name: "General", topic: "hello" }] }).steps).toEqual([
-      { op: "update_channel", channelId: GENERAL, name: "general", type: ChannelType.GuildText, body: { topic: "hello" } },
+      {
+        op: "update_channel",
+        channelId: GENERAL,
+        name: "general",
+        type: ChannelType.GuildText,
+        body: { topic: "hello" },
+      },
     ]);
   });
 
@@ -216,10 +236,18 @@ describe("buildPlan", () => {
   describe("channel settings", () => {
     it("diffs type-specific settings and ignores ones that do not apply", () => {
       const sn = snap();
-      sn.channels.push(channel(420, "Lounge", ChannelType.GuildVoice, null, 2, { raw: { bitrate: 64000, user_limit: 0 } }));
+      sn.channels.push(
+        channel(420, "Lounge", ChannelType.GuildVoice, null, 2, { raw: { bitrate: 64000, user_limit: 0 } }),
+      );
       const p = plan({ channels: [{ name: "Lounge", type: "voice", userLimit: 10, bitrate: 64000, topic: "x" }] }, sn);
       expect(p.steps).toEqual([
-        { op: "update_channel", channelId: id(420), name: "Lounge", type: ChannelType.GuildVoice, body: { user_limit: 10 } },
+        {
+          op: "update_channel",
+          channelId: id(420),
+          name: "Lounge",
+          type: ChannelType.GuildVoice,
+          body: { user_limit: 10 },
+        },
       ]);
       expect(messages(p)).toContain("「トピック」を設定できない");
     });
@@ -231,7 +259,14 @@ describe("buildPlan", () => {
           raw: { available_tags: [{ id: id(901), name: "bug", emoji_name: null, moderated: false }], flags: 0 },
         }),
       );
-      const p = plan({ channels: [{ name: "help", type: "forum", tags: [{ name: "bug" }, { name: "idea", emoji: "💡" }], requireTag: true }] }, sn);
+      const p = plan(
+        {
+          channels: [
+            { name: "help", type: "forum", tags: [{ name: "bug" }, { name: "idea", emoji: "💡" }], requireTag: true },
+          ],
+        },
+        sn,
+      );
       const step = p.steps[0]!;
       expect(step.op === "update_channel" && step.body).toEqual({
         available_tags: [
@@ -247,7 +282,13 @@ describe("buildPlan", () => {
       const community = snap({ guild: guild({ features: ["NEWS"] }) });
       const p = plan({ channels: [{ id: GENERAL, name: "general", type: "announcement" }] }, community);
       expect(p.steps).toEqual([
-        { op: "update_channel", channelId: GENERAL, name: "general", type: ChannelType.GuildText, body: { type: ChannelType.GuildAnnouncement } },
+        {
+          op: "update_channel",
+          channelId: GENERAL,
+          name: "general",
+          type: ChannelType.GuildText,
+          body: { type: ChannelType.GuildAnnouncement },
+        },
       ]);
     });
   });
@@ -256,7 +297,13 @@ describe("buildPlan", () => {
     it("diffs settings and resolves channel references, including channels created in the same plan", () => {
       const p = plan({
         channels: [{ name: "AFK", type: "voice" }],
-        guild: { name: "Test", verificationLevel: "medium", afkChannel: "AFK", systemChannel: "general", systemMessages: { setupTips: false } },
+        guild: {
+          name: "Test",
+          verificationLevel: "medium",
+          afkChannel: "AFK",
+          systemChannel: "general",
+          systemMessages: { setupTips: false },
+        },
       });
       expect(messages(p)).toContain("ManageGuild");
       expect(p.steps.at(-1)).toEqual({
@@ -269,10 +316,19 @@ describe("buildPlan", () => {
     it("validates community requirements and community-only fields", () => {
       expect(messages(plan({ guild: { rulesChannel: "general" } }))).toContain("コミュニティサーバーでのみ");
       expect(messages(plan({ guild: { community: true } }))).toContain("ルールチャンネル");
-      const p = plan({
-        channels: [{ name: "rules" }, { name: "mod-updates" }],
-        guild: { community: true, verificationLevel: "low", contentFilter: "everyone", rulesChannel: "rules", publicUpdatesChannel: "mod-updates" },
-      }, snap({ bot: { userId: "2", permissions: admin, topRole: { id: BOT_ROLE, position: 5 } } }));
+      const p = plan(
+        {
+          channels: [{ name: "rules" }, { name: "mod-updates" }],
+          guild: {
+            community: true,
+            verificationLevel: "low",
+            contentFilter: "everyone",
+            rulesChannel: "rules",
+            publicUpdatesChannel: "mod-updates",
+          },
+        },
+        snap({ bot: { userId: "2", permissions: admin, topRole: { id: BOT_ROLE, position: 5 } } }),
+      );
       expect(messages(p)).toBe("");
       expect(p.steps.at(-1)).toMatchObject({ op: "update_guild", body: { features: ["COMMUNITY"] } });
     });
@@ -286,7 +342,14 @@ describe("buildPlan", () => {
     it("reorders roles in the listed order without touching undeclared ones", () => {
       const p = plan({ roles: [{ name: "Member" }, { name: "Mod" }] });
       expect(p.steps).toEqual([
-        { op: "reorder_roles", order: [{ kind: "role", id: OWNER }, { kind: "role", id: MEMBER }, { kind: "role", id: MOD }] },
+        {
+          op: "reorder_roles",
+          order: [
+            { kind: "role", id: OWNER },
+            { kind: "role", id: MEMBER },
+            { kind: "role", id: MOD },
+          ],
+        },
       ]);
     });
 
@@ -294,7 +357,12 @@ describe("buildPlan", () => {
       const p = plan({ roles: [{ name: "Mod" }, { name: "Helper" }] });
       expect(p.steps.at(-1)).toEqual({
         op: "reorder_roles",
-        order: [{ kind: "role", id: OWNER }, { kind: "role", id: MOD }, { kind: "newRole", name: "Helper" }, { kind: "role", id: MEMBER }],
+        order: [
+          { kind: "role", id: OWNER },
+          { kind: "role", id: MOD },
+          { kind: "newRole", name: "Helper" },
+          { kind: "role", id: MEMBER },
+        ],
       });
     });
 
@@ -307,7 +375,16 @@ describe("buildPlan", () => {
       tied.roles = [tied.roles[0]!, role(350, "Bot", 1, { managed: true }), role(360, "A", 1), role(370, "B", 1)];
       expect(plan({ roles: [{ name: "B" }, { name: "A" }] }, tied)).toEqual({
         guildId: G,
-        steps: [{ op: "reorder_roles", order: [{ kind: "role", id: BOT_ROLE }, { kind: "role", id: id(370) }, { kind: "role", id: id(360) }] }],
+        steps: [
+          {
+            op: "reorder_roles",
+            order: [
+              { kind: "role", id: BOT_ROLE },
+              { kind: "role", id: id(370) },
+              { kind: "role", id: id(360) },
+            ],
+          },
+        ],
         issues: [],
       });
     });
@@ -322,15 +399,27 @@ describe("buildPlan", () => {
         channel(403, "Talk", ChannelType.GuildCategory, null, 1),
         channel(404, "news", ChannelType.GuildText, INFO, 1),
       );
-      const p = plan({ categories: [{ name: "Talk" }, { name: "Info", channels: [{ name: "news" }, { name: "rules" }] }] }, sn);
+      const p = plan(
+        { categories: [{ name: "Talk" }, { name: "Info", channels: [{ name: "news" }, { name: "rules" }] }] },
+        sn,
+      );
       expect(p.steps).toEqual([
         {
           op: "reorder_channels",
           groups: [
-            { label: "カテゴリ", channels: [{ kind: "existing", id: id(403) }, { kind: "existing", id: INFO }] },
+            {
+              label: "カテゴリ",
+              channels: [
+                { kind: "existing", id: id(403) },
+                { kind: "existing", id: INFO },
+              ],
+            },
             {
               label: "カテゴリ「Info」のテキストチャンネル",
-              channels: [{ kind: "existing", id: id(404) }, { kind: "existing", id: RULES }],
+              channels: [
+                { kind: "existing", id: id(404) },
+                { kind: "existing", id: RULES },
+              ],
             },
           ],
         },
@@ -344,7 +433,10 @@ describe("buildPlan", () => {
     });
 
     it("allows anything when the bot is Administrator, warning about dangerous grants", () => {
-      const p = plan({ roles: [{ name: "Helper", permissions: ["BanMembers"] }] }, snap({ bot: { userId: "2", permissions: admin, topRole: { id: BOT_ROLE, position: 5 } } }));
+      const p = plan(
+        { roles: [{ name: "Helper", permissions: ["BanMembers"] }] },
+        snap({ bot: { userId: "2", permissions: admin, topRole: { id: BOT_ROLE, position: 5 } } }),
+      );
       expect(hasErrors(p)).toBe(false);
       expect(p.issues).toContainEqual(expect.objectContaining({ level: "warning" }));
     });
@@ -377,7 +469,9 @@ describe("buildPlan", () => {
     });
 
     it("errors on unknown overwrite targets and missing manage permissions", () => {
-      expect(hasErrors(plan({ channels: [{ name: "x", overwrites: [{ target: "Nope", deny: ["ViewChannel"] }] }] }))).toBe(true);
+      expect(
+        hasErrors(plan({ channels: [{ name: "x", overwrites: [{ target: "Nope", deny: ["ViewChannel"] }] }] })),
+      ).toBe(true);
       const weak = snap({ bot: { userId: "2", permissions: "0", topRole: { id: BOT_ROLE, position: 5 } } });
       expect(messages(plan({ channels: [{ name: "x" }] }, weak))).toContain("ManageChannels");
     });
@@ -387,15 +481,28 @@ describe("buildPlan", () => {
         snap({ bot: { userId: "2", permissions: admin, topRole: { id: BOT_ROLE, position: 10 } }, actor });
 
       it("blocks what the user could not do in Discord themselves", () => {
-        const weak = withActor({ userId: "5", permissions: toBits(["ManageChannels"]).toString(), topRole: { id: id(360), position: 2 } });
-        const m = messages(plan({ roles: [{ name: "Helper", permissions: ["BanMembers"] }], delete: { roles: ["Owner"] } }, weak));
+        const weak = withActor({
+          userId: "5",
+          permissions: toBits(["ManageChannels"]).toString(),
+          topRole: { id: id(360), position: 2 },
+        });
+        const m = messages(
+          plan({ roles: [{ name: "Helper", permissions: ["BanMembers"] }], delete: { roles: ["Owner"] } }, weak),
+        );
         expect(m).toContain("あなたが持っていない権限は付与できません (BanMembers)");
         expect(m).toContain("あなたに「ロールの管理 (ManageRoles)」権限がありません");
         expect(m).toContain("あなたの最上位ロール以上の位置にある");
       });
 
       it("lets the guild owner manage any role", () => {
-        expect(hasErrors(plan({ roles: [{ name: "Member", hoist: true }] }, withActor({ userId: "1", permissions: admin, topRole: null })))).toBe(false);
+        expect(
+          hasErrors(
+            plan(
+              { roles: [{ name: "Member", hoist: true }] },
+              withActor({ userId: "1", permissions: admin, topRole: null }),
+            ),
+          ),
+        ).toBe(false);
       });
     });
   });
@@ -403,7 +510,10 @@ describe("buildPlan", () => {
   describe("matching and ids", () => {
     it("reports duplicate names instead of guessing", () => {
       const sn = snap();
-      sn.channels.push(channel(410, "general", ChannelType.GuildVoice, INFO, 1), channel(411, "general", ChannelType.GuildVoice, INFO, 2));
+      sn.channels.push(
+        channel(410, "general", ChannelType.GuildVoice, INFO, 1),
+        channel(411, "general", ChannelType.GuildVoice, INFO, 2),
+      );
       const p = plan({ categories: [{ name: "Info", channels: [{ name: "general", type: "voice" }] }] }, sn);
       expect(messages(p)).toContain("IDで指定");
       expect(p.steps).toEqual([]);
@@ -417,16 +527,41 @@ describe("buildPlan", () => {
       expect(hasErrors(p)).toBe(false);
       expect(p.steps).toEqual([
         { op: "update_role", roleId: MEMBER, name: "Member", body: { name: "Members" } },
-        { op: "update_channel", channelId: INFO, name: "Info", type: ChannelType.GuildCategory, body: { name: "Information" } },
-        { op: "update_channel", channelId: RULES, name: "rules", type: ChannelType.GuildText, body: { name: "server-rules" } },
+        {
+          op: "update_channel",
+          channelId: INFO,
+          name: "Info",
+          type: ChannelType.GuildCategory,
+          body: { name: "Information" },
+        },
+        {
+          op: "update_channel",
+          channelId: RULES,
+          name: "rules",
+          type: ChannelType.GuildText,
+          body: { name: "server-rules" },
+        },
       ]);
     });
 
     it("resolves overwrite targets by role id and by a renamed role's new name", () => {
-      const p = plan({ roles: [{ id: MEMBER, name: "Members" }], channels: [{ name: "general", overwrites: [{ target: "Members", deny: ["SendMessages"] }] }] });
+      const p = plan({
+        roles: [{ id: MEMBER, name: "Members" }],
+        channels: [{ name: "general", overwrites: [{ target: "Members", deny: ["SendMessages"] }] }],
+      });
       const step = p.steps.find((s) => s.op === "update_channel");
       expect(step?.op === "update_channel" && step.overwrites?.[0]?.target).toEqual({ kind: "role", id: MEMBER });
-      const dup = plan({ channels: [{ name: "general", overwrites: [{ target: "Member", deny: ["SendMessages"] }, { target: MEMBER, allow: ["ViewChannel"] }] }] });
+      const dup = plan({
+        channels: [
+          {
+            name: "general",
+            overwrites: [
+              { target: "Member", deny: ["SendMessages"] },
+              { target: MEMBER, allow: ["ViewChannel"] },
+            ],
+          },
+        ],
+      });
       expect(messages(dup)).toContain("重複");
     });
 
@@ -457,7 +592,9 @@ describe("buildPlan", () => {
 
     it("compact output plans to no changes, so omitted permissions are never removed", () => {
       const sn = big();
-      const compact = serverStructure(sn, { view: "full", compact: true }) as { roles: { permissionSummary?: string }[] };
+      const compact = serverStructure(sn, { view: "full", compact: true }) as {
+        roles: { permissionSummary?: string }[];
+      };
       expect(compact.roles.find((r) => r.permissionSummary?.includes("KickMembers"))).toBeTruthy();
       expect(buildPlan(sn, ServerSpecSchema.parse(compact))).toEqual({ guildId: G, steps: [], issues: [] });
     });
@@ -478,7 +615,10 @@ describe("buildPlan", () => {
             event_type: 1,
             trigger_type: 1,
             trigger_metadata: { keyword_filter: ["*discord.gg*"], regex_patterns: [], allow_list: [] },
-            actions: [{ type: 1, metadata: { custom_message: "招待リンクは禁止です" } }, { type: 2, metadata: { channel_id: GENERAL } }],
+            actions: [
+              { type: 1, metadata: { custom_message: "招待リンクは禁止です" } },
+              { type: 2, metadata: { channel_id: GENERAL } },
+            ],
             enabled: true,
             exempt_roles: [MOD],
             exempt_channels: [],
@@ -498,7 +638,10 @@ describe("buildPlan", () => {
             {
               name: "No spam links",
               trigger: { type: "keyword", keywords: ["*discord.gg*"] },
-              actions: [{ type: "block", message: "招待リンクは禁止です" }, { type: "alert", channel: "general" }],
+              actions: [
+                { type: "block", message: "招待リンクは禁止です" },
+                { type: "alert", channel: "general" },
+              ],
               exemptRoles: ["Mod"],
             },
           ],
@@ -509,17 +652,43 @@ describe("buildPlan", () => {
     });
 
     it("updates changed rules and refuses to change a rule's trigger type", () => {
-      const p = plan({ automod: [{ name: "No spam links", trigger: { type: "keyword", keywords: ["*discord.gg*", "*bit.ly*"] }, actions: [{ type: "block" }] }] }, rich());
+      const p = plan(
+        {
+          automod: [
+            {
+              name: "No spam links",
+              trigger: { type: "keyword", keywords: ["*discord.gg*", "*bit.ly*"] },
+              actions: [{ type: "block" }],
+            },
+          ],
+        },
+        rich(),
+      );
       expect(p.steps[0]).toMatchObject({ op: "update_automod", ruleId: id(620) });
-      expect(messages(plan({ automod: [{ name: "No spam links", trigger: { type: "spam" }, actions: [{ type: "block" }] }] }, rich()))).toContain("trigger");
+      expect(
+        messages(
+          plan(
+            { automod: [{ name: "No spam links", trigger: { type: "spam" }, actions: [{ type: "block" }] }] },
+            rich(),
+          ),
+        ),
+      ).toContain("trigger");
     });
 
     it("requires an https image to create emojis and stickers, and renames existing ones", () => {
-      const m = messages(plan({ emojis: [{ name: "wave" }], stickers: [{ name: "bye", emoji: "👋", image: "http://x/y.png" }] }, rich()));
+      const m = messages(
+        plan({ emojis: [{ name: "wave" }], stickers: [{ name: "bye", emoji: "👋", image: "http://x/y.png" }] }, rich()),
+      );
       expect(m).toContain("image");
       expect(m).toContain("https");
       expect(plan({ emojis: [{ id: id(600), name: "tada", roles: ["Mod"] }] }, rich()).steps).toEqual([
-        { op: "update_emoji", emojiId: id(600), name: "party", body: { name: "tada" }, roles: [{ kind: "role", id: MOD }] },
+        {
+          op: "update_emoji",
+          emojiId: id(600),
+          name: "party",
+          body: { name: "tada" },
+          roles: [{ kind: "role", id: MOD }],
+        },
       ]);
     });
   });
@@ -529,7 +698,10 @@ describe("buildPlan", () => {
       snap({
         guild: guild({ features: ["COMMUNITY", "WELCOME_SCREEN_ENABLED"] }),
         bot: { userId: "2", permissions: admin, topRole: { id: BOT_ROLE, position: 5 } },
-        welcomeScreen: { description: "ようこそ", welcome_channels: [{ channel_id: RULES, description: "まず読んでね", emoji_id: null, emoji_name: "📜" }] },
+        welcomeScreen: {
+          description: "ようこそ",
+          welcome_channels: [{ channel_id: RULES, description: "まず読んでね", emoji_id: null, emoji_name: "📜" }],
+        },
         onboarding: {
           guild_id: G,
           enabled: true,
@@ -543,7 +715,16 @@ describe("buildPlan", () => {
               single_select: false,
               required: false,
               in_onboarding: true,
-              options: [{ id: id(701), title: "ゲーム", description: null, emoji: { id: null, name: "🎮" }, role_ids: [MEMBER], channel_ids: [] }],
+              options: [
+                {
+                  id: id(701),
+                  title: "ゲーム",
+                  description: null,
+                  emoji: { id: null, name: "🎮" },
+                  role_ids: [MEMBER],
+                  channel_ids: [],
+                },
+              ],
             },
           ],
         },
@@ -558,8 +739,14 @@ describe("buildPlan", () => {
       expect(buildPlan(sn, ServerSpecSchema.parse(exportSpec(sn)))).toEqual({ guildId: G, steps: [], issues: [] });
       const byName = plan(
         {
-          welcomeScreen: { description: "ようこそ", channels: [{ channel: "rules", description: "まず読んでね", emoji: "📜" }] },
-          onboarding: { defaultChannels: ["general"], prompts: [{ title: "興味は？", options: [{ title: "ゲーム", emoji: "🎮", roles: ["Member"] }] }] },
+          welcomeScreen: {
+            description: "ようこそ",
+            channels: [{ channel: "rules", description: "まず読んでね", emoji: "📜" }],
+          },
+          onboarding: {
+            defaultChannels: ["general"],
+            prompts: [{ title: "興味は？", options: [{ title: "ゲーム", emoji: "🎮", roles: ["Member"] }] }],
+          },
         },
         sn,
       );
@@ -587,7 +774,9 @@ describe("buildPlan", () => {
   describe("deletion", () => {
     it("only deletes what is listed and warns about orphaned channels", () => {
       const p = plan({ delete: { channels: ["Info"] } });
-      expect(p.steps).toEqual([{ op: "delete_channel", channelId: INFO, name: "Info", type: ChannelType.GuildCategory }]);
+      expect(p.steps).toEqual([
+        { op: "delete_channel", channelId: INFO, name: "Info", type: ChannelType.GuildCategory },
+      ]);
       expect(messages(p)).toContain("カテゴリなし");
     });
 
@@ -598,7 +787,10 @@ describe("buildPlan", () => {
 
   it("summarizes long previews but always lists dangerous steps", () => {
     const sn = snap({ bot: { userId: "2", permissions: admin, topRole: { id: BOT_ROLE, position: 5 } } });
-    const p = plan({ channels: Array.from({ length: 40 }, (_, i) => ({ name: `c${i}` })), delete: { channels: ["general"] } }, sn);
+    const p = plan(
+      { channels: Array.from({ length: 40 }, (_, i) => ({ name: `c${i}` })), delete: { channels: ["general"] } },
+      sn,
+    );
     const out = formatPlan(p, sn, { compact: true });
     expect(out).toContain("変更 42件（内訳: create_channel 40、reorder_channels 1、delete_channel 1）");
     expect(out).toContain("- #text削除「general」");
@@ -608,7 +800,10 @@ describe("buildPlan", () => {
 
   it("formats a readable preview", () => {
     const sn = snap();
-    const out = formatPlan(plan({ roles: [{ name: "Mod" }, { name: "Staff" }, { name: "Member" }], delete: { channels: ["general"] } }, sn), sn);
+    const out = formatPlan(
+      plan({ roles: [{ name: "Mod" }, { name: "Staff" }, { name: "Member" }], delete: { channels: ["general"] } }, sn),
+      sn,
+    );
     expect(out).toContain("+ ロール作成「Staff」");
     expect(out).toContain("↕ ロールの並び順を変更（上から）: Staff > Member");
     expect(out).toContain("- #text削除「general」");
@@ -626,9 +821,12 @@ describe("dashboard structure preview", () => {
 
   it("shows only permissions added and removed from an existing role", () => {
     const state = snap();
-    state.roles.find(r=>r.id===MEMBER)!.permissions=toBits(["SendMessages","ViewChannel"]).toString();
-    const change = plan({roles:[{id:MEMBER,name:"Member",permissions:["ViewChannel","ReadMessageHistory"]}]},state);
-    const display=formatPlan(change,state);
+    state.roles.find((r) => r.id === MEMBER)!.permissions = toBits(["SendMessages", "ViewChannel"]).toString();
+    const change = plan(
+      { roles: [{ id: MEMBER, name: "Member", permissions: ["ViewChannel", "ReadMessageHistory"] }] },
+      state,
+    );
+    const display = formatPlan(change, state);
     expect(display).toContain("+ 権限 ReadMessageHistory");
     expect(display).toContain("- 権限 SendMessages");
     expect(display).not.toContain("ViewChannel");

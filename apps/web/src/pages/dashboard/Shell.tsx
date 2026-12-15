@@ -15,7 +15,17 @@ export function DashboardSession() {
   );
 }
 
-export function Shell({ children, guild, section, pending }: { children: ReactNode; guild?: Guild; section?: string; pending?: number }) {
+export function Shell({
+  children,
+  guild,
+  section,
+  pending,
+}: {
+  children: ReactNode;
+  guild?: Guild;
+  section?: string;
+  pending?: number;
+}) {
   const { data: me, error: accountError } = useAccount();
   const { t } = useI18n();
   const [error, setError] = useState(false);
@@ -24,7 +34,8 @@ export function Shell({ children, guild, section, pending }: { children: ReactNo
       () => location.assign("/"),
       () => setError(true),
     );
-  if (accountError === 401) return <Navigate to={"/login?next=" + encodeURIComponent(location.pathname + location.search)} replace />;
+  if (accountError === 401)
+    return <Navigate to={"/login?next=" + encodeURIComponent(location.pathname + location.search)} replace />;
   if (accountError) return <div className="p-10 text-muted">{t("common.error")}</div>;
   return (
     <div className="console">

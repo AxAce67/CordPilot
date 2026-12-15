@@ -21,13 +21,22 @@ async function store(ctx: Ctx, snap: Snapshot, slot: string, keep: number) {
     await db.execute(sql`select pg_advisory_xact_lock(hashtext(${guild}), 19)`);
     await db.insert(guilds).values({ id: guild, name: snap.guild.name }).onConflictDoNothing();
     await db.insert(b).values({ guild, slot, spec }).onConflictDoNothing();
-    const old = db.select({ id: b.id }).from(b).where(eq(b.guild, guild)).orderBy(desc(b.created), desc(b.id)).offset(keep);
+    const old = db
+      .select({ id: b.id })
+      .from(b)
+      .where(eq(b.guild, guild))
+      .orderBy(desc(b.created), desc(b.id))
+      .offset(keep);
     await db.delete(b).where(and(eq(b.guild, guild), inArray(b.id, old)));
   });
 }
 export async function scheduledBackup(ctx: Ctx, guild: string, config: Automation, now: Date) {
   const slot = backupSlot(config.schedule, now);
-  if (!slot || (await ctx.db.query.backups.findFirst({ columns: { id: true }, where: and(eq(b.guild, guild), eq(b.slot, slot)) }))) return;
+  if (
+    !slot ||
+    (await ctx.db.query.backups.findFirst({ columns: { id: true }, where: and(eq(b.guild, guild), eq(b.slot, slot)) }))
+  )
+    return;
   await store(ctx, await fetchSnapshot(ctx.rest, guild), slot, config.keep);
 }
 export async function backupList(ctx: Ctx, actor: Actor, guild: string, create = false) {
@@ -36,7 +45,11 @@ export async function backupList(ctx: Ctx, actor: Actor, guild: string, create =
     requireAdmin(snap);
     await store(ctx, snap, randomUUID(), (await readAutomation(ctx, guild)).keep);
   } else requireAdmin(await loadAccess(ctx, actor, guild));
-  return ctx.db.select({ id: b.id, created: b.created, slot: b.slot }).from(b).where(eq(b.guild, guild)).orderBy(desc(b.created));
+  return ctx.db
+    .select({ id: b.id, created: b.created, slot: b.slot })
+    .from(b)
+    .where(eq(b.guild, guild))
+    .orderBy(desc(b.created));
 }
 export async function backupDetail(ctx: Ctx, actor: Actor, guild: string, id: string) {
   requireAdmin(await loadAccess(ctx, actor, guild));

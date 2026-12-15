@@ -95,7 +95,10 @@ export function Preview({
           time={v.at ? new Date(v.at).toLocaleString() : ja ? "今日" : "Today"}
         >
           {v.sections ? (
-            <div style={{ background: D.embed, borderColor: v.accent }} className={"rounded p-3 " + (v.accent ? "border-l-4" : "")}>
+            <div
+              style={{ background: D.embed, borderColor: v.accent }}
+              className={"rounded p-3 " + (v.accent ? "border-l-4" : "")}
+            >
               {v.sections.map((s, i) => (
                 <p key={i} className="whitespace-pre-wrap py-2 [&:not(:first-child)]:border-t border-white/20">
                   <Markdown text={s} />
@@ -119,7 +122,12 @@ export function Preview({
                     <img
                       className="mb-1 max-h-56 rounded"
                       alt=""
-                      src={"data:image/" + f.name.split(".").pop()!.toLowerCase().replace(/^jpg$/, "jpeg") + ";base64," + f.data}
+                      src={
+                        "data:image/" +
+                        f.name.split(".").pop()!.toLowerCase().replace(/^jpg$/, "jpeg") +
+                        ";base64," +
+                        f.data
+                      }
                     />
                   )}
                   {f.name}

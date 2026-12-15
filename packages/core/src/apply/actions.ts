@@ -32,14 +32,24 @@ export const actionSteps: Handlers<
     await rest.delete(Routes.invite(step.code), { reason });
   },
   create_webhook: async ({ rest, reason, opts, sendDm }, step) => {
-    const hook = (await rest.post(Routes.channelWebhooks(step.channelId), { reason, body: { name: step.name } })) as APIWebhook;
+    const hook = (await rest.post(Routes.channelWebhooks(step.channelId), {
+      reason,
+      body: { name: step.name },
+    })) as APIWebhook;
     const url = `https://discord.com/api/webhooks/${hook.id}/${hook.token}`;
-    if (!opts.notifyUserId) return { id: hook.id, output: "URLはサーバー設定 → 連携サービス → ウェブフック から確認してください" };
+    if (!opts.notifyUserId)
+      return { id: hook.id, output: "URLはサーバー設定 → 連携サービス → ウェブフック から確認してください" };
     try {
-      await sendDm(opts.notifyUserId, `CordPilot: #${step.channel} に作成したウェブフック「${step.name}」のURLです。外部に漏らさないでください。\n${url}`);
+      await sendDm(
+        opts.notifyUserId,
+        `CordPilot: #${step.channel} に作成したウェブフック「${step.name}」のURLです。外部に漏らさないでください。\n${url}`,
+      );
       return { id: hook.id, output: "ウェブフックのURLをあなたのDMに送りました" };
     } catch {
-      return { id: hook.id, output: "DMを送れなかったため、URLはサーバー設定 → 連携サービス → ウェブフック から確認してください" };
+      return {
+        id: hook.id,
+        output: "DMを送れなかったため、URLはサーバー設定 → 連携サービス → ウェブフック から確認してください",
+      };
     }
   },
   delete_webhook: async ({ rest, reason }, step) => {
@@ -47,13 +57,17 @@ export const actionSteps: Handlers<
   },
   create_event: async ({ rest, g, reason }, step) => {
     const image = step.image && (await fetchMedia(step.image, IMAGE_RULES.event)).dataUri;
-    const event = (await rest.post(Routes.guildScheduledEvents(g), { reason, body: { ...step.body, ...(image ? { image } : {}) } })) as {
+    const event = (await rest.post(Routes.guildScheduledEvents(g), {
+      reason,
+      body: { ...step.body, ...(image ? { image } : {}) },
+    })) as {
       id: string;
     };
     return { id: event.id };
   },
   update_event: async ({ rest, g, reason }, step) => {
-    const image = step.image === undefined ? undefined : step.image && (await fetchMedia(step.image, IMAGE_RULES.event)).dataUri;
+    const image =
+      step.image === undefined ? undefined : step.image && (await fetchMedia(step.image, IMAGE_RULES.event)).dataUri;
     await rest.patch(Routes.guildScheduledEvent(g, step.eventId), {
       reason,
       body: { ...step.body, ...(image !== undefined ? { image } : {}) },
@@ -73,7 +87,10 @@ export const actionSteps: Handlers<
     await rest.delete(Routes.guildTemplate(g, step.code), { reason });
   },
   start_stage: async ({ rest, reason }, step) => {
-    await rest.post(Routes.stageInstances(), { reason, body: { channel_id: step.channelId, topic: step.topic, privacy_level: 2 } });
+    await rest.post(Routes.stageInstances(), {
+      reason,
+      body: { channel_id: step.channelId, topic: step.topic, privacy_level: 2 },
+    });
   },
   end_stage: async ({ rest, reason }, step) => {
     await rest.delete(Routes.stageInstance(step.channelId), { reason });
@@ -81,7 +98,9 @@ export const actionSteps: Handlers<
   create_thread: async ({ rest, reason }, step) => {
     const thread = (await rest.post(Routes.threads(step.channelId), { reason, body: step.body })) as APIChannel;
     if (step.message)
-      await rest.post(Routes.channelMessages(thread.id), { body: { content: step.message, allowed_mentions: { parse: [] } } });
+      await rest.post(Routes.channelMessages(thread.id), {
+        body: { content: step.message, allowed_mentions: { parse: [] } },
+      });
     return { id: thread.id };
   },
   update_thread: async ({ rest, reason }, step) => {
@@ -98,7 +117,8 @@ export const actionSteps: Handlers<
     await rest.patch(Routes.channelMessage(step.channelId, step.messageId), { body: step.body });
   },
   delete_messages: async ({ rest, reason }, step) => {
-    if (step.bulk) await rest.post(Routes.channelBulkDelete(step.channelId), { reason, body: { messages: step.messageIds } });
+    if (step.bulk)
+      await rest.post(Routes.channelBulkDelete(step.channelId), { reason, body: { messages: step.messageIds } });
     else for (const id of step.messageIds) await rest.delete(Routes.channelMessage(step.channelId, id), { reason });
   },
   pin_message: async ({ rest, reason }, step) => {

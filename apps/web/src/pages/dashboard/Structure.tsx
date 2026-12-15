@@ -1,5 +1,18 @@
 import { ask } from "../../components/confirm";
-import { ArrowDown, ArrowUp, Plus, ChevronDown, ChevronRight, MoreHorizontal, Copy, Settings2, Shield, Send, Folder, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Plus,
+  ChevronDown,
+  ChevronRight,
+  MoreHorizontal,
+  Copy,
+  Settings2,
+  Shield,
+  Send,
+  Folder,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { ManagementData } from "../../api";
@@ -7,7 +20,15 @@ import type { ManagementData } from "../../api";
 import { SaveBar, type Props } from "./Fields";
 import { AccessIcon, ChannelIcon, channelGroups, Dialog, Filter } from "./Channels";
 
-type Item = { id?: string; name: string; type?: string; topic?: string; hoist?: boolean; mentionable?: boolean; color?: string | number };
+type Item = {
+  id?: string;
+  name: string;
+  type?: string;
+  topic?: string;
+  hoist?: boolean;
+  mentionable?: boolean;
+  color?: string | number;
+};
 const voice = (item: Item) => item.type === "voice" || item.type === "stage";
 const groups = ["channels", "categories", "roles"] as const;
 type Group = (typeof groups)[number];
@@ -25,10 +46,13 @@ function color(item: Item) {
       : "#000000";
 }
 function newLabel(group: Group, ja: boolean) {
-  return ja ? { channels: "新しいチャンネル", categories: "新しいカテゴリ", roles: "新しいロール" }[group] : { channels: "New channel", categories: "New category", roles: "New role" }[group];
+  return ja
+    ? { channels: "新しいチャンネル", categories: "新しいカテゴリ", roles: "新しいロール" }[group]
+    : { channels: "New channel", categories: "New category", roles: "New role" }[group];
 }
 function Kind({ item, group }: Pick<Selection, "item" | "group">) {
-  if (group === "roles") return <span className="role-dot" style={{ background: item.color ? color(item) : "var(--muted)" }} />;
+  if (group === "roles")
+    return <span className="role-dot" style={{ background: item.color ? color(item) : "var(--muted)" }} />;
   return group === "categories" ? <Folder size={17} /> : <ChannelIcon type={item.type} />;
 }
 
@@ -51,7 +75,10 @@ function Editor({ data, id, ja, plan, first }: Props & { first?: Selection }) {
   const [dirty, mark] = useState(false);
   const [menu, options] = useState<Selection>();
   const [version, reset] = useState(0);
-  const lists = channelGroups(data).map((g) => ({ ...g, channels: [...g.channels].sort((a, b) => Number(voice(a)) - Number(voice(b))) }));
+  const lists = channelGroups(data).map((g) => ({
+    ...g,
+    channels: [...g.channels].sort((a, b) => Number(voice(a)) - Number(voice(b))),
+  }));
   const passing = useRef(false);
   const leave = async () =>
     !dirty ||
@@ -68,7 +95,17 @@ function Editor({ data, id, ja, plan, first }: Props & { first?: Selection }) {
       e.returnValue = true;
     };
     const guard = (e: MouseEvent) => {
-      if (passing.current || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !(e.target instanceof Element)) return;
+      if (
+        passing.current ||
+        e.defaultPrevented ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.button !== 0 ||
+        !(e.target instanceof Element)
+      )
+        return;
       const target = e.target.closest("a,button[data-refresh]");
       if (!target || target.getAttribute("target") === "_blank") return;
       e.preventDefault();
@@ -97,8 +134,10 @@ function Editor({ data, id, ja, plan, first }: Props & { first?: Selection }) {
     reset((v) => v + 1);
     choose(next.group);
   };
-  const add = (parent = "") => open({ item: { name: "", type: group === "channels" ? "text" : undefined }, group, parent });
-  const items = (parent: string): Item[] => (group === "channels" ? (lists.find((g) => g.id === parent)?.channels ?? []) : data[group]);
+  const add = (parent = "") =>
+    open({ item: { name: "", type: group === "channels" ? "text" : undefined }, group, parent });
+  const items = (parent: string): Item[] =>
+    group === "channels" ? (lists.find((g) => g.id === parent)?.channels ?? []) : data[group];
   async function move(s: Selection, to: number) {
     const list = items(s.parent);
     const from = list.indexOf(s.item);
@@ -141,7 +180,10 @@ function Editor({ data, id, ja, plan, first }: Props & { first?: Selection }) {
           <>
             <div className="studio-heading">
               <Kind {...current} />
-              <h2>{current.item.name || (current.copy ? (ja ? "チャンネルを複製" : "Duplicate channel") : newLabel(current.group, ja))}</h2>
+              <h2>
+                {current.item.name ||
+                  (current.copy ? (ja ? "チャンネルを複製" : "Duplicate channel") : newLabel(current.group, ja))}
+              </h2>
             </div>
             <EditItem
               key={version}
@@ -169,13 +211,22 @@ function Editor({ data, id, ja, plan, first }: Props & { first?: Selection }) {
             {current.item.id && group !== "categories" && <Links {...current} base={base} ja={ja} />}
           </>
         ) : (
-          <p className="empty">{ja ? "左の一覧から選ぶと編集できます。＋ で新しく作成します。" : "Pick an item on the left to edit it, or choose + to create one."}</p>
+          <p className="empty">
+            {ja
+              ? "左の一覧から選ぶと編集できます。＋ で新しく作成します。"
+              : "Pick an item on the left to edit it, or choose + to create one."}
+          </p>
         )}
       </div>
-      {menu && <RowMenu {...{ menu, ja, options, open, items, move, base }} remove={(s) => {
-        options(undefined);
-        plan({ delete: { [s.group === "roles" ? "roles" : "channels"]: [s.item.id] } });
-      }} />}
+      {menu && (
+        <RowMenu
+          {...{ menu, ja, options, open, items, move, base }}
+          remove={(s) => {
+            options(undefined);
+            plan({ delete: { [s.group === "roles" ? "roles" : "channels"]: [s.item.id] } });
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -244,37 +295,60 @@ function EditItem({
               .flatMap((g) => g.channels)
               .some((c) => c.name === entry.name && c.type === item.type)
           ) {
-            return fail(ja ? "同じ名前のチャンネルがすでにあります。別の名前にしてください。" : "A channel with that name already exists.");
+            return fail(
+              ja
+                ? "同じ名前のチャンネルがすでにあります。別の名前にしてください。"
+                : "A channel with that name already exists.",
+            );
           }
           const topic = f.has("topic") ? String(f.get("topic")) : undefined;
           if (copy) plan({ channel: copy.id, name: entry.name, topic }, "copy_channel");
           else plan(children(data, dest, [{ ...entry, type: item.type, topic }]));
         } else if (group === "roles")
-          plan({ roles: [{ ...entry, hoist: f.has("hoist"), mentionable: f.has("mentionable"), color: f.get("color") }] });
+          plan({
+            roles: [{ ...entry, hoist: f.has("hoist"), mentionable: f.has("mentionable"), color: f.get("color") }],
+          });
         else plan({ [group]: [entry] });
       }}
     >
-      {copy && <p className="notice">{ja ? "設定と権限をそのまま複製します。メッセージは含みません。" : "Copies settings and permissions, without messages."}</p>}
+      {copy && (
+        <p className="notice">
+          {ja
+            ? "設定と権限をそのまま複製します。メッセージは含みません。"
+            : "Copies settings and permissions, without messages."}
+        </p>
+      )}
       <label>
         {ja ? "名前" : "Name"}
         <input name="name" required maxLength={100} defaultValue={item.name} />
         {group === "channels" && !voice(item) && (
-          <small className="text-muted">{ja ? "テキスト系のチャンネル名は小文字になり、空白は - に変わります。" : "Text channel names become lowercase with spaces as -."}</small>
+          <small className="text-muted">
+            {ja
+              ? "テキスト系のチャンネル名は小文字になり、空白は - に変わります。"
+              : "Text channel names become lowercase with spaces as -."}
+          </small>
         )}
       </label>
       {group === "channels" && (
         <>
           <label>
             {ja ? "種類" : "Type"}
-            <select disabled={!!item.id || !!copy} value={item.type} onChange={(e) => edit({ ...item, type: e.target.value })}>
+            <select
+              disabled={!!item.id || !!copy}
+              value={item.type}
+              onChange={(e) => edit({ ...item, type: e.target.value })}
+            >
               {["text", "voice", "announcement", "forum", "stage"].map((t) => (
                 <option key={t} value={t}>
                   {ja
                     ? (
-                        { text: "テキスト", voice: "ボイス", announcement: "アナウンス", forum: "フォーラム", stage: "ステージ" } as Record<
-                          string,
-                          string
-                        >
+                        {
+                          text: "テキスト",
+                          voice: "ボイス",
+                          announcement: "アナウンス",
+                          forum: "フォーラム",
+                          stage: "ステージ",
+                        } as Record<string, string>
                       )[t]
                     : t}
                 </option>
@@ -304,19 +378,29 @@ function EditItem({
             <input type="checkbox" name="hoist" defaultChecked={item.hoist} />
             <span>
               {ja ? "オンラインメンバーを分けて表示" : "Display separately"}
-              <small>{ja ? "メンバー一覧で、このロールの人を見出し付きで並べます。" : "Members with this role get their own section in the member list."}</small>
+              <small>
+                {ja
+                  ? "メンバー一覧で、このロールの人を見出し付きで並べます。"
+                  : "Members with this role get their own section in the member list."}
+              </small>
             </span>
           </label>
           <label className="check">
             <input type="checkbox" name="mentionable" defaultChecked={item.mentionable} />
             <span>
               {ja ? "誰でもメンションできる" : "Allow anyone to mention"}
-              <small>{ja ? "オフでも、権限のある人はメンションできます。" : "People with permission can always mention it."}</small>
+              <small>
+                {ja ? "オフでも、権限のある人はメンションできます。" : "People with permission can always mention it."}
+              </small>
             </span>
           </label>
         </>
       )}
-      {error && <p role="alert" className="notice danger">{error}</p>}
+      {error && (
+        <p role="alert" className="notice danger">
+          {error}
+        </p>
+      )}
       <SaveBar ja={ja} dirty={dirty || !item.id} discard={reset} />
     </form>
   );
@@ -328,7 +412,16 @@ type TreeActions = {
   options: (s?: Selection) => void;
   move: (s: Selection, to: number) => void;
 };
-function RowMenu({ menu, ja, options, open, items, move, base, remove }: TreeActions & { menu: Selection; base: string; remove: (s: Selection) => void }) {
+function RowMenu({
+  menu,
+  ja,
+  options,
+  open,
+  items,
+  move,
+  base,
+  remove,
+}: TreeActions & { menu: Selection; base: string; remove: (s: Selection) => void }) {
   const group = menu.group;
   return (
     <Dialog title={menu.item.name} close={() => options(undefined)}>
@@ -340,7 +433,11 @@ function RowMenu({ menu, ja, options, open, items, move, base, remove }: TreeAct
         {group === "channels" && (
           <button
             onClick={() =>
-              open({ ...menu, copy: menu.item, item: { ...menu.item, id: undefined, name: menu.item.name.slice(0, 94) + "-copy" } })
+              open({
+                ...menu,
+                copy: menu.item,
+                item: { ...menu.item, id: undefined, name: menu.item.name.slice(0, 94) + "-copy" },
+              })
             }
           >
             <Copy size={16} />
@@ -351,7 +448,11 @@ function RowMenu({ menu, ja, options, open, items, move, base, remove }: TreeAct
           const list = items(menu.parent),
             to = list.indexOf(menu.item) + dir;
           return (
-            <button key={dir} disabled={!list[to] || voice(list[to]) !== voice(menu.item)} onClick={() => move(menu, to)}>
+            <button
+              key={dir}
+              disabled={!list[to] || voice(list[to]) !== voice(menu.item)}
+              onClick={() => move(menu, to)}
+            >
               {dir < 0 ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
               {dir < 0 ? (ja ? "上へ" : "Move up") : ja ? "下へ" : "Move down"}
             </button>
@@ -481,7 +582,15 @@ function Tree({
               .filter((c) => match(c.name))
               .map((c) => row(c, ""))}
         {!(group === "channels" ? visible.length : items("").some((c) => match(c.name))) && (
-          <p className="p-3 text-muted">{q ? (ja ? "一致する項目はありません。" : "No matches.") : ja ? "まだありません。＋ で作成できます。" : "Nothing yet. Choose + to create one."}</p>
+          <p className="p-3 text-muted">
+            {q
+              ? ja
+                ? "一致する項目はありません。"
+                : "No matches."
+              : ja
+                ? "まだありません。＋ で作成できます。"
+                : "Nothing yet. Choose + to create one."}
+          </p>
         )}
       </div>
     </div>

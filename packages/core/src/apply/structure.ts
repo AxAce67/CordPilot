@@ -6,7 +6,10 @@ import { IMAGE_RULES, type Applier, type Handlers } from "./context";
 
 const automodBody = ({ roleId, channelId }: Applier, step: Step & { op: "create_automod" | "update_automod" }) => ({
   ...step.body,
-  actions: step.actions.map((a) => ({ type: a.type, metadata: { ...a.metadata, ...(a.channel ? { channel_id: channelId(a.channel) } : {}) } })),
+  actions: step.actions.map((a) => ({
+    type: a.type,
+    metadata: { ...a.metadata, ...(a.channel ? { channel_id: channelId(a.channel) } : {}) },
+  })),
   exempt_roles: step.exemptRoles.map(roleId),
   exempt_channels: step.exemptChannels.map(channelId),
 });
@@ -103,7 +106,10 @@ export const structureSteps: Handlers<
   },
   create_emoji: async ({ rest, g, reason, roleId }, step) => {
     const { dataUri } = await fetchMedia(step.image, IMAGE_RULES.emoji);
-    const emoji = (await rest.post(Routes.guildEmojis(g), { reason, body: { name: step.name, image: dataUri, roles: step.roles.map(roleId) } })) as {
+    const emoji = (await rest.post(Routes.guildEmojis(g), {
+      reason,
+      body: { name: step.name, image: dataUri, roles: step.roles.map(roleId) },
+    })) as {
       id: string;
     };
     return { id: emoji.id };
@@ -156,7 +162,11 @@ export const structureSteps: Handlers<
       body: {
         enabled: step.enabled,
         description: step.description,
-        welcome_channels: step.channels.map((c) => ({ channel_id: channelId(c.channel), description: c.description, emoji_name: c.emoji })),
+        welcome_channels: step.channels.map((c) => ({
+          channel_id: channelId(c.channel),
+          description: c.description,
+          emoji_name: c.emoji,
+        })),
       },
     });
   },
@@ -197,10 +207,16 @@ export const structureSteps: Handlers<
     });
   },
   create_automod: async (a, step) => {
-    const rule = (await a.rest.post(Routes.guildAutoModerationRules(a.g), { reason: a.reason, body: automodBody(a, step) })) as { id: string };
+    const rule = (await a.rest.post(Routes.guildAutoModerationRules(a.g), {
+      reason: a.reason,
+      body: automodBody(a, step),
+    })) as { id: string };
     return { id: rule.id };
   },
   update_automod: async (a, step) => {
-    await a.rest.patch(Routes.guildAutoModerationRule(a.g, step.ruleId), { reason: a.reason, body: automodBody(a, step) });
+    await a.rest.patch(Routes.guildAutoModerationRule(a.g, step.ruleId), {
+      reason: a.reason,
+      body: automodBody(a, step),
+    });
   },
 };

@@ -1,13 +1,13 @@
-import {safeFailure} from "@cordpilot/core"
-import {automate} from "./automation"
-import {customCommand} from "./automation/commands"
-import {roomInteraction} from "./automation/voice"
-import {protect} from "./security/runtime"
+import { safeFailure } from "@cordpilot/core";
+import { automate } from "./automation";
+import { customCommand } from "./automation/commands";
+import { roomInteraction } from "./automation/voice";
+import { protect } from "./security/runtime";
 import { communityEvent, roleInteraction } from "./community";
-import { census,expireAdmissions,createRest } from "@cordpilot/core";
+import { census, expireAdmissions, createRest } from "@cordpilot/core";
 import { createDb, guilds, runMigrations } from "@cordpilot/db";
-import {observe} from "./activity"
-import { Partials,Client, Events, type Guild } from "discord.js";
+import { observe } from "./activity";
+import { Partials, Client, Events, type Guild } from "discord.js";
 import { eq } from "drizzle-orm";
 import { handleApproval } from "./approvals";
 import { registerCommands } from "./commands";
@@ -26,30 +26,43 @@ await runMigrations(db);
 
 const core = { db, rest: createRest(token) };
 const caps = await detectCapabilities(core.rest);
-const client = new Client({ intents: caps.intents, partials:[Partials.Message] });
-protect(client,core,(m,raid)=>communityEvent(core,m,"welcome",raid));
-observe(client,core);
-automate(core,client);
+const client = new Client({ intents: caps.intents, partials: [Partials.Message] });
+protect(client, core, (m, raid) => communityEvent(core, m, "welcome", raid));
+observe(client, core);
+automate(core, client);
 const ticketRuntime = new TicketRuntime(client, db, caps);
 
 client.on(Events.InteractionCreate, (interaction) => {
   void (async () => {
-    if(interaction.isChatInputCommand()&&interaction.commandName!=="ticket"&&interaction.inCachedGuild())return customCommand(core,interaction)
-    if(await roomInteraction(core,interaction))return
-    if(await roleInteraction(core,interaction)) return;
+    if (interaction.isChatInputCommand() && interaction.commandName !== "ticket" && interaction.inCachedGuild())
+      return customCommand(core, interaction);
+    if (await roomInteraction(core, interaction)) return;
+    if (await roleInteraction(core, interaction)) return;
     if (interaction.isButton() && (await handleApproval(core, interaction))) return;
     await handleTicketInteraction(ticketRuntime, interaction);
   })().catch((e) => console.error("interaction failed", safeFailure(e)));
 });
 
-
-client.on(Events.GuildMemberRemove,m=>void communityEvent(core,m,"leave").catch(()=>console.error("leave event failed")));
+client.on(
+  Events.GuildMemberRemove,
+  (m) => void communityEvent(core, m, "leave").catch(() => console.error("leave event failed")),
+);
 client.on(Events.MessageCreate, (message) => ticketRuntime.noteActivity(message));
-client.on(Events.GuildMemberRemove, (member) => void ticketRuntime.onMemberLeave(member.guild.id, member.id).catch((e) => console.error(safeFailure(e))));
-client.on(Events.ChannelDelete, (channel) => void ticketRuntime.onChannelGone(channel.id).catch((e) => console.error(safeFailure(e))));
-client.on(Events.ThreadDelete, (thread) => void ticketRuntime.onChannelGone(thread.id).catch((e) => console.error(safeFailure(e))));
+client.on(
+  Events.GuildMemberRemove,
+  (member) => void ticketRuntime.onMemberLeave(member.guild.id, member.id).catch((e) => console.error(safeFailure(e))),
+);
+client.on(
+  Events.ChannelDelete,
+  (channel) => void ticketRuntime.onChannelGone(channel.id).catch((e) => console.error(safeFailure(e))),
+);
+client.on(
+  Events.ThreadDelete,
+  (thread) => void ticketRuntime.onChannelGone(thread.id).catch((e) => console.error(safeFailure(e))),
+);
 client.on(Events.ThreadUpdate, (before, after) => {
-  if (!before.archived && after.archived) void ticketRuntime.onThreadArchived(after.id).catch((e) => console.error(safeFailure(e)));
+  if (!before.archived && after.archived)
+    void ticketRuntime.onThreadArchived(after.id).catch((e) => console.error(safeFailure(e)));
 });
 
 async function upsertGuild(g: Guild) {
@@ -61,23 +74,31 @@ async function upsertGuild(g: Guild) {
 
 client.once(Events.ClientReady, async (c) => {
   for (const g of c.guilds.cache.values()) await upsertGuild(g);
-  const sweep=()=>void expireAdmissions(core).catch(()=>console.error("admission cleanup failed"))
-  sweep()
-  setInterval(sweep,SWEEP_MS)
-  const sample=async()=>{for(const g of c.guilds.cache.values())if(g.available)await census(core,g.id,g.memberCount)}
-  const snapshot=()=>void sample().catch(()=>console.error("census failed"))
-  snapshot()
-  setInterval(snapshot,3600000)
+  const sweep = () => void expireAdmissions(core).catch(() => console.error("admission cleanup failed"));
+  sweep();
+  setInterval(sweep, SWEEP_MS);
+  const sample = async () => {
+    for (const g of c.guilds.cache.values()) if (g.available) await census(core, g.id, g.memberCount);
+  };
+  const snapshot = () => void sample().catch(() => console.error("census failed"));
+  snapshot();
+  setInterval(snapshot, 3600000);
   await registerCommands(c);
   await ticketRuntime.init();
-  setInterval(() => void ticketRuntime.sweep().catch((e) => console.error("ticket sweep failed", safeFailure(e))), SWEEP_MS);
+  setInterval(
+    () => void ticketRuntime.sweep().catch((e) => console.error("ticket sweep failed", safeFailure(e))),
+    SWEEP_MS,
+  );
   const refreshAllPanels = () => {
-    for (const id of c.guilds.cache.keys()) void ticketRuntime.refreshPanels(id).catch((e) => console.error("panel refresh failed", safeFailure(e)));
+    for (const id of c.guilds.cache.keys())
+      void ticketRuntime.refreshPanels(id).catch((e) => console.error("panel refresh failed", safeFailure(e)));
   };
   refreshAllPanels();
   setInterval(refreshAllPanels, PANEL_STATS_MS);
   const missing = [!caps.members && "Server Members", !caps.messageContent && "Message Content"].filter(Boolean);
-  console.log(`logged in as ${c.user.tag} (${c.guilds.cache.size} servers)${missing.length ? ` — intents off: ${missing.join(", ")}` : ""}`);
+  console.log(
+    `logged in as ${c.user.tag} (${c.guilds.cache.size} servers)${missing.length ? ` — intents off: ${missing.join(", ")}` : ""}`,
+  );
 });
 client.on(Events.GuildCreate, upsertGuild);
 client.on(Events.GuildUpdate, (_, g) => upsertGuild(g));

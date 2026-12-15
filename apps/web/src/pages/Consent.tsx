@@ -42,7 +42,8 @@ export function Consent() {
       (r) => {
         const url = r.url ?? r.redirect_uri ?? r.redirectURI;
         if (url && followable(url)) return location.assign(url);
-        setBusy(false);setError(true);
+        setBusy(false);
+        setError(true);
       },
       () => {
         setBusy(false);

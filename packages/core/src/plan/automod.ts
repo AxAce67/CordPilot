@@ -31,24 +31,54 @@ function triggerMetadata(t: AutoModSpec["trigger"]): ApiBody {
 }
 
 const pick = (type: number, metadata: Record<string, unknown> = {}) =>
-  Object.fromEntries(METADATA_KEYS[type]!.map((k) => [k, metadata[k] ?? (k.endsWith("_enabled") ? false : k === "mention_total_limit" ? 0 : [])]));
+  Object.fromEntries(
+    METADATA_KEYS[type]!.map((k) => [
+      k,
+      metadata[k] ?? (k.endsWith("_enabled") ? false : k === "mention_total_limit" ? 0 : []),
+    ]),
+  );
 
 const actionMetadata = (a: { type: number; metadata?: Record<string, unknown> }) =>
-  a.type === 1 ? { custom_message: a.metadata?.custom_message || null } : a.type === 3 ? { duration_seconds: a.metadata?.duration_seconds } : {};
+  a.type === 1
+    ? { custom_message: a.metadata?.custom_message || null }
+    : a.type === 3
+      ? { duration_seconds: a.metadata?.duration_seconds }
+      : {};
 
-function canonicalRule(r: Pick<APIAutoModerationRule, "name" | "event_type" | "trigger_type" | "trigger_metadata" | "actions" | "enabled" | "exempt_roles" | "exempt_channels">) {
+function canonicalRule(
+  r: Pick<
+    APIAutoModerationRule,
+    | "name"
+    | "event_type"
+    | "trigger_type"
+    | "trigger_metadata"
+    | "actions"
+    | "enabled"
+    | "exempt_roles"
+    | "exempt_channels"
+  >,
+) {
   return {
     name: r.name,
     event_type: r.event_type,
     trigger_metadata: pick(r.trigger_type, r.trigger_metadata as Record<string, unknown>),
-    actions: r.actions.map((a) => ({ type: a.type, ...actionMetadata(a as never), ...(a.type === 2 ? { channel_id: a.metadata?.channel_id } : {}) })),
+    actions: r.actions.map((a) => ({
+      type: a.type,
+      ...actionMetadata(a as never),
+      ...(a.type === 2 ? { channel_id: a.metadata?.channel_id } : {}),
+    })),
     enabled: r.enabled,
     exempt_roles: [...r.exempt_roles].sort(),
     exempt_channels: [...r.exempt_channels].sort(),
   };
 }
 
-export function planAutoMod(ctx: PlanContext, rules: AutoModSpec[], del: ServerSpec["delete"], created: Step[]): Step[] {
+export function planAutoMod(
+  ctx: PlanContext,
+  rules: AutoModSpec[],
+  del: ServerSpec["delete"],
+  created: Step[],
+): Step[] {
   const { snap } = ctx;
   if (!rules.length && !del.automod.length) return [];
   if (snap.automod === null) {
@@ -61,7 +91,10 @@ export function planAutoMod(ctx: PlanContext, rules: AutoModSpec[], del: ServerS
 
   for (const r of rules) {
     const label = `AutoMod「${r.name}」`;
-    const existing = ctx.unique(current.filter((x) => (r.id ? x.id === r.id : x.name === r.name)), label);
+    const existing = ctx.unique(
+      current.filter((x) => (r.id ? x.id === r.id : x.name === r.name)),
+      label,
+    );
     if (existing === null) continue;
     if (r.id && !existing) {
       ctx.error(`${label}（ID ${r.id}）が見つかりません`);
@@ -82,7 +115,8 @@ export function planAutoMod(ctx: PlanContext, rules: AutoModSpec[], del: ServerS
       const type = ACTION_TYPES[a.type];
       if (a.type === "block") return { type, metadata: { custom_message: a.message ?? null } };
       if (a.type === "timeout") return { type, metadata: { duration_seconds: a.seconds } };
-      if (a.type === "alert") return { type, metadata: {}, channel: resolveChannel(ctx, a.channel, [0, 5], created, label) };
+      if (a.type === "alert")
+        return { type, metadata: {}, channel: resolveChannel(ctx, a.channel, [0, 5], created, label) };
       return { type, metadata: {} };
     });
     const exemptRoles = r.exemptRoles.flatMap((x) => resolveRole(ctx, x, label) ?? []);
@@ -96,10 +130,14 @@ export function planAutoMod(ctx: PlanContext, rules: AutoModSpec[], del: ServerS
 
     if (existing) {
       const ids = <T extends RoleRef | ChannelRef>(refs: T[]) =>
-        refs.every((x) => x.kind === "role" || x.kind === "existing") ? refs.map((x) => (x as { id: string }).id) : undefined;
+        refs.every((x) => x.kind === "role" || x.kind === "existing")
+          ? refs.map((x) => (x as { id: string }).id)
+          : undefined;
       const roles = ids(exemptRoles);
       const channels = ids(exemptChannels);
-      const alertIds = actions.map((a) => (a.channel === undefined ? null : a.channel.kind === "existing" ? a.channel.id : undefined));
+      const alertIds = actions.map((a) =>
+        a.channel === undefined ? null : a.channel.kind === "existing" ? a.channel.id : undefined,
+      );
       const resolvable = roles && channels && !alertIds.includes(undefined);
       const desired =
         resolvable &&
@@ -107,19 +145,40 @@ export function planAutoMod(ctx: PlanContext, rules: AutoModSpec[], del: ServerS
           ...(body as { name: string; event_type: number; enabled: boolean }),
           trigger_type: triggerType,
           trigger_metadata: body.trigger_metadata as never,
-          actions: actions.map((a, i) => ({ type: a.type, metadata: { ...a.metadata, ...(alertIds[i] ? { channel_id: alertIds[i] } : {}) } })) as never,
+          actions: actions.map((a, i) => ({
+            type: a.type,
+            metadata: { ...a.metadata, ...(alertIds[i] ? { channel_id: alertIds[i] } : {}) },
+          })) as never,
           exempt_roles: roles,
           exempt_channels: channels,
         });
       if (desired && stableStringify(desired) === stableStringify(canonicalRule(existing))) continue;
-      steps.push({ op: "update_automod", ruleId: existing.id, name: existing.name, body, actions, exemptRoles, exemptChannels });
+      steps.push({
+        op: "update_automod",
+        ruleId: existing.id,
+        name: existing.name,
+        body,
+        actions,
+        exemptRoles,
+        exemptChannels,
+      });
     } else {
-      steps.push({ op: "create_automod", name: r.name, body: { ...body, trigger_type: triggerType }, actions, exemptRoles, exemptChannels });
+      steps.push({
+        op: "create_automod",
+        name: r.name,
+        body: { ...body, trigger_type: triggerType },
+        actions,
+        exemptRoles,
+        exemptChannels,
+      });
     }
   }
 
   for (const ref of del.automod) {
-    const rule = ctx.unique(current.filter((x) => x.id === ref || x.name === ref), `削除対象のAutoMod「${ref}」`);
+    const rule = ctx.unique(
+      current.filter((x) => x.id === ref || x.name === ref),
+      `削除対象のAutoMod「${ref}」`,
+    );
     if (rule === undefined) ctx.warn(`削除対象のAutoMod「${ref}」が見つからないためスキップします`);
     else if (rule) steps.push({ op: "delete_automod", ruleId: rule.id, name: rule.name });
   }

@@ -9,8 +9,8 @@ export const actions = {
   log: ["link"],
   dm: [...ratingActions, "comment"],
 } as const;
-export type Surface = typeof surfaces[number];
-export type ButtonStyleName = typeof buttonStyles[number];
+export type Surface = (typeof surfaces)[number];
+export type ButtonStyleName = (typeof buttonStyles)[number];
 export type TicketButton = (typeof actions)[Surface][number];
 export function isRatingButton(action: TicketButton): action is (typeof ratingActions)[number] {
   return action.startsWith("rate");
@@ -49,5 +49,7 @@ export type Template = {
 };
 
 export function renderText(value: string, vars: Record<string, string>, limit: number) {
-  return value.replace(/\{(user|number|type|status|details)\}/g, (match, key: string) => vars[key] ?? match).slice(0, limit);
+  return value
+    .replace(/\{(user|number|type|status|details)\}/g, (match, key: string) => vars[key] ?? match)
+    .slice(0, limit);
 }

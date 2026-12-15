@@ -18,7 +18,11 @@ export function Voice({ c, data, patch, ja }: Editor) {
       />
       <label>
         {ja ? "入口のVC" : "Lobby"}
-        <select required={c.voiceOn} value={v.lobby} onChange={(e) => patch({ voice: { ...v, lobby: e.target.value } })}>
+        <select
+          required={c.voiceOn}
+          value={v.lobby}
+          onChange={(e) => patch({ voice: { ...v, lobby: e.target.value } })}
+        >
           <option value="">—</option>
           {[...data.channels, ...data.categories.flatMap((x) => x.channels ?? [])]
             .filter((x) => x.type === "voice")
@@ -31,11 +35,22 @@ export function Voice({ c, data, patch, ja }: Editor) {
       </label>
       <label>
         {ja ? "部屋名" : "Room name"}
-        <input required maxLength={80} value={v.name} onChange={(e) => patch({ voice: { ...v, name: e.target.value } })} />
+        <input
+          required
+          maxLength={80}
+          value={v.name}
+          onChange={(e) => patch({ voice: { ...v, name: e.target.value } })}
+        />
       </label>
       <label>
         {ja ? "人数制限（0は無制限）" : "User limit (0 = unlimited)"}
-        <input type="number" min={0} max={99} value={v.limit} onChange={(e) => patch({ voice: { ...v, limit: Number(e.target.value) } })} />
+        <input
+          type="number"
+          min={0}
+          max={99}
+          value={v.limit}
+          onChange={(e) => patch({ voice: { ...v, limit: Number(e.target.value) } })}
+        />
       </label>
       <p>
         {ja
@@ -53,7 +68,12 @@ export function Profile({ c, patch, ja }: Editor) {
     <div className="stack max-w-xl">
       <label>
         {ja ? "サーバーでの表示名" : "Server nickname"}
-        <input maxLength={32} value={p.nick ?? ""} placeholder="CordPilot" onChange={(e) => edit({ nick: e.target.value || undefined })} />
+        <input
+          maxLength={32}
+          value={p.nick ?? ""}
+          placeholder="CordPilot"
+          onChange={(e) => edit({ nick: e.target.value || undefined })}
+        />
       </label>
       <label>
         {ja ? "アイコン" : "Server avatar"} · PNG / JPEG / WebP ≤ 128 KB
@@ -71,7 +91,13 @@ export function Profile({ c, patch, ja }: Editor) {
           }}
         />
       </label>
-      {tooLarge && <p role="alert" className="notice danger">{ja ? "画像が大きすぎます。128 KB以下の画像を選んでください。" : "That image is too large. Choose one up to 128 KB."}</p>}
+      {tooLarge && (
+        <p role="alert" className="notice danger">
+          {ja
+            ? "画像が大きすぎます。128 KB以下の画像を選んでください。"
+            : "That image is too large. Choose one up to 128 KB."}
+        </p>
+      )}
       {p.avatar && (
         <div className="flex gap-3">
           <img alt="" className="size-16 rounded-full" src={p.avatar} />
@@ -93,7 +119,13 @@ export function Profile({ c, patch, ja }: Editor) {
       </label>
       {(["denied", "waiting"] as const).map((k) => (
         <label key={k}>
-          {k === "denied" ? (ja ? "実行不可の案内" : "Access denied") : ja ? "クールダウン中の案内" : "Cooldown message"}
+          {k === "denied"
+            ? ja
+              ? "実行不可の案内"
+              : "Access denied"
+            : ja
+              ? "クールダウン中の案内"
+              : "Cooldown message"}
           <input required maxLength={250} value={p[k]} onChange={(e) => edit({ [k]: e.target.value })} />
         </label>
       ))}

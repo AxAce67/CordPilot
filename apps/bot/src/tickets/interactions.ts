@@ -1,4 +1,4 @@
-import {safeFailure} from "@cordpilot/core"
+import { safeFailure } from "@cordpilot/core";
 import type { StoredTicketType, TicketsConfig } from "@cordpilot/core";
 import {
   ActionRowBuilder,
@@ -49,10 +49,12 @@ export async function handleTicketInteraction(rt: TicketRuntime, i: Interaction)
     const action = parseCustomId(i.customId);
     if (!action) return false;
     if (action.kind === "rate" && i.isButton()) await rate(rt, i, action.ticketId, action.rating);
-    else if (action.kind === "ticket" && (action.action === "comment" || action.action === "commentForm")) await comment(rt, i, action.ticketId, lang);
+    else if (action.kind === "ticket" && (action.action === "comment" || action.action === "commentForm"))
+      await comment(rt, i, action.ticketId, lang);
     else if (!i.inCachedGuild()) return false;
     else if (action.kind === "open" && !i.isModalSubmit()) await open(rt, i, action.panel, action.type, lang);
-    else if (action.kind === "select" && i.isStringSelectMenu()) await open(rt, i, action.panel, i.values[0] ?? "", lang);
+    else if (action.kind === "select" && i.isStringSelectMenu())
+      await open(rt, i, action.panel, i.values[0] ?? "", lang);
     else if (action.kind === "form" && i.isModalSubmit()) await submitForm(rt, i, action.panel, action.type, lang);
     else if (action.kind === "ticket") {
       const ticket = await rt.byId(action.ticketId);
@@ -69,7 +71,13 @@ export async function handleTicketInteraction(rt: TicketRuntime, i: Interaction)
   }
 }
 
-async function eligibility(rt: TicketRuntime, i: RepliableInteraction<"cached">, panelKey: string, typeKey: string, lang: Lang) {
+async function eligibility(
+  rt: TicketRuntime,
+  i: RepliableInteraction<"cached">,
+  panelKey: string,
+  typeKey: string,
+  lang: Lang,
+) {
   const config = await rt.config(i.guildId);
   if (!config?.enabled) throw new UserFacingError(t(lang, "disabled"));
   const panel = config.panels.find((p) => p.key === panelKey);
@@ -81,7 +89,13 @@ async function eligibility(rt: TicketRuntime, i: RepliableInteraction<"cached">,
   return { config, type };
 }
 
-async function open(rt: TicketRuntime, i: ButtonInteraction<"cached"> | StringSelectMenuInteraction<"cached">, panelKey: string, typeKey: string, lang: Lang) {
+async function open(
+  rt: TicketRuntime,
+  i: ButtonInteraction<"cached"> | StringSelectMenuInteraction<"cached">,
+  panelKey: string,
+  typeKey: string,
+  lang: Lang,
+) {
   const { config, type } = await eligibility(rt, i, panelKey, typeKey, lang);
   if (type.form.length)
     return i.showModal(
@@ -103,14 +117,27 @@ async function open(rt: TicketRuntime, i: ButtonInteraction<"cached"> | StringSe
   await createAndReply(rt, i, config, type, [], lang);
 }
 
-async function submitForm(rt: TicketRuntime, i: ModalSubmitInteraction<"cached">, panelKey: string, typeKey: string, lang: Lang) {
+async function submitForm(
+  rt: TicketRuntime,
+  i: ModalSubmitInteraction<"cached">,
+  panelKey: string,
+  typeKey: string,
+  lang: Lang,
+) {
   const { config, type } = await eligibility(rt, i, panelKey, typeKey, lang);
   const answers = type.form.map((f, n) => ({ label: f.label, value: i.fields.getTextInputValue(`f${n}`) }));
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   await createAndReply(rt, i, config, type, answers, lang);
 }
 
-async function createAndReply(rt: TicketRuntime, i: RepliableInteraction<"cached">, config: TicketsConfig, type: StoredTicketType, answers: { label: string; value: string }[], lang: Lang) {
+async function createAndReply(
+  rt: TicketRuntime,
+  i: RepliableInteraction<"cached">,
+  config: TicketsConfig,
+  type: StoredTicketType,
+  answers: { label: string; value: string }[],
+  lang: Lang,
+) {
   const key = rt.lockKey(i.guildId, i.user.id);
   if (!rt.tryLock(key)) return edit(i, "warning", t(lang, "busy"));
   try {
@@ -121,7 +148,14 @@ async function createAndReply(rt: TicketRuntime, i: RepliableInteraction<"cached
   }
 }
 
-async function act(rt: TicketRuntime, i: RepliableInteraction<"cached">, ticket: Ticket, action: TicketActionName, lang: Lang, reason: string | null) {
+async function act(
+  rt: TicketRuntime,
+  i: RepliableInteraction<"cached">,
+  ticket: Ticket,
+  action: TicketActionName,
+  lang: Lang,
+  reason: string | null,
+) {
   const config = await rt.config(i.guildId);
   const staff = rt.staff(i.member, config, ticket);
   const opener = ticket.openerId === i.user.id;
@@ -140,12 +174,14 @@ async function act(rt: TicketRuntime, i: RepliableInteraction<"cached">, ticket:
     case "claim":
       require(staff, "staffOnly");
       require(ticket.status === "open", "ticketClosed");
-      if (ticket.claimedBy && ticket.claimedBy !== i.user.id) throw new UserFacingError(t(lang, "alreadyClaimed", { user: `<@${ticket.claimedBy}>` }));
+      if (ticket.claimedBy && ticket.claimedBy !== i.user.id)
+        throw new UserFacingError(t(lang, "alreadyClaimed", { user: `<@${ticket.claimedBy}>` }));
       await ack();
       await rt.claim(ticket, i.user.id, config);
       return done();
     case "unclaim":
-      require(staff && (ticket.claimedBy === i.user.id || i.member.permissions.has(PermissionFlagsBits.ManageGuild)), "staffOnly");
+      require(staff &&
+        (ticket.claimedBy === i.user.id || i.member.permissions.has(PermissionFlagsBits.ManageGuild)), "staffOnly");
       await ack();
       await rt.claim(ticket, null, config);
       return done();
@@ -174,7 +210,12 @@ async function act(rt: TicketRuntime, i: RepliableInteraction<"cached">, ticket:
       if (i.isButton())
         return i.showModal(
           modal(customId.ticket("closeForm", ticket.id), t(lang, "closeModalTitle"), [
-            new TextInputBuilder().setCustomId("reason").setLabel(t(lang, "closeReason")).setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(500),
+            new TextInputBuilder()
+              .setCustomId("reason")
+              .setLabel(t(lang, "closeReason"))
+              .setStyle(TextInputStyle.Paragraph)
+              .setRequired(false)
+              .setMaxLength(500),
           ]),
         );
       await ack();
@@ -225,7 +266,12 @@ async function comment(rt: TicketRuntime, i: Interaction, ticketId: string, lang
   if (i.isButton())
     return i.showModal(
       modal(customId.ticket("commentForm", ticket.id), t(lang, "commentTitle"), [
-        new TextInputBuilder().setCustomId("comment").setLabel(t(lang, "commentLabel")).setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(500),
+        new TextInputBuilder()
+          .setCustomId("comment")
+          .setLabel(t(lang, "commentLabel"))
+          .setStyle(TextInputStyle.Paragraph)
+          .setRequired(true)
+          .setMaxLength(500),
       ]),
     );
   if (!i.isModalSubmit() || !i.isFromMessage()) return;
@@ -255,10 +301,15 @@ async function command(rt: TicketRuntime, i: ChatInputCommandInteraction<"cached
   const shared = rt.langOf(config);
   if (sub === "add" || sub === "remove") {
     const user = i.options.getUser("user", true);
-    if (channel instanceof ThreadChannel) await (sub === "add" ? channel.members.add(user.id) : channel.members.remove(user.id));
-    else if (channel instanceof TextChannel && sub === "add") await channel.permissionOverwrites.edit(user.id, memberAllow());
+    if (channel instanceof ThreadChannel)
+      await (sub === "add" ? channel.members.add(user.id) : channel.members.remove(user.id));
+    else if (channel instanceof TextChannel && sub === "add")
+      await channel.permissionOverwrites.edit(user.id, memberAllow());
     else if (channel instanceof TextChannel) await channel.permissionOverwrites.delete(user.id);
-    await i.reply({ content: t(shared, sub === "add" ? "memberAdded" : "memberRemoved", { user: `<@${user.id}>` }), allowedMentions: { parse: [] } });
+    await i.reply({
+      content: t(shared, sub === "add" ? "memberAdded" : "memberRemoved", { user: `<@${user.id}>` }),
+      allowedMentions: { parse: [] },
+    });
     return;
   }
   if (sub === "rename") {

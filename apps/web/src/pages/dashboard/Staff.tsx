@@ -45,11 +45,22 @@ const events: Record<string, string> = {
   unban: "BAN解除",
   warn: "警告",
 };
-function Timeline({ ja, rows, id, category, filter }: Props & { rows: Activity["rows"]; category: string; filter: (c: string) => void }) {
+function Timeline({
+  ja,
+  rows,
+  id,
+  category,
+  filter,
+}: Props & { rows: Activity["rows"]; category: string; filter: (c: string) => void }) {
   return (
     <div className="stack">
       <div className="flex gap-4 items-center">
-        <select aria-label={ja ? "種類" : "Category"} className="!w-auto" value={category} onChange={(e) => filter(e.target.value)}>
+        <select
+          aria-label={ja ? "種類" : "Category"}
+          className="!w-auto"
+          value={category}
+          onChange={(e) => filter(e.target.value)}
+        >
           <option value="">{ja ? "すべて" : "All events"}</option>
           {categories.map((k) => (
             <option value={k} key={k}>
@@ -61,7 +72,9 @@ function Timeline({ ja, rows, id, category, filter }: Props & { rows: Activity["
       </div>
       {!rows.length && (
         <p className="empty panel">
-          {ja ? "まだ記録はありません。「記録設定」で記録するイベントと送信先を選ぶと、ここに表示されます。" : "No events yet. Choose what to record in Settings."}
+          {ja
+            ? "まだ記録はありません。「記録設定」で記録するイベントと送信先を選ぶと、ここに表示されます。"
+            : "No events yet. Choose what to record in Settings."}
         </p>
       )}
       <div>
@@ -90,7 +103,9 @@ function Timeline({ ja, rows, id, category, filter }: Props & { rows: Activity["
 }
 
 function LogSettings({ ja, data, v, patch, id }: Editor) {
-  const channels = [...data.channels, ...data.categories.flatMap((c) => c.channels ?? [])].filter((c) => c.id && c.type === "text");
+  const channels = [...data.channels, ...data.categories.flatMap((c) => c.channels ?? [])].filter(
+    (c) => c.id && c.type === "text",
+  );
   return (
     <>
       <Group
@@ -101,85 +116,122 @@ function LogSettings({ ja, data, v, patch, id }: Editor) {
             : "Destinations must deny View Channel to @everyone. Retention applies to new entries. Forwarded Discord messages are kept separately."
         }
       >
-      <div className="log-events">
-        {categories.map((category) => {
-          const title = titles[category][ja ? 0 : 1];
-          const row = v.logs.find((x) => x.category === category);
-          const other = v.logs.filter((x) => x.category !== category);
-          const update = (delta: Partial<Settings["logs"][number]>) =>
-            patch({ logs: v.logs.map((r) => (r.category === category ? { ...r, ...delta } : r)) });
-          return (
-            <div key={category} className="log-event" data-on={!!row || undefined}>
-              <label className="check font-medium">
-                <input
-                  type="checkbox"
-                  checked={!!row}
-                  onChange={(e) => patch({ logs: e.target.checked ? [...other, { category, title, days: 30, color: "#666666" }] : other })}
-                />
-                {title}
-              </label>
-              {row && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label>
-                    {ja ? "非公開の通知先" : "Private destination"}
-                    <select value={row.channel ?? ""} onChange={(e) => update({ channel: e.target.value || undefined })}>
-                      <option value="">{ja ? "ダッシュボードのみ" : "Dashboard only"}</option>
-                      {channels.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          # {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {ja ? "保存日数" : "Retention in days"}
-                    <input
-                      type="number"
-                      min={1}
-                      max={365}
-                      required
-                      value={row.days || ""}
-                      onChange={(e) => update({ days: Number(e.target.value) })}
-                    />
-                  </label>
-                  {row.channel && (
-                    <>
-                      <label>
-                        {ja ? "Embedタイトル" : "Embed title"}
-                        <input required maxLength={100} value={row.title} onChange={(e) => update({ title: e.target.value })} />
-                      </label>
-                      <label>
-                        {ja ? "Embedの色" : "Embed color"}{" "}
-                        <input type="color" value={row.color} onChange={(e) => update({ color: e.target.value })} />
-                      </label>
-                    </>
-                  )}
-                  {category === "message" && (
-                    <label className="check sm:col-span-2">
-                      <input type="checkbox" checked={v.content} onChange={(e) => patch({ content: e.target.checked })} />
-                      {ja ? "取得できた本文も保存・転送する（編集前後・削除）" : "Store and forward available text for edits and deletions"}
+        <div className="log-events">
+          {categories.map((category) => {
+            const title = titles[category][ja ? 0 : 1];
+            const row = v.logs.find((x) => x.category === category);
+            const other = v.logs.filter((x) => x.category !== category);
+            const update = (delta: Partial<Settings["logs"][number]>) =>
+              patch({ logs: v.logs.map((r) => (r.category === category ? { ...r, ...delta } : r)) });
+            return (
+              <div key={category} className="log-event" data-on={!!row || undefined}>
+                <label className="check font-medium">
+                  <input
+                    type="checkbox"
+                    checked={!!row}
+                    onChange={(e) =>
+                      patch({
+                        logs: e.target.checked ? [...other, { category, title, days: 30, color: "#666666" }] : other,
+                      })
+                    }
+                  />
+                  {title}
+                </label>
+                {row && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label>
+                      {ja ? "非公開の通知先" : "Private destination"}
+                      <select
+                        value={row.channel ?? ""}
+                        onChange={(e) => update({ channel: e.target.value || undefined })}
+                      >
+                        <option value="">{ja ? "ダッシュボードのみ" : "Dashboard only"}</option>
+                        {channels.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            # {c.name}
+                          </option>
+                        ))}
+                      </select>
                     </label>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                    <label>
+                      {ja ? "保存日数" : "Retention in days"}
+                      <input
+                        type="number"
+                        min={1}
+                        max={365}
+                        required
+                        value={row.days || ""}
+                        onChange={(e) => update({ days: Number(e.target.value) })}
+                      />
+                    </label>
+                    {row.channel && (
+                      <>
+                        <label>
+                          {ja ? "Embedタイトル" : "Embed title"}
+                          <input
+                            required
+                            maxLength={100}
+                            value={row.title}
+                            onChange={(e) => update({ title: e.target.value })}
+                          />
+                        </label>
+                        <label>
+                          {ja ? "Embedの色" : "Embed color"}{" "}
+                          <input type="color" value={row.color} onChange={(e) => update({ color: e.target.value })} />
+                        </label>
+                      </>
+                    )}
+                    {category === "message" && (
+                      <label className="check sm:col-span-2">
+                        <input
+                          type="checkbox"
+                          checked={v.content}
+                          onChange={(e) => patch({ content: e.target.checked })}
+                        />
+                        {ja
+                          ? "取得できた本文も保存・転送する（編集前後・削除）"
+                          : "Store and forward available text for edits and deletions"}
+                      </label>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </Group>
-      <Group title={ja ? "記録しない対象" : "Not recorded"} description={ja ? "ここで選んだメンバー・ロール・チャンネルの出来事は記録しません。" : "Events from these members, roles and channels are not recorded."}>
+      <Group
+        title={ja ? "記録しない対象" : "Not recorded"}
+        description={
+          ja
+            ? "ここで選んだメンバー・ロール・チャンネルの出来事は記録しません。"
+            : "Events from these members, roles and channels are not recorded."
+        }
+      >
         <div className="grid w-full gap-2">
           <h3 className="font-medium">{ja ? "メンバー" : "Members"}</h3>
-          <MemberList id={id} ja={ja} value={v.excludeUsers} label={ja ? "記録しないメンバー" : "Members not recorded"} change={(excludeUsers) => patch({ excludeUsers })} />
+          <MemberList
+            id={id}
+            ja={ja}
+            value={v.excludeUsers}
+            label={ja ? "記録しないメンバー" : "Members not recorded"}
+            change={(excludeUsers) => patch({ excludeUsers })}
+          />
         </div>
         <div className="grid w-full gap-2">
           <h3 className="font-medium">{ja ? "ロール" : "Roles"}</h3>
-          <Checklist items={data.roles.flatMap((r) => (r.id && r.id !== id ? [{ id: r.id, name: r.name }] : []))} selected={v.excludeRoles} change={(excludeRoles) => patch({ excludeRoles })} />
+          <Checklist
+            items={data.roles.flatMap((r) => (r.id && r.id !== id ? [{ id: r.id, name: r.name }] : []))}
+            selected={v.excludeRoles}
+            change={(excludeRoles) => patch({ excludeRoles })}
+          />
         </div>
         <div className="grid w-full gap-2">
           <h3 className="font-medium">{ja ? "チャンネル" : "Channels"}</h3>
           <Checklist
-            items={channelGroups(data).flatMap((g) => g.channels.map((c) => ({ id: c.id!, name: (g.name ? g.name + " / " : "") + "#" + c.name })))}
+            items={channelGroups(data).flatMap((g) =>
+              g.channels.map((c) => ({ id: c.id!, name: (g.name ? g.name + " / " : "") + "#" + c.name })),
+            )}
             selected={v.excludeChannels}
             change={(excludeChannels) => patch({ excludeChannels })}
           />
@@ -200,14 +252,22 @@ function Points({ ja, v, patch }: Editor) {
     >
       <label>
         {ja ? "標準の有効日数（0で無期限）" : "Default validity in days (0 for no expiry)"}
-        <input type="number" min={0} max={3650} required value={v.expiry} onChange={(e) => patch({ expiry: Number(e.target.value) })} />
+        <input
+          type="number"
+          min={0}
+          max={3650}
+          required
+          value={v.expiry}
+          onChange={(e) => patch({ expiry: Number(e.target.value) })}
+        />
       </label>
       <label className="check">
         <input type="checkbox" checked={v.automatic} onChange={(e) => patch({ automatic: e.target.checked })} />
         {ja ? "累積点数による対応を有効にする" : "Enable point thresholds"}
       </label>
       {v.thresholds.map((t, i) => {
-        const update = (delta: Partial<typeof t>) => patch({ thresholds: v.thresholds.map((x, j) => (i === j ? { ...x, ...delta } : x)) });
+        const update = (delta: Partial<typeof t>) =>
+          patch({ thresholds: v.thresholds.map((x, j) => (i === j ? { ...x, ...delta } : x)) });
         return (
           <div key={i} className="threshold grid gap-3 items-end grid-cols-2 sm:grid-cols-[1fr_2fr_1fr_auto]">
             <label>
@@ -244,7 +304,11 @@ function Points({ ja, v, patch }: Editor) {
             ) : (
               <span />
             )}
-            <Button variant="ghost" type="button" onClick={() => patch({ thresholds: v.thresholds.filter((_, j) => i !== j) })}>
+            <Button
+              variant="ghost"
+              type="button"
+              onClick={() => patch({ thresholds: v.thresholds.filter((_, j) => i !== j) })}
+            >
               {ja ? "削除" : "Remove"}
             </Button>
           </div>
@@ -255,7 +319,12 @@ function Points({ ja, v, patch }: Editor) {
         variant="secondary"
         disabled={v.thresholds.length >= 12}
         onClick={() =>
-          patch({ thresholds: [...v.thresholds, { points: Math.max(0, ...v.thresholds.map((t) => t.points)) + 1, action: "dm", minutes: 10 }] })
+          patch({
+            thresholds: [
+              ...v.thresholds,
+              { points: Math.max(0, ...v.thresholds.map((t) => t.points)) + 1, action: "dm", minutes: 10 },
+            ],
+          })
         }
       >
         {ja ? "基準を追加" : "Add threshold"}
@@ -315,7 +384,9 @@ export default function Staff(props: Props & { section: string }) {
       {!enabled ? (
         <Moderation {...props} />
       ) : error ? (
-        <p role="alert">{ja ? "取得できません。管理者権限を確認してください。" : "Unable to load. Check administrator access."}</p>
+        <p role="alert">
+          {ja ? "取得できません。管理者権限を確認してください。" : "Unable to load. Check administrator access."}
+        </p>
       ) : !info || !v ? (
         <Pending />
       ) : tab === 0 ? (
@@ -331,7 +402,11 @@ export default function Staff(props: Props & { section: string }) {
             <div>
               <h2>{ja ? "BAN審査対象" : "Ban review"}</h2>
               {info.reviews.map((r) => (
-                <Link className="line justify-between flex-wrap" key={r.id} to={"/dashboard/" + id + "/members?user=" + r.user}>
+                <Link
+                  className="line justify-between flex-wrap"
+                  key={r.id}
+                  to={"/dashboard/" + id + "/members?user=" + r.user}
+                >
                   <span>{r.user}</span>
                   <small>{new Date(r.at).toLocaleString()}</small>
                 </Link>
@@ -342,7 +417,13 @@ export default function Staff(props: Props & { section: string }) {
           <SaveBar
             ja={ja}
             dirty={JSON.stringify(v) !== JSON.stringify(info.config)}
-            error={result.success ? undefined : ja ? "ID、数値、基準の重複を確認してください" : "Check IDs, values and duplicate thresholds"}
+            error={
+              result.success
+                ? undefined
+                : ja
+                  ? "ID、数値、基準の重複を確認してください"
+                  : "Check IDs, values and duplicate thresholds"
+            }
             discard={() => edit(info.config)}
           />
         </form>

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildRevert, type Plan } from "../src";
 
-const ok = (...ids: (string | undefined)[]) => ({ ok: true, results: ids.map((id, index) => ({ index, ok: true, ...(id ? { id } : {}) })) });
+const ok = (...ids: (string | undefined)[]) => ({
+  ok: true,
+  results: ids.map((id, index) => ({ index, ok: true, ...(id ? { id } : {}) })),
+});
 const before = {
   guild: { name: "Old", afkTimeout: 300, widget: { enabled: false, channel: null } },
   roles: [
@@ -9,7 +12,16 @@ const before = {
     { id: "r2", name: "Mod", color: "#ff0000", permissions: [] },
     { id: "r3", name: "Member", permissions: [] },
   ],
-  categories: [{ id: "c1", name: "Info", channels: [{ id: "t1", name: "rules", type: "text", topic: "old" }, { id: "t2", name: "news", type: "text" }] }],
+  categories: [
+    {
+      id: "c1",
+      name: "Info",
+      channels: [
+        { id: "t1", name: "rules", type: "text", topic: "old" },
+        { id: "t2", name: "news", type: "text" },
+      ],
+    },
+  ],
   channels: [{ id: "t3", name: "general", type: "text" }],
 };
 
@@ -42,7 +54,14 @@ describe("buildRevert", () => {
       guildId: "g",
       issues: [],
       steps: [
-        { op: "update_channel", channelId: "t2", name: "news", type: 0, body: { topic: "x", nsfw: true }, overwrites: [] },
+        {
+          op: "update_channel",
+          channelId: "t2",
+          name: "news",
+          type: 0,
+          body: { topic: "x", nsfw: true },
+          overwrites: [],
+        },
         { op: "update_role", roleId: "r3", name: "Member", body: { hoist: true, color: 5 } },
         { op: "update_channel", channelId: "c1", name: "Info", type: 4, body: {}, overwrites: [] },
       ],
@@ -53,7 +72,9 @@ describe("buildRevert", () => {
     };
     expect(input.roles).toEqual([{ id: "r3", name: "Member", permissions: [], color: 0, hoist: false }]);
     expect(input.categories[0]!.overwrites).toEqual([]);
-    expect(input.categories[0]!.channels).toEqual([{ id: "t2", name: "news", type: "text", topic: "", nsfw: false, overwrites: [] }]);
+    expect(input.categories[0]!.channels).toEqual([
+      { id: "t2", name: "news", type: "text", topic: "", nsfw: false, overwrites: [] },
+    ]);
   });
 
   it("includes every role to restore the previous order", () => {
@@ -66,9 +87,24 @@ describe("buildRevert", () => {
   });
 
   it("skips steps that did not succeed", () => {
-    const plan: Plan = { guildId: "g", issues: [], steps: [{ op: "create_role", name: "A", body: {} }, { op: "create_role", name: "B", body: {} }] };
-    const result = { ok: false, results: [{ index: 0, ok: true, id: "a" }, { index: 1, ok: false, error: "x" }] };
-    expect((buildRevert("server_spec", plan, result, before).input as { delete: { roles: string[] } }).delete.roles).toEqual(["a"]);
+    const plan: Plan = {
+      guildId: "g",
+      issues: [],
+      steps: [
+        { op: "create_role", name: "A", body: {} },
+        { op: "create_role", name: "B", body: {} },
+      ],
+    };
+    const result = {
+      ok: false,
+      results: [
+        { index: 0, ok: true, id: "a" },
+        { index: 1, ok: false, error: "x" },
+      ],
+    };
+    expect(
+      (buildRevert("server_spec", plan, result, before).input as { delete: { roles: string[] } }).delete.roles,
+    ).toEqual(["a"]);
   });
 
   it("inverts member actions and lists what cannot be undone", () => {
@@ -102,7 +138,9 @@ describe("buildRevert", () => {
         { op: "set_guild_image", field: "icon", url: "https://example.com/x.png" },
       ],
     };
-    expect(buildRevert("server_actions", plan, ok("abc", undefined), { icon: "hash1", banner: null, splash: null }).input).toEqual([
+    expect(
+      buildRevert("server_actions", plan, ok("abc", undefined), { icon: "hash1", banner: null, splash: null }).input,
+    ).toEqual([
       { action: "delete_invite", code: "abc" },
       { action: "set_image", target: "icon", url: "https://cdn.discordapp.com/icons/g/hash1.png?size=4096" },
     ]);

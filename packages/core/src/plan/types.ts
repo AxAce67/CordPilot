@@ -27,7 +27,13 @@ export interface OnboardingPromptPlan {
   singleSelect: boolean;
   required: boolean;
   inOnboarding: boolean;
-  options: { title: string; description: string | null; emoji: string | null; roles: RoleRef[]; channels: ChannelRef[] }[];
+  options: {
+    title: string;
+    description: string | null;
+    emoji: string | null;
+    roles: RoleRef[];
+    channels: ChannelRef[];
+  }[];
 }
 
 export interface ChannelOrderGroup {
@@ -61,8 +67,22 @@ export type Step =
   | { op: "delete_channel"; channelId: string; name: string; type: number }
   | { op: "reorder_channels"; groups: ChannelOrderGroup[] }
   | { op: "update_guild"; body: ApiBody; channels: Record<string, ChannelRef | null> }
-  | { op: "add_member_role" | "remove_member_role"; userId: string; user: string; roleId: string; role: string; reason?: string }
-  | { op: "update_member"; userId: string; user: string; body: ApiBody; timeoutMinutes?: number | null; reason?: string }
+  | {
+      op: "add_member_role" | "remove_member_role";
+      userId: string;
+      user: string;
+      roleId: string;
+      role: string;
+      reason?: string;
+    }
+  | {
+      op: "update_member";
+      userId: string;
+      user: string;
+      body: ApiBody;
+      timeoutMinutes?: number | null;
+      reason?: string;
+    }
   | { op: "kick_member" | "unban_member"; userId: string; user: string; reason?: string }
   | { op: "ban_member"; userId: string; user: string; deleteMessageSeconds: number; reason?: string }
   | { op: "prune_members"; days: number; roles: string[]; count: number; reason?: string }
@@ -83,7 +103,14 @@ export type Step =
   | { op: "delete_thread"; threadId: string; name: string }
   | { op: "send_message"; channelId: string; channel: string; body: ApiBody }
   | { op: "edit_message"; channelId: string; messageId: string; summary: string; body: ApiBody }
-  | { op: "delete_messages"; channelId: string; channel: string; messageIds: string[]; summaries: string[]; bulk: boolean }
+  | {
+      op: "delete_messages";
+      channelId: string;
+      channel: string;
+      messageIds: string[];
+      summaries: string[];
+      bulk: boolean;
+    }
   | { op: "pin_message" | "unpin_message"; channelId: string; messageId: string; summary: string }
   | { op: "create_emoji"; name: string; image: string; roles: RoleRef[] }
   | { op: "update_emoji"; emojiId: string; name: string; body: ApiBody; roles?: RoleRef[] }
@@ -95,7 +122,14 @@ export type Step =
   | { op: "update_sound"; soundId: string; name: string; body: ApiBody }
   | { op: "delete_sound"; soundId: string; name: string }
   | { op: "update_widget"; enabled?: boolean; channel?: ChannelRef | null }
-  | { op: "create_automod"; name: string; body: ApiBody; actions: AutoModActionPlan[]; exemptRoles: RoleRef[]; exemptChannels: ChannelRef[] }
+  | {
+      op: "create_automod";
+      name: string;
+      body: ApiBody;
+      actions: AutoModActionPlan[];
+      exemptRoles: RoleRef[];
+      exemptChannels: ChannelRef[];
+    }
   | {
       op: "update_automod";
       ruleId: string;
@@ -112,13 +146,19 @@ export type Step =
       description: string | null;
       channels: { channel: ChannelRef; description: string; emoji: string | null }[];
     }
-  | { op: "update_onboarding"; enabled: boolean; mode: number; defaultChannels: ChannelRef[]; prompts: OnboardingPromptPlan[] }
+  | {
+      op: "update_onboarding";
+      enabled: boolean;
+      mode: number;
+      defaultChannels: ChannelRef[];
+      prompts: OnboardingPromptPlan[];
+    }
   | { op: "set_approval_mode"; mode: import("@cordpilot/db").ApprovalMode; from: import("@cordpilot/db").ApprovalMode }
   | import("../staff/schema").CaseStep
   | import("../security/lock").Lock
-  | {op:"trap_notice";channelId:string}
-  | { op:"publish";channelId:string;summary:string }
-  | { op: "assign_ticket"; number:number; from:string|null; to:string|null }
+  | { op: "trap_notice"; channelId: string }
+  | { op: "publish"; channelId: string; summary: string }
+  | { op: "assign_ticket"; number: number; from: string | null; to: string | null }
   | { op: "review_member"; id: string; user: string; approve: boolean }
   | { op: "post_panel"; panelKey: string; channelId: string; body: ApiBody }
   | { op: "update_panel"; panelKey: string; channelId: string; messageId: string; body: ApiBody }

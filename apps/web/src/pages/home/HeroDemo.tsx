@@ -42,7 +42,10 @@ function PreviewCard({ preview }: { preview: Preview }) {
 
 function Call({ call, approved, delay }: { call: ToolCall; approved: string; delay: number }) {
   return (
-    <div className="rise rounded-lg border border-border bg-surface-2/60 px-3 py-2" style={{ animationDelay: `${delay}s` }}>
+    <div
+      className="rise rounded-lg border border-border bg-surface-2/60 px-3 py-2"
+      style={{ animationDelay: `${delay}s` }}
+    >
       <div className="flex items-center gap-2 text-[11px]">
         <span className="rounded border border-border bg-surface px-1.5 py-px font-mono font-medium">{call.tool}</span>
         <span className="min-w-0 truncate font-mono text-muted">{call.args}</span>
@@ -62,21 +65,36 @@ function Call({ call, approved, delay }: { call: ToolCall; approved: string; del
 }
 
 // Every panel stays in the same grid cell so the card keeps the height of the tallest one.
-function Panel({ item, approved, active }: { item: HomeContent["chat"]["items"][number]; approved: string; active: boolean }) {
+function Panel({
+  item,
+  approved,
+  active,
+}: {
+  item: HomeContent["chat"]["items"][number];
+  approved: string;
+  active: boolean;
+}) {
   return (
     <div
       className={"flex flex-col gap-3 p-4 [grid-area:1/1] sm:p-5" + (active ? "" : " invisible")}
       aria-hidden={!active}
       aria-live={active ? "polite" : undefined}
     >
-      <p className="rise ml-auto max-w-[85%] rounded-xl rounded-br-sm bg-text px-3.5 py-2.5 text-[13.5px] leading-relaxed text-bg">{item.ask}</p>
+      <p className="rise ml-auto max-w-[85%] rounded-xl rounded-br-sm bg-text px-3.5 py-2.5 text-[13.5px] leading-relaxed text-bg">
+        {item.ask}
+      </p>
       <div className="space-y-1.5">
         {item.calls.map((call, i) => (
           <Call key={call.tool + i} call={call} approved={approved} delay={(i + 1) * STEP} />
         ))}
       </div>
-      <div className="rise grid justify-items-start gap-2" style={{ animationDelay: `${(item.calls.length + 1) * STEP}s` }}>
-        <p className="max-w-[90%] rounded-xl rounded-bl-sm bg-surface-2 px-3.5 py-2.5 text-[13.5px] leading-relaxed">{item.answer}</p>
+      <div
+        className="rise grid justify-items-start gap-2"
+        style={{ animationDelay: `${(item.calls.length + 1) * STEP}s` }}
+      >
+        <p className="max-w-[90%] rounded-xl rounded-bl-sm bg-surface-2 px-3.5 py-2.5 text-[13.5px] leading-relaxed">
+          {item.answer}
+        </p>
       </div>
       <div className="rise" style={{ animationDelay: `${(item.calls.length + 2) * STEP}s` }}>
         <PreviewCard preview={item.preview} />

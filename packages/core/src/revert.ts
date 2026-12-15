@@ -21,11 +21,19 @@ const withoutId = <T extends Entry>(e: T): Omit<T, "id"> => {
 function revertServerSpec(plan: Plan, results: ApplyResult["results"], before: ServerSpecInput): Revert {
   const notes: string[] = [];
   const done = plan.steps.flatMap((s, i) => (results[i]?.ok ? [{ s, id: results[i]!.id }] : []));
-  const del = { roles: [] as string[], channels: [] as string[], emojis: [] as string[], stickers: [] as string[], soundboard: [] as string[], automod: [] as string[] };
+  const del = {
+    roles: [] as string[],
+    channels: [] as string[],
+    emojis: [] as string[],
+    stickers: [] as string[],
+    soundboard: [] as string[],
+    automod: [] as string[],
+  };
   const touched = new Set<string>();
   // Exports omit default values, so fields an operation changed need their default written back explicitly.
   const defaults = new Map<string, Record<string, unknown>>();
-  const addDefaults = (id: string, values: Record<string, unknown>) => defaults.set(id, { ...defaults.get(id), ...values });
+  const addDefaults = (id: string, values: Record<string, unknown>) =>
+    defaults.set(id, { ...defaults.get(id), ...values });
   const ROLE_DEFAULTS: Record<string, [string, unknown]> = {
     color: ["color", 0],
     hoist: ["hoist", false],
@@ -59,7 +67,10 @@ function revertServerSpec(plan: Plan, results: ApplyResult["results"], before: S
         break;
       case "update_role":
         touched.add(s.roleId);
-        addDefaults(s.roleId, Object.fromEntries(Object.keys(s.body).flatMap((k) => (ROLE_DEFAULTS[k] ? [ROLE_DEFAULTS[k]] : []))));
+        addDefaults(
+          s.roleId,
+          Object.fromEntries(Object.keys(s.body).flatMap((k) => (ROLE_DEFAULTS[k] ? [ROLE_DEFAULTS[k]] : []))),
+        );
         break;
       case "update_emoji":
         touched.add(s.emojiId);
@@ -87,8 +98,10 @@ function revertServerSpec(plan: Plan, results: ApplyResult["results"], before: S
       case "delete_channel":
       case "delete_automod":
         recreate.add("roleId" in s ? s.roleId : "channelId" in s ? s.channelId : s.ruleId);
-        if (s.op === "delete_role") notes.push(`削除したロール「${s.name}」は作り直しますが、メンバーへの付与は戻りません`);
-        if (s.op === "delete_channel") notes.push(`削除したチャンネル「${s.name}」は作り直しますが、メッセージは戻りません`);
+        if (s.op === "delete_role")
+          notes.push(`削除したロール「${s.name}」は作り直しますが、メンバーへの付与は戻りません`);
+        if (s.op === "delete_channel")
+          notes.push(`削除したチャンネル「${s.name}」は作り直しますが、メッセージは戻りません`);
         break;
       case "delete_emoji":
       case "delete_sticker":
@@ -104,9 +117,11 @@ function revertServerSpec(plan: Plan, results: ApplyResult["results"], before: S
       case "update_guild": {
         const g: Record<string, unknown> = {};
         for (const attr of GUILD_ATTRS)
-          if (attr.api in s.body || attr.api in s.channels) g[attr.key] = (before.guild as Record<string, unknown> | undefined)?.[attr.key] ?? null;
+          if (attr.api in s.body || attr.api in s.channels)
+            g[attr.key] = (before.guild as Record<string, unknown> | undefined)?.[attr.key] ?? null;
         if ("system_channel_flags" in s.body) g.systemMessages = before.guild?.systemMessages;
-        if ("features" in s.body) Object.assign(g, { community: before.guild?.community, invitesPaused: before.guild?.invitesPaused });
+        if ("features" in s.body)
+          Object.assign(g, { community: before.guild?.community, invitesPaused: before.guild?.invitesPaused });
         spec.guild = { ...spec.guild, ...g };
         break;
       }
@@ -132,21 +147,39 @@ function revertServerSpec(plan: Plan, results: ApplyResult["results"], before: S
     return filled;
   };
   const pick = <T extends Entry>(list: T[] | undefined, all: boolean): unknown[] =>
-    (list ?? []).flatMap((e): unknown[] => (recreate.has(e.id!) ? [withoutId(e)] : touched.has(e.id!) ? [full(e)] : all ? [{ id: e.id, name: e.name }] : []));
+    (list ?? []).flatMap((e): unknown[] =>
+      recreate.has(e.id!) ? [withoutId(e)] : touched.has(e.id!) ? [full(e)] : all ? [{ id: e.id, name: e.name }] : [],
+    );
 
   const roles = pick(before.roles as Entry[], reorderRoles);
   if (roles.length) spec.roles = roles as never;
 
   const channelEntry = (c: Entry & { type?: string }, all: boolean): unknown[] =>
-    recreate.has(c.id!) ? [withoutId(c)] : touched.has(c.id!) ? [full(c)] : all ? [{ id: c.id, name: c.name, type: c.type }] : [];
+    recreate.has(c.id!)
+      ? [withoutId(c)]
+      : touched.has(c.id!)
+        ? [full(c)]
+        : all
+          ? [{ id: c.id, name: c.name, type: c.type }]
+          : [];
   const categories = (before.categories ?? []).flatMap((cat) => {
-    const channels = (cat.channels as (Entry & { type?: string })[] | undefined ?? []).flatMap((c) => channelEntry(c, reorderChannels));
+    const channels = ((cat.channels as (Entry & { type?: string })[] | undefined) ?? []).flatMap((c) =>
+      channelEntry(c, reorderChannels),
+    );
     const { channels: _children, ...catFields } = cat;
-    const self = recreate.has(cat.id!) ? withoutId(catFields) : touched.has(cat.id!) ? full(catFields as Entry) : { id: cat.id, name: cat.name };
-    return channels.length || reorderChannels || touched.has(cat.id!) || recreate.has(cat.id!) ? [{ ...self, channels }] : [];
+    const self = recreate.has(cat.id!)
+      ? withoutId(catFields)
+      : touched.has(cat.id!)
+        ? full(catFields as Entry)
+        : { id: cat.id, name: cat.name };
+    return channels.length || reorderChannels || touched.has(cat.id!) || recreate.has(cat.id!)
+      ? [{ ...self, channels }]
+      : [];
   });
   if (categories.length) spec.categories = categories as never;
-  const rootChannels = ((before.channels ?? []) as (Entry & { type?: string })[]).flatMap((c) => channelEntry(c, reorderChannels));
+  const rootChannels = ((before.channels ?? []) as (Entry & { type?: string })[]).flatMap((c) =>
+    channelEntry(c, reorderChannels),
+  );
   if (rootChannels.length) spec.channels = rootChannels as never;
 
   for (const key of ["emojis", "stickers", "soundboard", "automod"] as const) {
@@ -157,7 +190,11 @@ function revertServerSpec(plan: Plan, results: ApplyResult["results"], before: S
   return { kind: "server_spec", input: spec, notes };
 }
 
-function revertMemberActions(plan: Plan, results: ApplyResult["results"], before: Record<string, TargetMember>): Revert {
+function revertMemberActions(
+  plan: Plan,
+  results: ApplyResult["results"],
+  before: Record<string, TargetMember>,
+): Revert {
   const notes: string[] = [];
   const actions: Record<string, unknown>[] = [];
   plan.steps.forEach((s, i) => {
@@ -172,7 +209,8 @@ function revertMemberActions(plan: Plan, results: ApplyResult["results"], before
       case "update_member": {
         const prev = before[s.userId]?.member;
         if ("nick" in s.body) actions.push({ action: "set_nickname", user: s.userId, nickname: prev?.nick ?? null });
-        if (s.timeoutMinutes !== undefined && s.timeoutMinutes !== null) actions.push({ action: "remove_timeout", user: s.userId });
+        if (s.timeoutMinutes !== undefined && s.timeoutMinutes !== null)
+          actions.push({ action: "remove_timeout", user: s.userId });
         if (s.timeoutMinutes === null) {
           const left = prev?.timedOutUntil ? Math.ceil((Date.parse(prev.timedOutUntil) - Date.now()) / 60_000) : 0;
           if (left > 0) actions.push({ action: "timeout", user: s.userId, minutes: Math.min(left, 40320) });
@@ -203,7 +241,11 @@ function revertMemberActions(plan: Plan, results: ApplyResult["results"], before
   return { kind: "member_actions", input: actions, notes };
 }
 
-function revertServerActions(plan: Plan, results: ApplyResult["results"], before: Record<string, string | null>): Revert {
+function revertServerActions(
+  plan: Plan,
+  results: ApplyResult["results"],
+  before: Record<string, string | null>,
+): Revert {
   const notes: string[] = [];
   const actions: Record<string, unknown>[] = [];
   const cdn = { icon: "icons", banner: "banners", splash: "splashes" } as const;
@@ -213,7 +255,9 @@ function revertServerActions(plan: Plan, results: ApplyResult["results"], before
     switch (s.op) {
       case "set_guild_image": {
         const hash = before[s.field];
-        const url = hash ? `https://cdn.discordapp.com/${cdn[s.field]}/${plan.guildId}/${hash}.${hash.startsWith("a_") ? "gif" : "png"}?size=4096` : null;
+        const url = hash
+          ? `https://cdn.discordapp.com/${cdn[s.field]}/${plan.guildId}/${hash}.${hash.startsWith("a_") ? "gif" : "png"}?size=4096`
+          : null;
         actions.push({ action: "set_image", target: s.field, url });
         break;
       }
@@ -262,32 +306,47 @@ function revertServerActions(plan: Plan, results: ApplyResult["results"], before
 }
 
 export function buildRevert(kind: string, plan: Plan, result: ApplyResult, before: unknown): Revert {
-  if(kind==="automation")return {kind,input:before,notes:["実行済みの通知や作成済みの部屋は残ります。"]}
-  if(kind==="staff"){
-   if(plan.steps[0]?.op==="set_module_config")return {kind,input:before,notes:[]}
-   return {kind,input:{},notes:["警告・メモはメンバー詳細から取り消してください。適用した制限は別途解除してください。"]}
+  if (kind === "automation") return { kind, input: before, notes: ["実行済みの通知や作成済みの部屋は残ります。"] };
+  if (kind === "staff") {
+    if (plan.steps[0]?.op === "set_module_config") return { kind, input: before, notes: [] };
+    return {
+      kind,
+      input: {},
+      notes: ["警告・メモはメンバー詳細から取り消してください。適用した制限は別途解除してください。"],
+    };
   }
-  if(kind==="security"){
-    const config=plan.steps.some(s=>s.op==="set_module_config")
-    if(config)return {kind,input:before,notes:["チャンネルと警告投稿は残ります。"]}
-    const channels=plan.steps.flatMap((s,i)=>s.op==="lockdown"&&result.results[i]?.ok?[s.channelId]:[])
-    return {kind,input:channels.length?{...(before as object),channels}:{},notes:[]}
+  if (kind === "security") {
+    const config = plan.steps.some((s) => s.op === "set_module_config");
+    if (config) return { kind, input: before, notes: ["チャンネルと警告投稿は残ります。"] };
+    const channels = plan.steps.flatMap((s, i) => (s.op === "lockdown" && result.results[i]?.ok ? [s.channelId] : []));
+    return { kind, input: channels.length ? { ...(before as object), channels } : {}, notes: [] };
   }
-  if(kind==="publication"){
-   const step=plan.steps[0],id=result.results[0]?.id;
-   if(id && "edit" in (before as object))return {kind,input:before,notes:[]};
-   if(id&&step?.op==="publish")return {kind:"server_actions",input:[{action:"delete_messages",channel:step.channelId,messageIds:[id]}],notes:[]};
-   return {kind,input:{},notes:["予約は配信一覧から停止できます。"]};
+  if (kind === "publication") {
+    const step = plan.steps[0],
+      id = result.results[0]?.id;
+    if (id && "edit" in (before as object)) return { kind, input: before, notes: [] };
+    if (id && step?.op === "publish")
+      return {
+        kind: "server_actions",
+        input: [{ action: "delete_messages", channel: step.channelId, messageIds: [id] }],
+        notes: [],
+      };
+    return { kind, input: {}, notes: ["予約は配信一覧から停止できます。"] };
   }
-  if(kind==="ticket_assignment") return {kind,input:before,notes:[]};
-  if(kind==="member_review") return {kind,input:{},notes:["参加の判断は取り消せません。必要ならメンバーのロールを直接変更してください。"]};
+  if (kind === "ticket_assignment") return { kind, input: before, notes: [] };
+  if (kind === "member_review")
+    return { kind, input: {}, notes: ["参加の判断は取り消せません。必要ならメンバーのロールを直接変更してください。"] };
   if (kind === "module_config") {
     const prev = before as { module: string; config: TicketsConfig | null };
-    if (prev.module === "community") return {kind,input:prev,notes:[]};
-    return { kind, input: { module: prev.module, config: prev.config ? toTicketsInput(prev.config) : null }, notes: [] };
+    if (prev.module === "community") return { kind, input: prev, notes: [] };
+    return {
+      kind,
+      input: { module: prev.module, config: prev.config ? toTicketsInput(prev.config) : null },
+      notes: [],
+    };
   }
   if (kind === "server_spec") return revertServerSpec(plan, result.results, before as ServerSpecInput);
-  if (kind === "member_actions") return revertMemberActions(plan, result.results, before as Record<string, TargetMember>);
+  if (kind === "member_actions")
+    return revertMemberActions(plan, result.results, before as Record<string, TargetMember>);
   return revertServerActions(plan, result.results, before as Record<string, string | null>);
 }
-

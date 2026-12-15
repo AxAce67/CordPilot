@@ -54,12 +54,18 @@ it("renders embeds, keeps control indices and suppresses notifications by defaul
 });
 it("renders V2 text inside a container with a separator", () => {
   const body = discordBody({ channel, sections: ["a", "b"] }, snap, "version");
-  expect(body).toMatchObject({ flags: 32768, components: [{ type: 17, components: [{ type: 10 }, { type: 14 }, { type: 10 }] }] });
+  expect(body).toMatchObject({
+    flags: 32768,
+    components: [{ type: 17, components: [{ type: 10 }, { type: 14 }, { type: 10 }] }],
+  });
   expect(body).not.toHaveProperty("embeds");
 });
 it("binds attachments to the approval without including the file data", async () => {
   const plan = async (data: string) =>
-    publicationPlan({} as Ctx, { source: "dashboard", userId: "u" }, snap, { channel, files: [{ name: "test.txt", data }] });
+    publicationPlan({} as Ctx, { source: "dashboard", userId: "u" }, snap, {
+      channel,
+      files: [{ name: "test.txt", data }],
+    });
   const a = await plan("aGVsbG8=");
   expect(a.plan.issues).toEqual([]);
   expect(JSON.stringify(a.plan)).not.toContain("aGVsbG8=");

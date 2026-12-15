@@ -11,7 +11,9 @@ const OverwriteSpecSchema = z.object({
   target: z
     .string()
     .min(1)
-    .describe('Role name, role ID, "@everyone", or "member:<user ID>". Empty allow/deny on a member removes their overwrite'),
+    .describe(
+      'Role name, role ID, "@everyone", or "member:<user ID>". Empty allow/deny on a member removes their overwrite',
+    ),
   allow: z.array(PermissionNameSchema).default([]),
   deny: z.array(PermissionNameSchema).default([]),
 });
@@ -39,7 +41,13 @@ const ChannelSpecSchema = z.object({
     .union([z.literal(60), z.literal(1440), z.literal(4320), z.literal(10080)])
     .optional()
     .describe("Default thread auto-archive minutes. text/announcement/forum"),
-  threadSlowmode: z.number().int().min(0).max(21600).optional().describe("Default slowmode for new threads. text/forum"),
+  threadSlowmode: z
+    .number()
+    .int()
+    .min(0)
+    .max(21600)
+    .optional()
+    .describe("Default slowmode for new threads. text/forum"),
   tags: z.array(ForumTagSchema).max(20).optional().describe("forum. Full list"),
   defaultReaction: z.string().nullable().optional().describe("forum. Unicode emoji, null = none"),
   sortOrder: z.enum(["activity", "created"]).optional().describe("forum"),
@@ -62,11 +70,18 @@ const RoleSpecSchema = z.object({
   color: ColorSchema.optional(),
   hoist: z.boolean().optional().describe("Display separately in the member list"),
   mentionable: z.boolean().optional(),
-  icon: z.string().nullable().optional().describe("Unicode emoji shown next to names (needs boost level 2), null = none"),
+  icon: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Unicode emoji shown next to names (needs boost level 2), null = none"),
   permissions: z.array(PermissionNameSchema).optional().describe("Full list; replaces existing permissions"),
 });
 
-const ChannelRefSchema = z.string().nullable().describe("Channel name or ID (may be one created by this spec), null = none");
+const ChannelRefSchema = z
+  .string()
+  .nullable()
+  .describe("Channel name or ID (may be one created by this spec), null = none");
 
 const GuildSpecSchema = z.object({
   name: z.string().min(2).max(100).optional(),
@@ -82,7 +97,10 @@ const GuildSpecSchema = z.object({
     .partial()
     .optional()
     .describe("Which system messages to show"),
-  community: z.boolean().optional().describe("Enable Community (needs rules/public updates channels, verification >= low, filter everyone)"),
+  community: z
+    .boolean()
+    .optional()
+    .describe("Enable Community (needs rules/public updates channels, verification >= low, filter everyone)"),
   rulesChannel: ChannelRefSchema.optional().describe("Community servers only"),
   publicUpdatesChannel: ChannelRefSchema.optional().describe("Community servers only"),
   safetyAlertsChannel: ChannelRefSchema.optional().describe("Community servers only"),
@@ -90,7 +108,10 @@ const GuildSpecSchema = z.object({
   boostProgressBar: z.boolean().optional(),
   invitesPaused: z.boolean().optional().describe("Pause all invites"),
   widget: z
-    .object({ enabled: z.boolean().optional(), channel: ChannelRefSchema.optional().describe("Channel the widget invites to") })
+    .object({
+      enabled: z.boolean().optional(),
+      channel: ChannelRefSchema.optional().describe("Channel the widget invites to"),
+    })
     .optional()
     .describe("Server widget"),
 });
@@ -98,7 +119,10 @@ const GuildSpecSchema = z.object({
 const EmojiSpecSchema = z.object({
   id: IdSchema.optional().describe("Existing emoji ID; a different `name` renames it"),
   name: z.string().regex(/^\w{2,32}$/),
-  image: z.string().optional().describe("https image URL (png/jpeg/gif/webp, max 256KB). Required to create; ignored for existing emojis"),
+  image: z
+    .string()
+    .optional()
+    .describe("https image URL (png/jpeg/gif/webp, max 256KB). Required to create; ignored for existing emojis"),
   roles: z.array(z.string()).optional().describe("Only these roles can use it (names or IDs); [] = everyone"),
 });
 
@@ -107,13 +131,19 @@ const StickerSpecSchema = z.object({
   name: z.string().min(2).max(30),
   description: z.string().max(100).optional(),
   emoji: z.string().describe("Related Unicode emoji (used for suggestions)"),
-  image: z.string().optional().describe("https PNG/APNG/GIF URL, max 512KB. Required to create; ignored for existing stickers"),
+  image: z
+    .string()
+    .optional()
+    .describe("https PNG/APNG/GIF URL, max 512KB. Required to create; ignored for existing stickers"),
 });
 
 const SoundSpecSchema = z.object({
   id: IdSchema.optional().describe("Existing sound ID; a different `name` renames it"),
   name: z.string().min(2).max(32),
-  sound: z.string().optional().describe("https MP3/OGG URL, max 512KB and about 5 seconds. Required to create; ignored for existing sounds"),
+  sound: z
+    .string()
+    .optional()
+    .describe("https MP3/OGG URL, max 512KB and about 5 seconds. Required to create; ignored for existing sounds"),
   volume: z.number().min(0).max(1).optional(),
   emoji: z.string().nullable().optional().describe("Unicode emoji, null = none"),
 });
@@ -165,7 +195,13 @@ const WelcomeScreenSchema = z.object({
   enabled: z.boolean().optional(),
   description: z.string().max(140).nullable().optional(),
   channels: z
-    .array(z.object({ channel: z.string().describe("Channel name or ID"), description: z.string().min(1).max(42), emoji: z.string().optional() }))
+    .array(
+      z.object({
+        channel: z.string().describe("Channel name or ID"),
+        description: z.string().min(1).max(42),
+        emoji: z.string().optional(),
+      }),
+    )
     .max(5)
     .default([]),
 });
@@ -208,7 +244,9 @@ export const ServerSpecSchema = z.object({
   soundboard: z.array(SoundSpecSchema).default([]),
   automod: z.array(AutoModSpecSchema).default([]).describe("AutoMod rules, matched by id or name"),
   welcomeScreen: WelcomeScreenSchema.optional().describe("Community servers only. Full replacement"),
-  onboarding: OnboardingSchema.optional().describe("Community servers only. Full replacement; prompts are matched by title"),
+  onboarding: OnboardingSchema.optional().describe(
+    "Community servers only. Full replacement; prompts are matched by title",
+  ),
   delete: z
     .object({
       roles: z.array(z.string()).default([]).describe("Role names or IDs"),

@@ -68,7 +68,12 @@ export async function listWebhooks(ctx: Ctx, actor: Actor, guildId: string) {
   const hooks = (await ctx.rest.get(Routes.guildWebhooks(guildId))) as APIWebhook[];
   return hooks
     .filter((w) => w.channel_id && canUseChannel(snap, w.channel_id, PermissionFlagsBits.ManageWebhooks))
-    .map((w) => ({ id: w.id, name: w.name, channel: channelName.get(w.channel_id ?? "") ?? w.channel_id, createdBy: w.user?.username }));
+    .map((w) => ({
+      id: w.id,
+      name: w.name,
+      channel: channelName.get(w.channel_id ?? "") ?? w.channel_id,
+      createdBy: w.user?.username,
+    }));
 }
 
 export async function listEvents(ctx: Ctx, actor: Actor, guildId: string) {
@@ -157,7 +162,9 @@ export async function inspectPermissions(ctx: Ctx, actor: Actor, guildId: string
     };
   }
   if (subject) {
-    const visible = snap.channels.filter((c) => c.type !== 4 && has(channelPermissions(snap, subject, c), PermissionFlagsBits.ViewChannel));
+    const visible = snap.channels.filter(
+      (c) => c.type !== 4 && has(channelPermissions(snap, subject, c), PermissionFlagsBits.ViewChannel),
+    );
     return {
       subject: who,
       serverPermissions: describePermissions(guildPermissions(snap, subject)),
@@ -170,12 +177,18 @@ export async function inspectPermissions(ctx: Ctx, actor: Actor, guildId: string
     const voice = channel.type === 2 || channel.type === 13;
     return {
       view: whoCan(snap, channel, PermissionFlagsBits.ViewChannel),
-      [voice ? "connect" : "send"]: whoCan(snap, channel, voice ? PermissionFlagsBits.Connect : PermissionFlagsBits.SendMessages),
+      [voice ? "connect" : "send"]: whoCan(
+        snap,
+        channel,
+        voice ? PermissionFlagsBits.Connect : PermissionFlagsBits.SendMessages,
+      ),
       ...(flag !== undefined ? { [q.permission!]: whoCan(snap, channel, flag) } : {}),
     };
   }
   if (flag !== undefined) {
-    const granted = snap.roles.filter((r) => has(guildPermissions(snap, { roleIds: r.id === guildId ? [] : [r.id] }), flag));
+    const granted = snap.roles.filter((r) =>
+      has(guildPermissions(snap, { roleIds: r.id === guildId ? [] : [r.id] }), flag),
+    );
     return {
       permission: q.permission,
       roles: granted.filter((r) => !isAdministratorRole(snap, r.id)).map((r) => r.name),
@@ -204,8 +217,11 @@ export async function listMembers(ctx: Ctx, actor: Actor, guildId: string, selec
 
 export async function listBans(ctx: Ctx, actor: Actor, guildId: string) {
   const snap = await loadAccess(ctx, actor, guildId);
-  if (snap.actor && !has(BigInt(snap.actor.permissions), PermissionFlagsBits.BanMembers)) throw new AccessDenied("BanMembers 権限が必要です");
-  const bans = (await ctx.rest.get(Routes.guildBans(guildId), { query: new URLSearchParams({ limit: "100" }) })) as APIBan[];
+  if (snap.actor && !has(BigInt(snap.actor.permissions), PermissionFlagsBits.BanMembers))
+    throw new AccessDenied("BanMembers 権限が必要です");
+  const bans = (await ctx.rest.get(Routes.guildBans(guildId), {
+    query: new URLSearchParams({ limit: "100" }),
+  })) as APIBan[];
   return bans.map((b) => ({ id: b.user.id, username: b.user.username, reason: b.reason }));
 }
 
@@ -217,7 +233,8 @@ async function resolveSubject(ctx: Ctx, snap: AccessSnapshot, q: InspectQuery) {
     : undefined;
   if (q.channel && !channel) throw new AccessDenied(`チャンネル「${q.channel}」が見つかりません`);
   const role = q.role
-    ? (snap.roles.find((r) => r.id === q.role) ?? snap.roles.find((r) => r.name === q.role || (q.role === "@everyone" && r.id === guildId)))
+    ? (snap.roles.find((r) => r.id === q.role) ??
+      snap.roles.find((r) => r.name === q.role || (q.role === "@everyone" && r.id === guildId)))
     : undefined;
   if (q.role && !role) throw new AccessDenied(`ロール「${q.role}」が見つかりません`);
 
@@ -259,7 +276,15 @@ export async function channelView(ctx: Ctx, actor: Actor, guildId: string, q: { 
     if (c.type === 4) return [];
     const bits = channelPermissions(snap, subject, c);
     if (!has(bits, PermissionFlagsBits.ViewChannel)) return [];
-    return [{ id: c.id, readOnly: !has(bits, c.type === 2 || c.type === 13 ? PermissionFlagsBits.Connect : PermissionFlagsBits.SendMessages) }];
+    return [
+      {
+        id: c.id,
+        readOnly: !has(
+          bits,
+          c.type === 2 || c.type === 13 ? PermissionFlagsBits.Connect : PermissionFlagsBits.SendMessages,
+        ),
+      },
+    ];
   });
   return { who, channels };
 }

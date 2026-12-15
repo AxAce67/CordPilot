@@ -45,7 +45,7 @@ export function summarize(snap: Snapshot) {
     roles: (spec.roles ?? []).map((r) => ({ id: r.id, name: r.name })),
     categories: (spec.categories ?? []).map((c) => ({ id: c.id, name: c.name, channels: c.channels?.length ?? 0 })),
     uncategorizedChannels: spec.channels?.length ?? 0,
-    hint: "詳細は sections（例: [\"roles\"]）や category（カテゴリ名かID）で絞り込んで取得してください",
+    hint: '詳細は sections（例: ["roles"]）や category（カテゴリ名かID）で絞り込んで取得してください',
   };
 }
 
@@ -53,7 +53,13 @@ function compactSpec(spec: ServerSpecInput, everyonePerms: string): ServerSpecIn
   const base = new Set(fromBits(everyonePerms));
   const strip = <T extends Record<string, unknown>>(entry: T) => {
     const { overwrites, syncPermissions, ...rest } = entry;
-    return { ...rest, ...(overwrites ? { permissionNote: `権限上書き${(overwrites as unknown[]).length}件（compact表示では省略）` } : {}), ...(syncPermissions ? { permissionNote: "カテゴリと同期" } : {}) };
+    return {
+      ...rest,
+      ...(overwrites
+        ? { permissionNote: `権限上書き${(overwrites as unknown[]).length}件（compact表示では省略）` }
+        : {}),
+      ...(syncPermissions ? { permissionNote: "カテゴリと同期" } : {}),
+    };
   };
   return {
     ...spec,

@@ -1,17 +1,35 @@
 export type Lang = "ja" | "en";
 
 const STRINGS = {
-  created: { ja: "チケットを作成しました。続きはこちらでどうぞ: {channel}", en: "Your ticket is ready. Continue here: {channel}" },
-  alreadyOpen: { ja: "対応中のチケットがあります。こちらで続けてください: {channels}", en: "You already have an open ticket. Please continue there: {channels}" },
+  created: {
+    ja: "チケットを作成しました。続きはこちらでどうぞ: {channel}",
+    en: "Your ticket is ready. Continue here: {channel}",
+  },
+  alreadyOpen: {
+    ja: "対応中のチケットがあります。こちらで続けてください: {channels}",
+    en: "You already have an open ticket. Please continue there: {channels}",
+  },
   disabled: { ja: "チケットの受付は現在停止しています。", en: "Tickets are not being accepted right now." },
-  stalePanel: { ja: "このボタンは古くなっています。サーバーの管理者に伝えてください。", en: "This button is out of date. Please tell a server admin." },
-  busy: { ja: "チケットを作成しています。少しお待ちください。", en: "Your ticket is being created. Please wait a moment." },
+  stalePanel: {
+    ja: "このボタンは古くなっています。サーバーの管理者に伝えてください。",
+    en: "This button is out of date. Please tell a server admin.",
+  },
+  busy: {
+    ja: "チケットを作成しています。少しお待ちください。",
+    en: "Your ticket is being created. Please wait a moment.",
+  },
   missingPerms: {
     ja: "Botに次の権限がないため実行できませんでした: {perms}。サーバーの管理者に伝えてください。",
     en: "The bot is missing these permissions: {perms}. Please tell a server admin.",
   },
-  missingPlace: { ja: "チケットの作成先が見つかりません。サーバーの管理者に伝えてください。", en: "The place for new tickets no longer exists. Please tell a server admin." },
-  failed: { ja: "うまくいきませんでした。時間をおいてもう一度お試しください。", en: "Something went wrong. Please try again later." },
+  missingPlace: {
+    ja: "チケットの作成先が見つかりません。サーバーの管理者に伝えてください。",
+    en: "The place for new tickets no longer exists. Please tell a server admin.",
+  },
+  failed: {
+    ja: "うまくいきませんでした。時間をおいてもう一度お試しください。",
+    en: "Something went wrong. Please try again later.",
+  },
   staffOnly: { ja: "スタッフ用の操作です。", en: "This is for staff only." },
   notTicket: { ja: "このコマンドはチケットの中で使ってください。", en: "Use this command inside a ticket." },
   ticketClosed: { ja: "このチケットはクローズされています。", en: "This ticket is closed." },
@@ -46,7 +64,10 @@ const STRINGS = {
   alreadyClaimed: { ja: "{user} がすでに担当しています。", en: "{user} is already handling this ticket." },
 
   resolvedQuestion: { ja: "{user} さん、問題は解決しましたか？", en: "{user}, is your issue resolved?" },
-  autoCloseAt: { ja: "返答がない場合は {time} に自動でクローズします。", en: "If there is no answer, this ticket closes {time}." },
+  autoCloseAt: {
+    ja: "返答がない場合は {time} に自動でクローズします。",
+    en: "If there is no answer, this ticket closes {time}.",
+  },
   answeredResolved: { ja: "解決済みとしてクローズします。", en: "Closing as resolved." },
   answeredNotYet: { ja: "引き続きスタッフが対応します。", en: "Staff will keep helping you." },
 
@@ -62,7 +83,10 @@ const STRINGS = {
   reopenedBy: { ja: "{user} が再オープンしました。", en: "Reopened by {user}." },
   deleting: { ja: "このチケットを削除しています。", en: "Deleting this ticket." },
 
-  dmClosedTitle: { ja: "{guild} のチケット {ticket} をクローズしました", en: "Your ticket {ticket} in {guild} was closed" },
+  dmClosedTitle: {
+    ja: "{guild} のチケット {ticket} をクローズしました",
+    en: "Your ticket {ticket} in {guild} was closed",
+  },
   dmReason: { ja: "理由 {reason}", en: "Reason: {reason}" },
   dmTranscript: { ja: "会話記録を添付しています。", en: "The transcript is attached." },
   ratePrompt: { ja: "対応はいかがでしたか？", en: "How was your experience?" },
@@ -85,8 +109,14 @@ const STRINGS = {
   },
 
   reasonInactive: { ja: "一定時間やり取りがなかったため自動でクローズ", en: "Closed automatically after inactivity" },
-  reasonLeft: { ja: "作成者がサーバーを退出したため自動でクローズ", en: "Closed automatically because the opener left" },
-  reasonNoResponse: { ja: "解決確認に返答がなかったため自動でクローズ", en: "Closed automatically: no answer to the resolution check" },
+  reasonLeft: {
+    ja: "作成者がサーバーを退出したため自動でクローズ",
+    en: "Closed automatically because the opener left",
+  },
+  reasonNoResponse: {
+    ja: "解決確認に返答がなかったため自動でクローズ",
+    en: "Closed automatically: no answer to the resolution check",
+  },
   reasonResolved: { ja: "作成者が解決を確認", en: "The opener confirmed it was resolved" },
   noReason: { ja: "なし", en: "none" },
   system: { ja: "自動処理", en: "automation" },

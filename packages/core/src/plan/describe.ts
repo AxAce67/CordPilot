@@ -160,7 +160,11 @@ function value(v: unknown, key: string, names: Names): string {
     if (role) return "@" + role.name;
     return v;
   }
-  if (VALUES[v] && !["title", "description", "body", "name", "label", "nick", "denied", "waiting", "keyword"].includes(key)) return VALUES[v];
+  if (
+    VALUES[v] &&
+    !["title", "description", "body", "name", "label", "nick", "denied", "waiting", "keyword"].includes(key)
+  )
+    return VALUES[v];
   if (/^#[0-9a-f]{6}$/i.test(v)) return v.toLowerCase();
   const flat = v.replace(/\s+/g, " ").trim();
   return "「" + (flat.length > 60 ? flat.slice(0, 60) + "…" : flat) + "」";
@@ -168,7 +172,8 @@ function value(v: unknown, key: string, names: Names): string {
 
 function itemLabel(item: unknown, index: number, names: Names) {
   if (!isObject(item)) return String(index + 1);
-  if (typeof item.name === "string") return (item.description !== undefined && "argument" in item ? "/" : "") + item.name;
+  if (typeof item.name === "string")
+    return (item.description !== undefined && "argument" in item ? "/" : "") + item.name;
   if (typeof item.category === "string") return VALUES[item.category] ?? item.category;
   if (typeof item.points === "number") return item.points + "点";
   if (typeof item.channelId === "string") return value(item.channelId, "channelId", names);
@@ -185,7 +190,8 @@ export function describeChanges(module: string, before: unknown, after: unknown,
       const left = (a ?? []) as unknown[];
       const right = (b ?? []) as unknown[];
       if (![...left, ...right].some(isObject)) {
-        if (JSON.stringify(left) !== JSON.stringify(right)) line(value(left, keys.at(-1)!, names) + " → " + value(right, keys.at(-1)!, names));
+        if (JSON.stringify(left) !== JSON.stringify(right))
+          line(value(left, keys.at(-1)!, names) + " → " + value(right, keys.at(-1)!, names));
         return;
       }
       for (let i = 0; i < Math.max(left.length, right.length); i++) {

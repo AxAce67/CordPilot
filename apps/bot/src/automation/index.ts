@@ -20,7 +20,9 @@ export function automate(ctx: Ctx, client: Client) {
         maintenance = +now - last >= 300000;
       if (maintenance) {
         pruneTimers();
-        await ctx.db.delete(executions).where(and(eq(executions.status, "cooldown"), lt(executions.created, new Date(+now - 86400000))));
+        await ctx.db
+          .delete(executions)
+          .where(and(eq(executions.status, "cooldown"), lt(executions.created, new Date(+now - 86400000))));
         await ctx.db
           .update(executions)
           .set({ status: "interrupted" })

@@ -13,7 +13,13 @@ import { planRoles } from "./roles";
 import type { Plan, Step } from "./types";
 
 export * from "./types";
-export { buildActionPlan, ServerActionsSchema, type MessageInfo, type ServerAction, type ServerResources } from "./actions";
+export {
+  buildActionPlan,
+  ServerActionsSchema,
+  type MessageInfo,
+  type ServerAction,
+  type ServerResources,
+} from "./actions";
 export {
   buildMemberPlan,
   MemberActionsSchema,
@@ -33,7 +39,13 @@ export function buildPlan(snap: Snapshot, spec: ServerSpec): Plan {
   const widget = planWidget(ctx, spec.guild, created);
   const expressions = planExpressions(ctx, spec.emojis, spec.stickers, spec.soundboard, spec.delete);
   const automod = planAutoMod(ctx, spec.automod, spec.delete, created);
-  const community = planCommunity(ctx, spec.welcomeScreen, spec.onboarding, created, spec.guild?.community ?? snap.guild.features.includes("COMMUNITY"));
+  const community = planCommunity(
+    ctx,
+    spec.welcomeScreen,
+    spec.onboarding,
+    created,
+    spec.guild?.community ?? snap.guild.features.includes("COMMUNITY"),
+  );
   const deletes = planDeletes(ctx, spec.delete);
   const steps = [
     ...roles.creates,
@@ -58,7 +70,10 @@ export function buildPlan(snap: Snapshot, spec: ServerSpec): Plan {
 
 function checkBotPermissions(ctx: PlanContext, steps: Step[]) {
   const touchesRoles = steps.some(
-    (s) => s.op.endsWith("_role") || s.op === "reorder_roles" || ((s.op === "create_channel" || s.op === "update_channel") && s.overwrites),
+    (s) =>
+      s.op.endsWith("_role") ||
+      s.op === "reorder_roles" ||
+      ((s.op === "create_channel" || s.op === "update_channel") && s.overwrites),
   );
   const touchesChannels = steps.some((s) => s.op.endsWith("_channel") || s.op === "reorder_channels");
   if (touchesRoles) ctx.requirePermission(PermissionFlagsBits.ManageRoles, "ロールの管理 (ManageRoles)");

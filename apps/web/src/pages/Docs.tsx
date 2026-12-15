@@ -10,7 +10,22 @@ import { NotFound } from "./NotFound";
 
 const GROUPS = [
   ["start", ["overview", "getting-started", "clients"]],
-  ["guides", ["approval-modes", "server-structure", "members", "messages", "tickets", "community", "security", "logs", "automation", "backups", "dashboard"]],
+  [
+    "guides",
+    [
+      "approval-modes",
+      "server-structure",
+      "members",
+      "messages",
+      "tickets",
+      "community",
+      "security",
+      "logs",
+      "automation",
+      "backups",
+      "dashboard",
+    ],
+  ],
   ["reference", ["tools", "server-spec", "permissions"]],
   ["more", ["self-hosting", "troubleshooting"]],
 ] as const;
@@ -42,25 +57,49 @@ function SearchBox({ lang, go }: { lang: Lang; go: (slug: string, id?: string) =
   const { t } = useI18n();
   const [q, setQ] = useState("");
   const index = useMemo(
-    () => ORDER.flatMap((slug) => headings(parse(source(lang, slug) ?? "")).map((h) => ({ slug, ...h })).concat({ slug, id: "", text: pageTitle(lang, slug), level: 2 })),
+    () =>
+      ORDER.flatMap((slug) =>
+        headings(parse(source(lang, slug) ?? ""))
+          .map((h) => ({ slug, ...h }))
+          .concat({ slug, id: "", text: pageTitle(lang, slug), level: 2 }),
+      ),
     [lang],
   );
   const query = q.trim().toLowerCase();
-  const hits = query ? index.filter((h) => (h.id ? h.text : source(lang, h.slug)!).toLowerCase().includes(query)).sort((a, b) => +!a.id - +!b.id).slice(0, 8) : [];
+  const hits = query
+    ? index
+        .filter((h) => (h.id ? h.text : source(lang, h.slug)!).toLowerCase().includes(query))
+        .sort((a, b) => +!a.id - +!b.id)
+        .slice(0, 8)
+    : [];
   return (
     <div className="docs-search">
       <Search size={15} />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("docs.search")} aria-label={t("docs.search")} />
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder={t("docs.search")}
+        aria-label={t("docs.search")}
+      />
       {query && (
         <ul>
-          {hits.length ? hits.map((h) => (
-            <li key={h.slug + h.id}>
-              <button onClick={() => { setQ(""); go(h.slug, h.id); }}>
-                <span>{h.text}</span>
-                {h.id && <small>{pageTitle(lang, h.slug)}</small>}
-              </button>
-            </li>
-          )) : <li className="docs-search-empty">{t("docs.noResults")}</li>}
+          {hits.length ? (
+            hits.map((h) => (
+              <li key={h.slug + h.id}>
+                <button
+                  onClick={() => {
+                    setQ("");
+                    go(h.slug, h.id);
+                  }}
+                >
+                  <span>{h.text}</span>
+                  {h.id && <small>{pageTitle(lang, h.slug)}</small>}
+                </button>
+              </li>
+            ))
+          ) : (
+            <li className="docs-search-empty">{t("docs.noResults")}</li>
+          )}
         </ul>
       )}
     </div>
@@ -74,7 +113,10 @@ export function Docs() {
   const config = useConfig();
   const mcp = config?.mcpUrl ?? `${location.origin}/mcp`;
   const raw = source(lang, slug);
-  const blocks = useMemo(() => (raw ? parse(raw.replaceAll("{{mcp}}", mcp).replaceAll("{{origin}}", location.origin)) : []), [raw, mcp]);
+  const blocks = useMemo(
+    () => (raw ? parse(raw.replaceAll("{{mcp}}", mcp).replaceAll("{{origin}}", location.origin)) : []),
+    [raw, mcp],
+  );
   const toc = useMemo(() => headings(blocks).filter((h) => h.level === 2), [blocks]);
   const ids = useMemo(() => toc.map((h) => h.id), [toc]);
   const current = useCurrentSection(ids);
@@ -108,7 +150,9 @@ export function Docs() {
                 <ul>
                   {pages.map((p) => (
                     <li key={p}>
-                      <Link to={href(p)} aria-current={p === slug ? "page" : undefined}>{pageTitle(lang, p)}</Link>
+                      <Link to={href(p)} aria-current={p === slug ? "page" : undefined}>
+                        {pageTitle(lang, p)}
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -122,7 +166,11 @@ export function Docs() {
             <select value={slug} onChange={(e) => go(e.target.value)} aria-label={t("nav.docs")}>
               {GROUPS.map(([key, pages]) => (
                 <optgroup key={key} label={t(`docs.group.${key}`)}>
-                  {pages.map((p) => <option key={p} value={p}>{pageTitle(lang, p)}</option>)}
+                  {pages.map((p) => (
+                    <option key={p} value={p}>
+                      {pageTitle(lang, p)}
+                    </option>
+                  ))}
                 </optgroup>
               ))}
             </select>
@@ -143,18 +191,29 @@ export function Docs() {
           <div className="docs-pager">
             {prev ? (
               <Link to={href(prev)}>
-                <small><ArrowLeft size={14} />{t("docs.prev")}</small>
+                <small>
+                  <ArrowLeft size={14} />
+                  {t("docs.prev")}
+                </small>
                 <span>{pageTitle(lang, prev)}</span>
               </Link>
-            ) : <span />}
+            ) : (
+              <span />
+            )}
             {next && (
               <Link to={href(next)} className="text-right">
-                <small className="justify-end">{t("docs.next")}<ArrowRight size={14} /></small>
+                <small className="justify-end">
+                  {t("docs.next")}
+                  <ArrowRight size={14} />
+                </small>
                 <span>{pageTitle(lang, next)}</span>
               </Link>
             )}
           </div>
-          <a href={`${GITHUB}/edit/main/apps/web/src/docs/${lang}/${slug}.md`} className="mt-6 inline-flex items-center gap-1 text-[12.5px] text-muted hover:text-text">
+          <a
+            href={`${GITHUB}/edit/main/apps/web/src/docs/${lang}/${slug}.md`}
+            className="mt-6 inline-flex items-center gap-1 text-[12.5px] text-muted hover:text-text"
+          >
             {t("docs.edit")} <ArrowUpRight size={14} />
           </a>
         </article>
@@ -166,7 +225,9 @@ export function Docs() {
               <ul>
                 {toc.map((h, i) => (
                   <li key={h.id}>
-                    <a href={`#${h.id}`} aria-current={current === h.id || (!current && i === 0) ? "true" : undefined}>{h.text}</a>
+                    <a href={`#${h.id}`} aria-current={current === h.id || (!current && i === 0) ? "true" : undefined}>
+                      {h.text}
+                    </a>
                   </li>
                 ))}
               </ul>

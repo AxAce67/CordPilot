@@ -23,15 +23,22 @@ it("requires approval for new traps and publishes notice before enforcement", as
   const { plan: p } = await plan({ ...initial, honeypot: "monitor", trap: "new" });
   expect(p.steps.map((s) => s.op)).toEqual(["create_channel", "trap_notice", "set_module_config"]);
   expect(needsApproval(p, "auto", snap)).toBe(true);
-  expect((await plan({ ...initial, trap: channelId, log: channelId, honeypot: "timeout" })).plan.issues.length).toBeGreaterThan(0);
+  expect(
+    (await plan({ ...initial, trap: channelId, log: channelId, honeypot: "timeout" })).plan.issues.length,
+  ).toBeGreaterThan(0);
 });
 it("keeps unrelated bits and refuses to restore over later changes", async () => {
   const original = { allow: "3072", deny: "64" };
   const result = blocked(original);
   expect(result.allow).toEqual("1024");
   expect(BigInt(result.deny) & 2112n).toBe(2112n);
-  const rest = { get: async () => ({ guild_id: "guild", permission_overwrites: [{ id: "guild", allow: "4", deny: "64" }] }), put: vi.fn() };
-  await expect(applyLock({ rest } as unknown as Ctx, "guild", { op: "lockdown", channelId, unlock: true, original })).rejects.toThrow("上書き");
+  const rest = {
+    get: async () => ({ guild_id: "guild", permission_overwrites: [{ id: "guild", allow: "4", deny: "64" }] }),
+    put: vi.fn(),
+  };
+  await expect(
+    applyLock({ rest } as unknown as Ctx, "guild", { op: "lockdown", channelId, unlock: true, original }),
+  ).rejects.toThrow("上書き");
   expect(rest.put).not.toHaveBeenCalled();
 });
 it("forgets the lock when Discord refuses it", async () => {
@@ -41,6 +48,8 @@ it("forgets the lock when Discord refuses it", async () => {
     get: async () => ({ guild_id: "guild", permission_overwrites: [] }),
     put: async () => Promise.reject(new Error("Missing Permissions")),
   };
-  await expect(applyLock({ rest, db } as unknown as Ctx, "guild", { op: "lockdown", channelId, unlock: false, original: null })).rejects.toThrow("Missing");
+  await expect(
+    applyLock({ rest, db } as unknown as Ctx, "guild", { op: "lockdown", channelId, unlock: false, original: null }),
+  ).rejects.toThrow("Missing");
   expect(del).toHaveBeenCalled();
 });

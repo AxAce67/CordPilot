@@ -36,7 +36,10 @@ function validate(c: Automation, snap: Snapshot, gate: boolean) {
     if (
       !has(
         permissions,
-        P.ViewChannel | (voice ? P.Connect | P.MoveMembers | P.ManageChannels | P.ManageRoles | P.SendMessages : P.SendMessages | P.EmbedLinks),
+        P.ViewChannel |
+          (voice
+            ? P.Connect | P.MoveMembers | P.ManageChannels | P.ManageRoles | P.SendMessages
+            : P.SendMessages | P.EmbedLinks),
       )
     )
       check.error("Bot permissions: #" + target.name);
@@ -49,7 +52,10 @@ function validate(c: Automation, snap: Snapshot, gate: boolean) {
     else channel(c.voice.lobby, true);
     check.requirePermission(P.ManageChannels | P.ManageRoles, "Manage Channels / Roles");
   }
-  if (new Set(c.commands.map((r) => r.name)).size !== c.commands.length || new Set(c.rules.map((r) => r.name)).size !== c.rules.length)
+  if (
+    new Set(c.commands.map((r) => r.name)).size !== c.commands.length ||
+    new Set(c.rules.map((r) => r.name)).size !== c.rules.length
+  )
     check.error("名前が重複しています / Duplicate name");
   if (c.commandsOn)
     for (const cmd of c.commands) {
@@ -78,7 +84,9 @@ export async function automationPlan(ctx: Ctx, _actor: Actor, snap: Snapshot, ra
   const plan: Plan = {
     guildId,
     issues,
-    steps: summary.length ? [{ op: "set_module_config", module: "automation", config: { ...config, enabled: true }, summary }] : [],
+    steps: summary.length
+      ? [{ op: "set_module_config", module: "automation", config: { ...config, enabled: true }, summary }]
+      : [],
   };
   return { plan, input, before: { config: previous, previous: config } };
 }

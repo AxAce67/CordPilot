@@ -1,5 +1,20 @@
-import { census, enroll, pressGate, postControl, renderNotice, changeCommunityRole, readCommunity, type Ctx } from "@cordpilot/core";
-import { MessageFlags, type GuildMember, type PartialGuildMember, type Interaction, type ButtonInteraction } from "discord.js";
+import {
+  census,
+  enroll,
+  pressGate,
+  postControl,
+  renderNotice,
+  changeCommunityRole,
+  readCommunity,
+  type Ctx,
+} from "@cordpilot/core";
+import {
+  MessageFlags,
+  type GuildMember,
+  type PartialGuildMember,
+  type Interaction,
+  type ButtonInteraction,
+} from "discord.js";
 
 type Card = NonNullable<NonNullable<Awaited<ReturnType<typeof readCommunity>>>["dm"]>;
 function payload(note: Card, m: GuildMember | PartialGuildMember) {
@@ -12,12 +27,22 @@ function payload(note: Card, m: GuildMember | PartialGuildMember) {
       },
     ],
     components: note.link
-      ? [{ type: 1 as const, components: [{ type: 2 as const, style: 5 as const, url: note.link.url, label: note.link.label }] }]
+      ? [
+          {
+            type: 1 as const,
+            components: [{ type: 2 as const, style: 5 as const, url: note.link.url, label: note.link.label }],
+          },
+        ]
       : undefined,
     allowedMentions: { parse: [] },
   };
 }
-export async function communityEvent(ctx: Ctx, m: GuildMember | PartialGuildMember, event: "welcome" | "leave", raid = false) {
+export async function communityEvent(
+  ctx: Ctx,
+  m: GuildMember | PartialGuildMember,
+  event: "welcome" | "leave",
+  raid = false,
+) {
   const guild = m.guild;
   await census(ctx, guild.id, guild.memberCount, event).catch(() => console.error("census failed"));
   if (m.user.bot) return;
@@ -25,7 +50,10 @@ export async function communityEvent(ctx: Ctx, m: GuildMember | PartialGuildMemb
   if (!config) return;
   const note = config[event];
   const tasks: Promise<unknown>[] = [];
-  if (note) tasks.push(guild.channels.fetch(note.channelId).then((c) => (c?.isSendable() ? c.send(payload(note, m)) : undefined)));
+  if (note)
+    tasks.push(
+      guild.channels.fetch(note.channelId).then((c) => (c?.isSendable() ? c.send(payload(note, m)) : undefined)),
+    );
   if (event === "welcome") {
     if (config.verification && m.joinedAt)
       tasks.push(enroll(ctx, guild.id, m.id, m.joinedAt, m.user.createdTimestamp, config.verification, raid));
@@ -85,11 +113,20 @@ export async function roleInteraction(ctx: Ctx, i: Interaction) {
     } else {
       const panel = (await readCommunity(ctx, i.guildId))?.panels[0];
       id = i.isButton() ? i.customId.slice(8) : i.values[0];
-      if (!panel || panel.messageId !== i.message.id || panel.channelId !== i.channelId || !id || !panel.roleIds.includes(id)) throw new Error();
+      if (
+        !panel ||
+        panel.messageId !== i.message.id ||
+        panel.channelId !== i.channelId ||
+        !id ||
+        !panel.roleIds.includes(id)
+      )
+        throw new Error();
     }
     if (!id) throw new Error();
     const added = await changeCommunityRole(ctx, i.guildId, i.user.id, id, toggle);
-    await i.editReply(added ? (ja ? "ロールを追加しました" : "Role added") : ja ? "ロールを外しました" : "Role removed");
+    await i.editReply(
+      added ? (ja ? "ロールを追加しました" : "Role added") : ja ? "ロールを外しました" : "Role removed",
+    );
   } catch {
     await i.editReply(ja ? "ロールを変更できませんでした" : "Role unavailable");
   }

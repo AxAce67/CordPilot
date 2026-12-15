@@ -28,7 +28,10 @@ export async function storeApprovalMode(ctx: Ctx, actor: Actor, guildId: string,
   await ctx.db
     .insert(approvalSettings)
     .values({ guildId, userId: settingsUser(actor), mode })
-    .onConflictDoUpdate({ target: [approvalSettings.guildId, approvalSettings.userId], set: { mode, updatedAt: new Date() } });
+    .onConflictDoUpdate({
+      target: [approvalSettings.guildId, approvalSettings.userId],
+      set: { mode, updatedAt: new Date() },
+    });
 }
 
 const dangerousBits = (bits: unknown) => typeof bits === "string" && (BigInt(bits) & DANGEROUS_PERMISSIONS) !== 0n;
@@ -76,7 +79,10 @@ export function needsApproval(plan: Plan, mode: ApprovalMode, snap: Snapshot): b
   return plan.steps.some((s) => isDangerous(s, snap));
 }
 
-export async function sendApprovalRequest(ctx: Ctx, opts: { operationId: string; approverId: string; guildName: string; preview: string }) {
+export async function sendApprovalRequest(
+  ctx: Ctx,
+  opts: { operationId: string; approverId: string; guildName: string; preview: string },
+) {
   const expiresAt = new Date(Date.now() + APPROVAL_TTL_MS);
   const dm = (await ctx.rest.post(Routes.userChannels(), { body: { recipient_id: opts.approverId } })) as APIChannel;
   const body = opts.preview.length > 3800 ? `${opts.preview.slice(0, 3800)}\n…（省略）` : opts.preview;
@@ -107,7 +113,11 @@ export async function sendApprovalRequest(ctx: Ctx, opts: { operationId: string;
   return { channelId: dm.id, messageId: message.id, expiresAt: expiresAt.toISOString(), approverId: opts.approverId };
 }
 
-export async function markAwaiting(ctx: Ctx, operationId: string, approval: Awaited<ReturnType<typeof sendApprovalRequest>>) {
+export async function markAwaiting(
+  ctx: Ctx,
+  operationId: string,
+  approval: Awaited<ReturnType<typeof sendApprovalRequest>>,
+) {
   const rows = await ctx.db
     .update(operations)
     .set({ status: "awaiting_approval", approval, updatedAt: new Date() })

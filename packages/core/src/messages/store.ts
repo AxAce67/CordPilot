@@ -3,7 +3,8 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { AccessDenied, loadAccess, type Ctx, type Actor } from "../access";
 import { MessageSchema } from "./schema";
 
-const owner = (actor: Actor, guild: string) => and(eq(deliveries.guildId, guild), eq(deliveries.userId, actor.userId ?? "local"));
+const owner = (actor: Actor, guild: string) =>
+  and(eq(deliveries.guildId, guild), eq(deliveries.userId, actor.userId ?? "local"));
 
 async function post(ctx: Ctx, guild: string, id: string, actor?: Actor) {
   const [row] = await ctx.db

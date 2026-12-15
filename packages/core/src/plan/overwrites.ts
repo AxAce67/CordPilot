@@ -33,12 +33,15 @@ export function buildOverwrites(
     if ((allow & deny) !== 0n) ctx.error(`${label}: 「${o.target}」で同じ権限が許可と拒否の両方にあります`);
     ctx.checkGrantable(allow | deny, label);
     if (key === ctx.snap.guild.id && (allow & DANGEROUS_PERMISSIONS) !== 0n)
-      ctx.warn(`${label}: @everyone に強い権限を許可しています (${fromBits(allow & DANGEROUS_PERMISSIONS).join(", ")})`);
+      ctx.warn(
+        `${label}: @everyone に強い権限を許可しています (${fromBits(allow & DANGEROUS_PERMISSIONS).join(", ")})`,
+      );
     if (allow !== 0n || deny !== 0n) out.push({ target, allow: allow.toString(), deny: deny.toString() });
   }
   // Member overwrites not mentioned in the spec are kept, so a role-only spec never drops them.
   for (const o of current?.overwrites ?? []) {
-    if (o.type === 1 && !seen.has(o.id)) out.push({ target: { kind: "member", id: o.id }, allow: o.allow, deny: o.deny });
+    if (o.type === 1 && !seen.has(o.id))
+      out.push({ target: { kind: "member", id: o.id }, allow: o.allow, deny: o.deny });
   }
   return out;
 }

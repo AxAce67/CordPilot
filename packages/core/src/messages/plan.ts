@@ -42,7 +42,10 @@ export async function validatePost(ctx: Ctx, snap: AccessSnapshot, v: Publicatio
   if (controls.some((c) => c.type === "ticket")) {
     const config = (await getModuleConfig(ctx, snap.guild.id, TICKET_MODULE)) as TicketsConfig | null;
     for (const c of controls)
-      if (c.type === "ticket" && (!config?.enabled || !config.panels.some((p) => p.key === c.panel && p.types.includes(c.ticket))))
+      if (
+        c.type === "ticket" &&
+        (!config?.enabled || !config.panels.some((p) => p.key === c.panel && p.types.includes(c.ticket)))
+      )
         check.error("受付の設定を確認してください");
   }
   return check.issues;
@@ -52,8 +55,10 @@ export async function publicationPlan(ctx: Ctx, actor: Actor, snap: AccessSnapsh
   const input = MessageSchema.parse(raw);
   const guildId = snap.guild.id;
   const issues = await validatePost(ctx, snap, input);
-  if (input.at && Date.parse(input.at) <= Date.now()) issues.push({ level: "error", message: "予約日時を過ぎています" });
-  if (input.at && !actor.userId) issues.push({ level: "warning", message: "予約投稿は、このMCPサーバーかAPIサーバーが起動している間に送られます" });
+  if (input.at && Date.parse(input.at) <= Date.now())
+    issues.push({ level: "error", message: "予約日時を過ぎています" });
+  if (input.at && !actor.userId)
+    issues.push({ level: "warning", message: "予約投稿は、このMCPサーバーかAPIサーバーが起動している間に送られます" });
   let before: Publication | null = null;
   if (input.edit) {
     const old = await ownedPost(ctx, actor, guildId, input.edit);
@@ -61,7 +66,10 @@ export async function publicationPlan(ctx: Ctx, actor: Actor, snap: AccessSnapsh
       issues.push({ level: "error", message: "投稿先・形式・送信者は変更できません" });
     before = { ...old, edit: input.edit, at: undefined, repeat: undefined };
   }
-  const files = input.files?.map((f) => ({ name: f.name, sha256: createHash("sha256").update(f.data, "base64").digest("hex") }));
+  const files = input.files?.map((f) => ({
+    name: f.name,
+    sha256: createHash("sha256").update(f.data, "base64").digest("hex"),
+  }));
   const previous = before ? createHash("sha256").update(stableStringify(before)).digest("hex") : undefined;
   const summary = JSON.stringify(JSON.parse(stableStringify({ ...input, files, previous })), null, 2);
   const plan: Plan = { guildId, issues, steps: [{ op: "publish", channelId: input.channel, summary }] };

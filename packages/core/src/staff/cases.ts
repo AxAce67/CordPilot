@@ -38,7 +38,8 @@ function settingsPlan(snap: Snapshot, current: Settings, config: Settings): Plan
       continue;
     }
     const bits = channelPermissions(snap, { userId: snap.bot.userId, roleIds: snap.bot.roleIds ?? [] }, c);
-    if (!has(bits, P.ViewChannel | P.SendMessages | P.EmbedLinks)) check.error("Botの送信権限が不足しています #" + c.name);
+    if (!has(bits, P.ViewChannel | P.SendMessages | P.EmbedLinks))
+      check.error("Botの送信権限が不足しています #" + c.name);
     if (
       !c.overwrites.some((o) => o.id === snap.guild.id && has(BigInt(o.deny), P.ViewChannel)) ||
       has(channelPermissions(snap, { roleIds: [] }, c), P.ViewChannel)
@@ -50,7 +51,14 @@ function settingsPlan(snap: Snapshot, current: Settings, config: Settings): Plan
     guildId: snap.guild.id,
     issues: check.issues,
     steps: summary.length
-      ? [{ op: "set_module_config", module: "staff", config: { ...config, enabled: config.automatic || !!config.logs.length }, summary }]
+      ? [
+          {
+            op: "set_module_config",
+            module: "staff",
+            config: { ...config, enabled: config.automatic || !!config.logs.length },
+            summary,
+          },
+        ]
       : [],
   };
 }
@@ -61,7 +69,11 @@ export async function staffPlan(ctx: Ctx, actor: Actor, snap: Snapshot, raw: unk
   const current = await staffSettings(ctx, guildId);
   if (input.action === "settings") {
     if (stableStringify(input.previous) !== stableStringify(current)) throw new AccessDenied("設定が更新されました");
-    return { plan: settingsPlan(snap, current, input.config), input, before: { action: "settings", config: current, previous: input.config } };
+    return {
+      plan: settingsPlan(snap, current, input.config),
+      input,
+      before: { action: "settings", config: current, previous: input.config },
+    };
   }
   if (!actor.userId) throw new AccessDenied();
   const check = new PlanContext(snap);
@@ -72,20 +84,26 @@ export async function staffPlan(ctx: Ctx, actor: Actor, snap: Snapshot, raw: unk
     review = false;
   let effects: Step[] = [];
   if (input.action === "revoke") {
-    const row = await ctx.db.query.cases.findFirst({ where: and(memberRows(guildId, input.user), eq(cases.id, input.caseId), active()) });
+    const row = await ctx.db.query.cases.findFirst({
+      where: and(memberRows(guildId, input.user), eq(cases.id, input.caseId), active()),
+    });
     if (!row) throw new AccessDenied("有効な記録がありません");
     total -= row.points;
   } else {
     const m = (await ctx.rest.get(Routes.guildMember(guildId, input.user))) as APIGuildMember;
     if (input.action === "warn") {
-      if (m.user?.bot || input.user === actor.userId || check.whoCannotModerate(input.user, m.roles)) check.error("警告できないメンバーです");
+      if (m.user?.bot || input.user === actor.userId || check.whoCannotModerate(input.user, m.roles))
+        check.error("警告できないメンバーです");
       total += input.points;
       days = input.days ?? current.expiry;
       const thresholds = crossed(current, points, total);
       dm = input.dm || thresholds.some((t) => t.action === "dm");
       review = thresholds.some((t) => t.action === "review");
       const timeout = thresholds.find((t) => t.action === "timeout");
-      if (timeout && Date.parse(m.communication_disabled_until ?? "1970-01-01") < Date.now() + timeout.minutes * 60000) {
+      if (
+        timeout &&
+        Date.parse(m.communication_disabled_until ?? "1970-01-01") < Date.now() + timeout.minutes * 60000
+      ) {
         const target = {
           userId: input.user,
           username: m.user.username,
@@ -123,19 +141,17 @@ export async function saveCase(ctx: Ctx, guildId: string, actorId: string, id: s
       return;
     }
     await db.insert(guilds).values({ id: guildId, name: guildId }).onConflictDoNothing();
-    await db
-      .insert(cases)
-      .values({
-        guildId,
-        id,
-        userId: entry.user,
-        actorId,
-        kind: entry.action,
-        reason: entry.reason,
-        points: entry.action === "warn" ? entry.points : 0,
-        expiresAt: s.days ? new Date(Date.now() + s.days * 86400000) : null,
-        outcome: s.review ? "review" : "recorded",
-      });
+    await db.insert(cases).values({
+      guildId,
+      id,
+      userId: entry.user,
+      actorId,
+      kind: entry.action,
+      reason: entry.reason,
+      points: entry.action === "warn" ? entry.points : 0,
+      expiresAt: s.days ? new Date(Date.now() + s.days * 86400000) : null,
+      outcome: s.review ? "review" : "recorded",
+    });
   });
 }
 const cdn = "https://cdn.discordapp.com";
@@ -160,11 +176,17 @@ export async function memberDirectory(ctx: Ctx, actor: Actor, guild: string, opt
   requireAdmin(await loadAccess(ctx, actor, guild));
   const page = 100;
   const members = (await (opts.q
-    ? ctx.rest.get(Routes.guildMembersSearch(guild), { query: new URLSearchParams({ query: opts.q, limit: String(page) }) })
-    : ctx.rest.get(Routes.guildMembers(guild), { query: new URLSearchParams({ limit: String(page), after: opts.after ?? "0" }) }).catch((e) => {
-        if (e.code === 50001) throw new IntentRequired("intent");
-        throw e;
-      }))) as APIGuildMember[];
+    ? ctx.rest.get(Routes.guildMembersSearch(guild), {
+        query: new URLSearchParams({ query: opts.q, limit: String(page) }),
+      })
+    : ctx.rest
+        .get(Routes.guildMembers(guild), {
+          query: new URLSearchParams({ limit: String(page), after: opts.after ?? "0" }),
+        })
+        .catch((e) => {
+          if (e.code === 50001) throw new IntentRequired("intent");
+          throw e;
+        }))) as APIGuildMember[];
   return {
     members: members.map((m) => directoryRow(guild, m)),
     next: !opts.q && members.length === page ? members.at(-1)!.user.id : null,

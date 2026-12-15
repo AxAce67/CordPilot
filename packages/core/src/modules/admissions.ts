@@ -1,5 +1,5 @@
-import {readAutomation} from "../automation/config"
-import {reviewJoin} from "../automation/schema"
+import { readAutomation } from "../automation/config";
+import { reviewJoin } from "../automation/schema";
 import { admissions as a, dailyMembers as d, detections } from "@cordpilot/db";
 import { and, eq, gt, gte, lt, desc, sql, count } from "drizzle-orm";
 import { Routes, PermissionFlagsBits as P, type APIGuildMember } from "discord-api-types/v10";
@@ -32,13 +32,24 @@ export async function census(ctx: Ctx, guild: string, size: number, event?: "wel
   await ctx.db
     .insert(d)
     .values({ guild, day: date(Date.now()), size, joins, leaves })
-    .onConflictDoUpdate({ target: [d.guild, d.day], set: { size, joins: sql`${d.joins} + ${joins}`, leaves: sql`${d.leaves} + ${leaves}` } });
+    .onConflictDoUpdate({
+      target: [d.guild, d.day],
+      set: { size, joins: sql`${d.joins} + ${joins}`, leaves: sql`${d.leaves} + ${leaves}` },
+    });
 }
-export async function enroll(ctx: Ctx, guild: string, user: string, joined: Date, created: number, v: Gate, raid: boolean) {
+export async function enroll(
+  ctx: Ctx,
+  guild: string,
+  user: string,
+  joined: Date,
+  created: number,
+  v: Gate,
+  raid: boolean,
+) {
   const now = Date.now();
   const elevated = raid || !!(await ctx.db.query.admissions.findFirst({ where: active(guild) }));
-  const age=joined.getTime()-created
-  const mode=reviewJoin(await readAutomation(ctx,guild),age)?"manual":admissionMode(v,age,elevated);
+  const age = joined.getTime() - created;
+  const mode = reviewJoin(await readAutomation(ctx, guild), age) ? "manual" : admissionMode(v, age, elevated);
   const [row] = await ctx.db
     .insert(a)
     .values({
@@ -88,14 +99,17 @@ async function current(ctx: Ctx, guild: string, user: string) {
   const row = await ctx.db.query.admissions.findFirst({
     where: and(eq(a.guild, guild), eq(a.user, user), eq(a.joined, new Date(member.joined_at))),
   });
-  if (!row || row.verifiedRole !== v.verified || row.pendingRole !== (v.pending ?? null)) throw new AccessDenied("No matching admission");
+  if (!row || row.verifiedRole !== v.verified || row.pendingRole !== (v.pending ?? null))
+    throw new AccessDenied("No matching admission");
   return { v, row };
 }
 async function transition(ctx: Ctx, row: Row, status: string, reviewer?: string) {
   const [updated] = await ctx.db
     .update(a)
     .set({ status, reviewer, updated: new Date() })
-    .where(and(eq(a.id, row.id), eq(a.status, row.status), row.status === "pending" ? gt(a.expires, new Date()) : undefined))
+    .where(
+      and(eq(a.id, row.id), eq(a.status, row.status), row.status === "pending" ? gt(a.expires, new Date()) : undefined),
+    )
     .returning();
   if (!updated) throw new AccessDenied("Expired or already handled");
   return updated;
@@ -119,7 +133,12 @@ async function grant(ctx: Ctx, row: Row, v: Gate, reviewer?: string) {
 }
 export async function pressGate(ctx: Ctx, guild: string, user: string, channel: string, message: string) {
   const { row, v } = await current(ctx, guild, user);
-  if (v.channelId !== channel || v.messageId !== message || row.status !== "pending" || row.expires.getTime() <= Date.now())
+  if (
+    v.channelId !== channel ||
+    v.messageId !== message ||
+    row.status !== "pending" ||
+    row.expires.getTime() <= Date.now()
+  )
     throw new AccessDenied();
   if (row.mode === "manual") {
     await transition(ctx, row, "review");
@@ -144,7 +163,9 @@ export async function reviews(ctx: Ctx, actor: Actor, guild: string) {
 }
 async function reviewRow(ctx: Ctx, guild: string, id: string, reviewer: string | null) {
   if (!reviewer) throw new AccessDenied("判断した人を記録するため、リモート接続で使ってください");
-  const row = await ctx.db.query.admissions.findFirst({ where: and(eq(a.guild, guild), eq(a.id, id), eq(a.status, "review")) });
+  const row = await ctx.db.query.admissions.findFirst({
+    where: and(eq(a.guild, guild), eq(a.id, id), eq(a.status, "review")),
+  });
   if (!row || row.user === reviewer) throw new AccessDenied("確認待ちのメンバーが見つかりません");
   return { row, reviewer };
 }
@@ -166,7 +187,11 @@ export async function reviewPlan(ctx: Ctx, actor: Actor, snap: AccessSnapshot, r
   requireAdmin(snap);
   const input = z.object({ id: z.string().min(1), approve: z.boolean() }).parse(raw);
   const { row } = await reviewRow(ctx, snap.guild.id, input.id, actor.userId);
-  const plan: Plan = { guildId: snap.guild.id, issues: [], steps: [{ op: "review_member", id: row.id, user: row.user, approve: input.approve }] };
+  const plan: Plan = {
+    guildId: snap.guild.id,
+    issues: [],
+    steps: [{ op: "review_member", id: row.id, user: row.user, approve: input.approve }],
+  };
   return { plan, input, before: {} };
 }
 export async function insights(ctx: Ctx, snap: AccessSnapshot) {
@@ -196,7 +221,9 @@ export async function insights(ctx: Ctx, snap: AccessSnapshot) {
   if (!intents?.members) issues.push("Server Members Intent");
   if (config) {
     const plan = new PlanContext(snap);
-    const ids = [v?.verified, v?.pending, config.joinRole, ...(config.panels[0]?.roleIds ?? [])].filter((r): r is string => !!r);
+    const ids = [v?.verified, v?.pending, config.joinRole, ...(config.panels[0]?.roleIds ?? [])].filter(
+      (r): r is string => !!r,
+    );
     if (ids.length && !has(BigInt(snap.bot.permissions), P.ManageRoles)) issues.push("Manage Roles");
     for (const id of ids) if (!canAssign(plan, id)) issues.push("Role " + id);
     for (const item of [v, config.welcome, config.leave, config.panels[0]])

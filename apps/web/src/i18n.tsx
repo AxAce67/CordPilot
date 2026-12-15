@@ -34,7 +34,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(STORAGE_KEY, l);
     } catch {}
   };
-  const t = (key: Key, vars: Record<string, string> = {}) => MESSAGES[lang][key].replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? `{${k}}`);
+  const t = (key: Key, vars: Record<string, string> = {}) =>
+    MESSAGES[lang][key].replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? `{${k}}`);
   const operationLabel = (key: string) => MESSAGES[lang][("operations." + key) as Key] ?? key;
   return <I18n.Provider value={{ operationLabel, lang, setLang, t }}>{children}</I18n.Provider>;
 }

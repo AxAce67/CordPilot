@@ -15,7 +15,10 @@ function fixture() {
     if (path.startsWith("/guilds/1/members/")) return { roles: [] };
     throw new Error("unexpected read");
   });
-  const ctx = { rest: { get }, db: { query: { moduleConfigs: { findFirst: async () => undefined } } } } as unknown as Ctx;
+  const ctx = {
+    rest: { get },
+    db: { query: { moduleConfigs: { findFirst: async () => undefined } } },
+  } as unknown as Ctx;
   return { ctx, get };
 }
 

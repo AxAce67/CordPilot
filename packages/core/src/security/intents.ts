@@ -2,7 +2,10 @@ import { Routes, type APIApplication } from "discord-api-types/v10";
 import type { Ctx } from "../access";
 import { revalidating } from "../util";
 
-const recent = new WeakMap<Ctx["rest"], ReturnType<typeof revalidating<{ members: boolean; messageContent: boolean }>>>();
+const recent = new WeakMap<
+  Ctx["rest"],
+  ReturnType<typeof revalidating<{ members: boolean; messageContent: boolean }>>
+>();
 async function fetchIntentStatus(rest: Ctx["rest"]) {
   const app = (await rest.get(Routes.currentApplication())) as APIApplication;
   const flags = app.flags ?? 0;

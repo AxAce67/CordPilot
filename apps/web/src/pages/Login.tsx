@@ -29,7 +29,11 @@ export function Login() {
   const clientId = params.get("client_id");
 
   useEffect(() => {
-    if (clientId) api.oauthClient(clientId).then((c) => setAppName(c.name), () => setAppName(clientId));
+    if (clientId)
+      api.oauthClient(clientId).then(
+        (c) => setAppName(c.name),
+        () => setAppName(clientId),
+      );
   }, [clientId]);
 
   const signIn = () => {

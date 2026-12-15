@@ -61,7 +61,13 @@ export function FlowDiagram({ flow }: { flow: HomeContent["flow"] }) {
   );
 }
 
-export function CapabilityCards({ content, demo }: { content: HomeContent["capabilities"]; demo: HomeContent["demo"] }) {
+export function CapabilityCards({
+  content,
+  demo,
+}: {
+  content: HomeContent["capabilities"];
+  demo: HomeContent["demo"];
+}) {
   const s = content.scenes;
   const scenes = [
     <ChannelSidebar categories={[demo.added]} />,
@@ -175,7 +181,11 @@ export function DashboardMock({ mock }: { mock: HomeContent["dashboard"]["mock"]
         <section className="lp-app-start">
           <div className="px-5 pt-4 pb-3">
             <h4>{ja ? "はじめの設定" : "Getting started"}</h4>
-            <p>{ja ? `おすすめの順番です。${startSteps.length}個中1個が完了しています。` : `Recommended order. 1 of ${startSteps.length} done.`}</p>
+            <p>
+              {ja
+                ? `おすすめの順番です。${startSteps.length}個中1個が完了しています。`
+                : `Recommended order. 1 of ${startSteps.length} done.`}
+            </p>
           </div>
           <div className="lp-app-progress" style={{ ["--done" as string]: 1 / startSteps.length }} />
           <ol>

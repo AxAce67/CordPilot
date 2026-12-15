@@ -38,7 +38,9 @@ function actorResolver({ pool, identity: { auth } }: Deps) {
   const fetchUserGuilds = async (userId: string, accountRowId: string): Promise<UserGuild[]> => {
     const token = await auth.api.getAccessToken({ body: { accountId: accountRowId, userId } }).catch(() => null);
     if (!token?.accessToken) throw new AccessDenied("Discordの認証が切れています。ログインし直してください");
-    const res = await fetch("https://discord.com/api/v10/users/@me/guilds", { headers: { Authorization: `Bearer ${token.accessToken}` } });
+    const res = await fetch("https://discord.com/api/v10/users/@me/guilds", {
+      headers: { Authorization: `Bearer ${token.accessToken}` },
+    });
     if (!res.ok) throw new AccessDenied("Discordからサーバー一覧を取得できませんでした。ログインし直してください");
     return (await res.json()) as UserGuild[];
   };
@@ -57,7 +59,11 @@ function actorResolver({ pool, identity: { auth } }: Deps) {
   return actorFor;
 }
 
-function remoteMcp({ pool, identity: { auth, resource, resourceMetadata } }: Deps, core: Ctx, actorFor: ReturnType<typeof actorResolver>) {
+function remoteMcp(
+  { pool, identity: { auth, resource, resourceMetadata } }: Deps,
+  core: Ctx,
+  actorFor: ReturnType<typeof actorResolver>,
+) {
   const limit = requestLimit();
   const unauthorized = (description: string) =>
     new Response(JSON.stringify({ error: "invalid_token", error_description: description }), {
@@ -77,12 +83,18 @@ function remoteMcp({ pool, identity: { auth, resource, resourceMetadata } }: Dep
       const blocked = limit(userId);
       if (blocked) return blocked;
       // Access tokens are signed and live for a while; a revoked app must stop working at once.
-      const consent = await pool.query(`select 1 from "oauthConsent" where "userId" = $1 and "clientId" = $2 limit 1`, [userId, clientId]);
+      const consent = await pool.query(`select 1 from "oauthConsent" where "userId" = $1 and "clientId" = $2 limit 1`, [
+        userId,
+        clientId,
+      ]);
       if (!consent.rowCount) return unauthorized("access was revoked");
       const actor = await actorFor(userId, "mcp");
       if (!actor) return unauthorized("no Discord account is linked");
       const server = createMcpServer(core, actor);
-      const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+      const transport = new WebStandardStreamableHTTPServerTransport({
+        sessionIdGenerator: undefined,
+        enableJsonResponse: true,
+      });
       await server.connect(transport);
       return transport.handleRequest(request);
     },
@@ -124,7 +136,9 @@ export function createApp(deps: Deps) {
       [c.req.query("client_id") ?? ""],
     );
     const row = r.rows[0];
-    return row ? c.json({ name: row.name || c.req.query("client_id"), uri: row.uri, icon: row.icon }) : c.json({ error: "not_found" }, 404);
+    return row
+      ? c.json({ name: row.name || c.req.query("client_id"), uri: row.uri, icon: row.icon })
+      : c.json({ error: "not_found" }, 404);
   });
 
   const api = new Hono<Env>();

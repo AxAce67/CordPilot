@@ -13,18 +13,37 @@ export const D = {
   added: "#4fd394",
 } as const;
 
-export function BotMessage({ time, children,sender }: { time: string; children: ReactNode;sender?:{username:string;avatar_url?:string} }) {
+export function BotMessage({
+  time,
+  children,
+  sender,
+}: {
+  time: string;
+  children: ReactNode;
+  sender?: { username: string; avatar_url?: string };
+}) {
   return (
     <div className="flex gap-3 text-sm leading-[1.45]" style={{ color: D.text }}>
       <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#ecebe6]">
-        {sender?.avatar_url?.startsWith("https://")?<img referrerPolicy="no-referrer" className="size-10 rounded-full object-cover" alt="" src={sender.avatar_url}/>:<Mark className="size-6" />}
+        {sender?.avatar_url?.startsWith("https://") ? (
+          <img
+            referrerPolicy="no-referrer"
+            className="size-10 rounded-full object-cover"
+            alt=""
+            src={sender.avatar_url}
+          />
+        ) : (
+          <Mark className="size-6" />
+        )}
       </span>
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5">
           <span className="font-medium" style={{ color: D.strong }}>
-            {sender?.username||"CordPilot"}
+            {sender?.username || "CordPilot"}
           </span>
-          <span className="rounded-[3px] bg-[#5865f2] px-1 text-[10px] leading-[15px] font-semibold text-white">BOT</span>
+          <span className="rounded-[3px] bg-[#5865f2] px-1 text-[10px] leading-[15px] font-semibold text-white">
+            BOT
+          </span>
           <span className="text-xs" style={{ color: D.muted }}>
             {time}
           </span>
@@ -55,13 +74,20 @@ export function Embed({
   footer?: string;
 }) {
   return (
-    <div className="max-w-[460px] rounded-[4px] border-l-4 p-3 pr-4 text-[13.5px]" style={{ borderColor: color, background: D.embed }}>
+    <div
+      className="max-w-[460px] rounded-[4px] border-l-4 p-3 pr-4 text-[13.5px]"
+      style={{ borderColor: color, background: D.embed }}
+    >
       {title && (
         <p className="font-semibold" style={{ color: D.strong }}>
           {title}
         </p>
       )}
-      {description && <p className="mt-1.5 whitespace-pre-line"><Markdown text={description}/></p>}
+      {description && (
+        <p className="mt-1.5 whitespace-pre-line">
+          <Markdown text={description} />
+        </p>
+      )}
       {fields.length > 0 && (
         <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2.5">
           {fields.map((f) => (
@@ -90,7 +116,13 @@ const BUTTON_STYLES = {
   danger: "bg-[#da373c]",
 } as const;
 
-export function DButton({ style = "secondary", children }: { style?: keyof typeof BUTTON_STYLES; children: ReactNode }) {
+export function DButton({
+  style = "secondary",
+  children,
+}: {
+  style?: keyof typeof BUTTON_STYLES;
+  children: ReactNode;
+}) {
   return (
     <span
       className={`inline-flex min-h-8 max-w-full items-center rounded-[3px] px-4 text-[13.5px] font-medium text-white transition ${BUTTON_STYLES[style]}`}
@@ -116,7 +148,10 @@ export function ChannelSidebar({ categories }: { categories: SidebarCategory[] }
       <div className="space-y-4 px-2 py-3">
         {categories.map((cat) => (
           <div key={cat.name} className={cat.added ? "animate-[appear_.5s_ease-out]" : ""}>
-            <p className="px-2 pb-1 text-[11.5px] font-semibold tracking-wide uppercase" style={cat.added ? { color: D.added } : undefined}>
+            <p
+              className="px-2 pb-1 text-[11.5px] font-semibold tracking-wide uppercase"
+              style={cat.added ? { color: D.added } : undefined}
+            >
               {cat.name}
             </p>
             {cat.channels.map((ch) => {

@@ -12,8 +12,14 @@ it("plans a review decision that always needs approval", async () => {
   expect(needsApproval(plan, "auto", snap)).toBe(true);
 });
 it("refuses local, self and non-admin decisions", async () => {
-  await expect(reviewPlan(ctx, { source: "mcp", userId: null }, snap, { id: "r1", approve: true })).rejects.toThrow("リモート接続");
-  await expect(reviewPlan(ctx, { source: "mcp", userId: "member" }, snap, { id: "r1", approve: false })).rejects.toThrow("見つかりません");
+  await expect(reviewPlan(ctx, { source: "mcp", userId: null }, snap, { id: "r1", approve: true })).rejects.toThrow(
+    "リモート接続",
+  );
+  await expect(
+    reviewPlan(ctx, { source: "mcp", userId: "member" }, snap, { id: "r1", approve: false }),
+  ).rejects.toThrow("見つかりません");
   const member = { ...snap, actor: { permissions: "32" } } as unknown as Snapshot;
-  await expect(reviewPlan(ctx, { source: "mcp", userId: "admin" }, member, { id: "r1", approve: true })).rejects.toThrow("管理者");
+  await expect(
+    reviewPlan(ctx, { source: "mcp", userId: "admin" }, member, { id: "r1", approve: true }),
+  ).rejects.toThrow("管理者");
 });

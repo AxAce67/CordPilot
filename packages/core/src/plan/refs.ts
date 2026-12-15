@@ -10,7 +10,10 @@ export function resolveRole(ctx: PlanContext, ref: string, label: string): RoleR
     const id = ctx.specRoles.get(ref);
     return id ? { kind: "role", id } : { kind: "newRole", name: ref };
   }
-  const role = ctx.unique(snap.roles.filter((r) => r.name === ref), `${label}: ロール「${ref}」`);
+  const role = ctx.unique(
+    snap.roles.filter((r) => r.name === ref),
+    `${label}: ロール「${ref}」`,
+  );
   if (role) return { kind: "role", id: role.id };
   if (role === undefined) ctx.error(`${label}: ロール「${ref}」が存在せず、specでも定義されていません`);
   return undefined;

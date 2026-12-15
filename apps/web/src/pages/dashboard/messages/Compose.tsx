@@ -25,7 +25,8 @@ function Files({ value, patch, ja }: Editor) {
     try {
       if (
         list.length + files.length > 10 ||
-        list.reduce((n, f) => n + f.size, 0) + files.reduce((n, f) => n + f.data.replace(/=+$/, "").length * 0.75, 0) > fileLimit
+        list.reduce((n, f) => n + f.size, 0) + files.reduce((n, f) => n + f.data.replace(/=+$/, "").length * 0.75, 0) >
+          fileLimit
       )
         throw Error();
       patch({ files: [...files, ...(await Promise.all(list.map(read)))] });
@@ -57,7 +58,11 @@ function Files({ value, patch, ja }: Editor) {
           </button>
         </div>
       ))}
-      {error && <p role="alert">{ja ? "読み込み失敗。合計8 MiB、10件までです。" : "Could not load files. Limit 10 files, 8 MiB total."}</p>}
+      {error && (
+        <p role="alert">
+          {ja ? "読み込み失敗。合計8 MiB、10件までです。" : "Could not load files. Limit 10 files, 8 MiB total."}
+        </p>
+      )}
     </div>
   );
 }
@@ -92,7 +97,12 @@ function Blocks(props: Composer) {
           )}
         </div>
       ))}
-      <Button type="button" variant="secondary" disabled={list.length >= 8} onClick={() => patch({ sections: [...list, ""] })}>
+      <Button
+        type="button"
+        variant="secondary"
+        disabled={list.length >= 8}
+        onClick={() => patch({ sections: [...list, ""] })}
+      >
         {ja ? "区切りとテキストを追加" : "Add divider & text"}
       </Button>
     </div>
@@ -108,7 +118,11 @@ function Delivery({ value: v, patch, ja }: Editor) {
         <input type="checkbox" checked={!!v.mentions} onChange={(e) => patch({ mentions: e.target.checked })} />
         <span>
           {ja ? "メンション通知を送る" : "Send mention notifications"}
-          <small>{ja ? "オフの場合、@everyone やロールへのメンションは表示だけで通知されません。" : "When off, mentions render but nobody is notified."}</small>
+          <small>
+            {ja
+              ? "オフの場合、@everyone やロールへのメンションは表示だけで通知されません。"
+              : "When off, mentions render but nobody is notified."}
+          </small>
         </span>
       </label>
       <label className="check">
@@ -135,7 +149,11 @@ function Delivery({ value: v, patch, ja }: Editor) {
         <div className="grid grid-cols-2 gap-3">
           <label>
             {ja ? "送信者名" : "Name"}
-            <input maxLength={80} value={sender.username} onChange={(e) => patch({ sender: { ...sender, username: e.target.value } })} />
+            <input
+              maxLength={80}
+              value={sender.username}
+              onChange={(e) => patch({ sender: { ...sender, username: e.target.value } })}
+            />
           </label>
           <label>
             {ja ? "アイコン画像のURL" : "Avatar URL"}
@@ -156,7 +174,9 @@ function Delivery({ value: v, patch, ja }: Editor) {
               checked={!!v.at}
               onChange={(e) =>
                 patch({
-                  at: e.target.checked ? new Date(Math.ceil(Date.now() / 60000) * 60000 + 3600000).toISOString() : undefined,
+                  at: e.target.checked
+                    ? new Date(Math.ceil(Date.now() / 60000) * 60000 + 3600000).toISOString()
+                    : undefined,
                   repeat: undefined,
                 })
               }
@@ -169,7 +189,8 @@ function Delivery({ value: v, patch, ja }: Editor) {
           {v.at && (
             <div className="grid grid-cols-2 gap-3">
               <label>
-                {ja ? "送信日時" : "Send at"} <small className="inline text-muted">{Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
+                {ja ? "送信日時" : "Send at"}{" "}
+                <small className="inline text-muted">{Intl.DateTimeFormat().resolvedOptions().timeZone}</small>
                 <input
                   type="datetime-local"
                   value={localTime(v.at)}
@@ -180,7 +201,10 @@ function Delivery({ value: v, patch, ja }: Editor) {
               </label>
               <label>
                 {ja ? "繰り返し" : "Repeat"}
-                <select value={v.repeat ?? ""} onChange={(e) => patch({ repeat: (e.target.value || undefined) as Publication["repeat"] })}>
+                <select
+                  value={v.repeat ?? ""}
+                  onChange={(e) => patch({ repeat: (e.target.value || undefined) as Publication["repeat"] })}
+                >
                   <option value="">{ja ? "一度だけ" : "Once"}</option>
                   <option value="daily">{ja ? "毎日" : "Daily"}</option>
                   <option value="weekly">{ja ? "毎週" : "Weekly"}</option>
@@ -221,7 +245,11 @@ function Format({ value: v, patch, ja }: Editor) {
           disabled={!!v.edit || (f.blocked && !!v.sections !== f.v2)}
           onClick={() => {
             if (!!v.sections === f.v2) return;
-            patch(v.sections ? { sections: undefined, accent: undefined, content: joined } : { content: undefined, sections: [v.content ?? ""] });
+            patch(
+              v.sections
+                ? { sections: undefined, accent: undefined, content: joined }
+                : { content: undefined, sections: [v.content ?? ""] },
+            );
           }}
         >
           <strong>{f.label}</strong>
@@ -241,7 +269,13 @@ export function Compose(props: Composer) {
         <fieldset disabled={!!v.edit}>
           <label>
             {ja ? "送信先チャンネル" : "Channel"}
-            <ChannelPicker announcement data={data} ja={ja} value={v.channel} change={(channel) => patch({ channel })} />
+            <ChannelPicker
+              announcement
+              data={data}
+              ja={ja}
+              value={v.channel}
+              change={(channel) => patch({ channel })}
+            />
           </label>
         </fieldset>
         <Format {...props} />

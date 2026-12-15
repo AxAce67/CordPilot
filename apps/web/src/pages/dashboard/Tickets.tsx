@@ -82,7 +82,9 @@ export function Tickets({ id, version, onPlan }: { id: string; version: number; 
         ) : (
           <>
             <div className="records">
-              {!list.rows.length && <p className="empty">{ja ? "該当するチケットはありません" : "No matching tickets"}</p>}
+              {!list.rows.length && (
+                <p className="empty">{ja ? "該当するチケットはありません" : "No matching tickets"}</p>
+              )}
               {!!list.rows.length && (
                 <div className="record record-head">
                   <span>{ja ? "番号・種類" : "Ticket"}</span>

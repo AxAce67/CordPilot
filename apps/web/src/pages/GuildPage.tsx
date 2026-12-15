@@ -16,7 +16,8 @@ import { Tickets } from "./dashboard/Tickets";
 
 export function GuildPage() {
   const { guildId = "", section = "" } = useParams();
-  if (!/^\d{1,20}$/.test(guildId) || !sections.some(([key]) => key === section)) return <Navigate to="/dashboard" replace />;
+  if (!/^\d{1,20}$/.test(guildId) || !sections.some(([key]) => key === section))
+    return <Navigate to="/dashboard" replace />;
   return <Server key={guildId} id={guildId} section={section} />;
 }
 
@@ -60,7 +61,11 @@ function useOperations(id: string, section: string) {
   };
   const fail = (e: unknown) => setError(e instanceof ApiError ? e.status : 500);
   const go = (op: string, nextPage = page, nextPart = 1) => {
-    navigate({ ...(op && { op }), ...(nextPage > 1 && { page: String(nextPage) }), ...(nextPart > 1 && { part: String(nextPart) }) });
+    navigate({
+      ...(op && { op }),
+      ...(nextPage > 1 && { page: String(nextPage) }),
+      ...(nextPart > 1 && { part: String(nextPart) }),
+    });
   };
   useEffect(() => {
     setNotice((old) => (old?.id === selected && old.section === section ? old : undefined));
@@ -120,7 +125,22 @@ function useOperations(id: string, section: string) {
       setBusy(false);
     }
   };
-  return { data, detail, selected, page, part, version, error: error || overview.error, busy, refreshing, notice, execute, go, planned, reload };
+  return {
+    data,
+    detail,
+    selected,
+    page,
+    part,
+    version,
+    error: error || overview.error,
+    busy,
+    refreshing,
+    notice,
+    execute,
+    go,
+    planned,
+    reload,
+  };
 }
 
 function Guild({ id, section }: { id: string; section: string }) {
@@ -133,7 +153,8 @@ function Guild({ id, section }: { id: string; section: string }) {
   const title = entry[ja ? 1 : 2];
   const { data: guilds } = useServers();
   const guild = guilds?.find((g) => g.id === id) ?? (data && { id, name: data.server.name });
-  if (error === 401) return <Navigate to={"/login?next=" + encodeURIComponent(location.pathname + location.search)} replace />;
+  if (error === 401)
+    return <Navigate to={"/login?next=" + encodeURIComponent(location.pathname + location.search)} replace />;
   const overview = !section && !selected;
   return (
     <Shell guild={guild || { id, name: "" }} section={section} pending={data?.pending.length}>
@@ -231,7 +252,8 @@ function Section({
       <Pending />
     );
   if (section === "tickets") return <Tickets id={id} version={state.version} onPlan={state.planned} />;
-  if (isEditor(section)) return <Management key={section} section={section} id={id} version={state.version} go={state.planned} />;
+  if (isEditor(section))
+    return <Management key={section} section={section} id={id} version={state.version} go={state.planned} />;
   if (!data) return <Pending />;
   switch (section) {
     case "approvals":
@@ -244,7 +266,13 @@ function Section({
         </>
       );
     case "settings":
-      return <ApprovalSettings mode={data.mode} busy={busy || state.refreshing} save={(mode) => execute(() => client.mode(mode))} />;
+      return (
+        <ApprovalSettings
+          mode={data.mode}
+          busy={busy || state.refreshing}
+          save={(mode) => execute(() => client.mode(mode))}
+        />
+      );
     case "":
       return <Summary data={data} base={base} />;
   }

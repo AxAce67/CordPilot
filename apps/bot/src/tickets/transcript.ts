@@ -8,16 +8,28 @@ export interface TranscriptMessage {
   embeds: { title?: string; description?: string }[];
 }
 
-const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const escape = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const safeUrl = (u: string) => (/^https:\/\//.test(u) ? escape(u) : "#");
 
-export function renderTranscript(meta: { guild: string; ticket: string; type: string; opener: string; note?: string }, messages: TranscriptMessage[]): string {
+export function renderTranscript(
+  meta: { guild: string; ticket: string; type: string; opener: string; note?: string },
+  messages: TranscriptMessage[],
+): string {
   const rows = messages
     .map(
-      (m) => `<div class="m"><img src="${safeUrl(m.avatarUrl)}" alt=""><div><div class="h"><b>${escape(m.author)}</b>${m.bot ? '<span class="bot">BOT</span>' : ""}<time>${m.at.toISOString().replace("T", " ").slice(0, 16)}</time></div>` +
+      (m) =>
+        `<div class="m"><img src="${safeUrl(m.avatarUrl)}" alt=""><div><div class="h"><b>${escape(m.author)}</b>${m.bot ? '<span class="bot">BOT</span>' : ""}<time>${m.at.toISOString().replace("T", " ").slice(0, 16)}</time></div>` +
         (m.content ? `<div class="c">${escape(m.content).replace(/\n/g, "<br>")}</div>` : "") +
-        m.embeds.map((e) => `<div class="e">${e.title ? `<b>${escape(e.title)}</b><br>` : ""}${escape(e.description ?? "").replace(/\n/g, "<br>")}</div>`).join("") +
-        m.attachments.map((a) => `<div class="a">添付: <a href="${safeUrl(a.url)}">${escape(a.name)}</a></div>`).join("") +
+        m.embeds
+          .map(
+            (e) =>
+              `<div class="e">${e.title ? `<b>${escape(e.title)}</b><br>` : ""}${escape(e.description ?? "").replace(/\n/g, "<br>")}</div>`,
+          )
+          .join("") +
+        m.attachments
+          .map((a) => `<div class="a">添付: <a href="${safeUrl(a.url)}">${escape(a.name)}</a></div>`)
+          .join("") +
         "</div></div>",
     )
     .join("\n");

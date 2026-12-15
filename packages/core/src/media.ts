@@ -15,13 +15,33 @@ const MIME: Record<MediaFormat, string> = {
 
 const blocked = new BlockList();
 for (const [net, prefix] of [
-  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
-  ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24],
-  ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4],
-] as const) blocked.addSubnet(net, prefix, "ipv4");
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4],
+] as const)
+  blocked.addSubnet(net, prefix, "ipv4");
 for (const [net, prefix] of [
-  ["::", 128], ["::1", 128], ["64:ff9b::", 96], ["100::", 64], ["2001:db8::", 32], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8],
-] as const) blocked.addSubnet(net, prefix, "ipv6");
+  ["::", 128],
+  ["::1", 128],
+  ["64:ff9b::", 96],
+  ["100::", 64],
+  ["2001:db8::", 32],
+  ["fc00::", 7],
+  ["fe80::", 10],
+  ["ff00::", 8],
+] as const)
+  blocked.addSubnet(net, prefix, "ipv6");
 
 export function isPublicAddress(ip: string): boolean {
   // BlockList would apply an IPv4-mapped rule to every IPv4 address, so mapped addresses are unwrapped instead.
@@ -37,9 +57,11 @@ function detectFormat(bytes: Buffer): MediaFormat | undefined {
   if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpeg";
   if (bytes.subarray(0, 4).toString("latin1") === "GIF8") return "gif";
-  if (bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
+  if (bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WEBP")
+    return "webp";
   if (bytes.subarray(0, 4).toString("latin1") === "OggS") return "ogg";
-  if (bytes.subarray(0, 3).toString("latin1") === "ID3" || (bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0)) return "mp3";
+  if (bytes.subarray(0, 3).toString("latin1") === "ID3" || (bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0))
+    return "mp3";
   return undefined;
 }
 
@@ -80,34 +102,40 @@ export async function fetchMedia(
 ): Promise<FetchedMedia> {
   const problem = checkMediaUrl(url);
   if (problem) throw new Error(problem);
-  const { status, location, body } = await new Promise<{ status: number; location?: string; body?: Buffer }>((resolve, reject) => {
-    const req = request(url, { lookup: safeLookup, timeout: opts.timeoutMs ?? 10_000, headers: { "User-Agent": "CordPilot" } }, (res) => {
-      const status = res.statusCode ?? 0;
-      if (status >= 300 && status < 400) {
-        res.resume();
-        return resolve({ status, location: res.headers.location });
-      }
-      if (status !== 200) {
-        res.resume();
-        return reject(new Error(`ファイルを取得できませんでした (HTTP ${status})`));
-      }
-      const chunks: Buffer[] = [];
-      let size = 0;
-      res.on("data", (chunk: Buffer) => {
-        size += chunk.length;
-        if (size > opts.maxBytes) {
-          req.destroy(new Error(`ファイルが大きすぎます（上限 ${Math.floor(opts.maxBytes / 1024)}KB）`));
-          return;
-        }
-        chunks.push(chunk);
-      });
-      res.on("end", () => resolve({ status, body: Buffer.concat(chunks) }));
-      res.on("error", reject);
-    });
-    req.on("timeout", () => req.destroy(new Error("ファイルの取得がタイムアウトしました")));
-    req.on("error", reject);
-    req.end();
-  });
+  const { status, location, body } = await new Promise<{ status: number; location?: string; body?: Buffer }>(
+    (resolve, reject) => {
+      const req = request(
+        url,
+        { lookup: safeLookup, timeout: opts.timeoutMs ?? 10_000, headers: { "User-Agent": "CordPilot" } },
+        (res) => {
+          const status = res.statusCode ?? 0;
+          if (status >= 300 && status < 400) {
+            res.resume();
+            return resolve({ status, location: res.headers.location });
+          }
+          if (status !== 200) {
+            res.resume();
+            return reject(new Error(`ファイルを取得できませんでした (HTTP ${status})`));
+          }
+          const chunks: Buffer[] = [];
+          let size = 0;
+          res.on("data", (chunk: Buffer) => {
+            size += chunk.length;
+            if (size > opts.maxBytes) {
+              req.destroy(new Error(`ファイルが大きすぎます（上限 ${Math.floor(opts.maxBytes / 1024)}KB）`));
+              return;
+            }
+            chunks.push(chunk);
+          });
+          res.on("end", () => resolve({ status, body: Buffer.concat(chunks) }));
+          res.on("error", reject);
+        },
+      );
+      req.on("timeout", () => req.destroy(new Error("ファイルの取得がタイムアウトしました")));
+      req.on("error", reject);
+      req.end();
+    },
+  );
 
   if (location !== undefined || (status >= 300 && status < 400)) {
     if (!location || redirects === 0) throw new Error("URLのリダイレクトが多すぎます");
@@ -115,6 +143,7 @@ export async function fetchMedia(
   }
   const data = body!;
   const format = detectFormat(data);
-  if (!format || !opts.formats.includes(format)) throw new Error(`対応していないファイル形式です（${opts.formats.join(", ")}）`);
+  if (!format || !opts.formats.includes(format))
+    throw new Error(`対応していないファイル形式です（${opts.formats.join(", ")}）`);
   return { data, format, dataUri: `data:${MIME[format]};base64,${data.toString("base64")}` };
 }

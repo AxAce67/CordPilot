@@ -23,14 +23,18 @@ function copy(s: Structure, template: boolean, keep?: Set<string | undefined>): 
 function Restore({ ja, plan, data, source, template }: Props & { source: Structure; template: boolean }) {
   const items = flatten(source);
   const live = flatten(data);
-  const signature = (x: (typeof items)[number]) => ("permissions" in x ? "role" : "type" in x ? "channel" : "category") + ":" + x.name;
+  const signature = (x: (typeof items)[number]) =>
+    ("permissions" in x ? "role" : "type" in x ? "channel" : "category") + ":" + x.name;
   const byId = new Map(live.map((x) => [x.id, x]));
   const byName = new Map(live.map((x) => [signature(x), x]));
   function describe(item: (typeof items)[number]) {
     const current = (!template && item.id ? byId.get(item.id) : undefined) ?? byName.get(signature(item));
     if (!current) return ja ? "新規" : "New";
     const changed = Object.keys(item).filter(
-      (k) => k !== "id" && k !== "channels" && stableStringify(Reflect.get(item, k)) !== stableStringify(Reflect.get(current, k)),
+      (k) =>
+        k !== "id" &&
+        k !== "channels" &&
+        stableStringify(Reflect.get(item, k)) !== stableStringify(Reflect.get(current, k)),
     );
     if (!changed.length) return ja ? "同名・同IDの候補あり" : "Existing match";
     return (ja ? "変更項目 · " : "Changes · ") + changed.join(", ");
@@ -63,7 +67,11 @@ function Restore({ ja, plan, data, source, template }: Props & { source: Structu
       }
     >
       <label className="check">
-        <input type="checkbox" checked={selected.size === items.length} onChange={(e) => set(new Set(e.target.checked ? items : []))} />
+        <input
+          type="checkbox"
+          checked={selected.size === items.length}
+          onChange={(e) => set(new Set(e.target.checked ? items : []))}
+        />
         {ja ? "すべて選択" : "Select all"} · {selected.size}/{items.length}
       </label>
       <div className="max-h-80 overflow-y-auto space-y-4">
@@ -155,90 +163,106 @@ export function Backups(props: Props) {
             : "Includes roles, categories, channels and permissions. No posts or member lists. Cross-server copies omit IDs and individual overrides."
         }
       >
-      <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={guild !== id}
-          onClick={async () => {
-            if (
-              !list.length ||
-              (await ask({
-                title: ja ? "今すぐ保存しますか？" : "Save a backup now?",
-                body: ja ? "保存する世代数の上限を超える場合は、最も古い世代が削除されます。" : "If this exceeds the retention limit, the oldest copy is removed.",
-                action: ja ? "保存する" : "Save",
-              }))
-            )
-              void act(async () => show(await guildApi(id).backups(true)));
-          }}
-        >
-          {ja ? "今すぐ保存" : "Save now"}
-        </Button>
-        <Button variant="secondary" onClick={() => download(false)}>
-          {ja ? "JSONで書き出す" : "Export JSON"}
-        </Button>
-        <Button variant="secondary" onClick={() => download(true)}>
-          {ja ? "テンプレートとして書き出す" : "Export as template"}
-        </Button>
-      </div>
-      <label>
-        {ja ? "どのサーバーの構成を使うか" : "Restore from"}
-        <select value={guild} onChange={(e) => select(e.target.value)}>
-          {guilds.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="records">
-        {!list.length && <p className="empty">{ja ? "保存された構成はありません。" : "No saved snapshots."}</p>}
-        {list.map((r) => (
-          <button
-            type="button"
-            className="backup-row"
-            aria-pressed={saved?.key === r.id}
-            key={r.id}
-            onClick={() => act(async () => load({ spec: await guildApi(guild).backup(r.id), template: guild !== id, key: r.id }))}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={guild !== id}
+            onClick={async () => {
+              if (
+                !list.length ||
+                (await ask({
+                  title: ja ? "今すぐ保存しますか？" : "Save a backup now?",
+                  body: ja
+                    ? "保存する世代数の上限を超える場合は、最も古い世代が削除されます。"
+                    : "If this exceeds the retention limit, the oldest copy is removed.",
+                  action: ja ? "保存する" : "Save",
+                }))
+              )
+                void act(async () => show(await guildApi(id).backups(true)));
+            }}
           >
-            <span>{new Date(r.created).toLocaleString()}</span>
-            <span className="status">{r.slot.length === 36 ? (ja ? "手動" : "Manual") : ja ? "定期" : "Scheduled"}</span>
-            <span className="ml-auto text-muted">{ja ? "内容を見る" : "View"}</span>
-            <ChevronRight size={15} className="text-muted" />
-          </button>
-        ))}
-      </div>
+            {ja ? "今すぐ保存" : "Save now"}
+          </Button>
+          <Button variant="secondary" onClick={() => download(false)}>
+            {ja ? "JSONで書き出す" : "Export JSON"}
+          </Button>
+          <Button variant="secondary" onClick={() => download(true)}>
+            {ja ? "テンプレートとして書き出す" : "Export as template"}
+          </Button>
+        </div>
+        <label>
+          {ja ? "どのサーバーの構成を使うか" : "Restore from"}
+          <select value={guild} onChange={(e) => select(e.target.value)}>
+            {guilds.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="records">
+          {!list.length && <p className="empty">{ja ? "保存された構成はありません。" : "No saved snapshots."}</p>}
+          {list.map((r) => (
+            <button
+              type="button"
+              className="backup-row"
+              aria-pressed={saved?.key === r.id}
+              key={r.id}
+              onClick={() =>
+                act(async () => load({ spec: await guildApi(guild).backup(r.id), template: guild !== id, key: r.id }))
+              }
+            >
+              <span>{new Date(r.created).toLocaleString()}</span>
+              <span className="status">
+                {r.slot.length === 36 ? (ja ? "手動" : "Manual") : ja ? "定期" : "Scheduled"}
+              </span>
+              <span className="ml-auto text-muted">{ja ? "内容を見る" : "View"}</span>
+              <ChevronRight size={15} className="text-muted" />
+            </button>
+          ))}
+        </div>
       </Group>
-      <Group title={ja ? "JSONから読み込む" : "Import JSON"} description={ja ? "書き出したJSONやテンプレートから復元します。" : "Restore from an exported JSON file or template."}>
-      <label>
-        {ja ? "ファイル" : "File"}
-        <input
-          type="file"
-          accept=".json"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = "";
-            if (f)
-              void act(async () => {
-                if (f.size > 2000000) throw Error();
-                const raw = JSON.parse(await f.text());
-                if (
-                  raw.version !== 1 ||
-                  ![raw.roles, raw.channels, raw.categories].every(Array.isArray) ||
-                  raw.categories.some((r: { channels?: unknown }) => r.channels !== undefined && !Array.isArray(r.channels)) ||
-                  flatten(raw).some(
-                    (r) =>
-                      typeof r.name !== "string" ||
-                      ("overwrites" in r && (!Array.isArray(r.overwrites) || r.overwrites.some((x) => typeof x.target !== "string"))),
+      <Group
+        title={ja ? "JSONから読み込む" : "Import JSON"}
+        description={
+          ja ? "書き出したJSONやテンプレートから復元します。" : "Restore from an exported JSON file or template."
+        }
+      >
+        <label>
+          {ja ? "ファイル" : "File"}
+          <input
+            type="file"
+            accept=".json"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f)
+                void act(async () => {
+                  if (f.size > 2000000) throw Error();
+                  const raw = JSON.parse(await f.text());
+                  if (
+                    raw.version !== 1 ||
+                    ![raw.roles, raw.channels, raw.categories].every(Array.isArray) ||
+                    raw.categories.some(
+                      (r: { channels?: unknown }) => r.channels !== undefined && !Array.isArray(r.channels),
+                    ) ||
+                    flatten(raw).some(
+                      (r) =>
+                        typeof r.name !== "string" ||
+                        ("overwrites" in r &&
+                          (!Array.isArray(r.overwrites) || r.overwrites.some((x) => typeof x.target !== "string"))),
+                    )
                   )
-                )
-                  throw Error();
-                load({ spec: raw, template: raw.guild !== id, key: f.name });
-              });
-          }}
-        />
-      </label>
+                    throw Error();
+                  load({ spec: raw, template: raw.guild !== id, key: f.name });
+                });
+            }}
+          />
+        </label>
       </Group>
       {(error || serverError) && (
-        <p role="alert" className="notice danger">{ja ? "管理者権限またはファイルの形式を確認してください。" : "Check admin permissions or file format."}</p>
+        <p role="alert" className="notice danger">
+          {ja ? "管理者権限またはファイルの形式を確認してください。" : "Check admin permissions or file format."}
+        </p>
       )}
       {saved && <Restore {...props} key={saved.key} source={saved.spec} template={saved.template} />}
     </fieldset>

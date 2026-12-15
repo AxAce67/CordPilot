@@ -1,5 +1,14 @@
 import { z } from "zod";
-export const categories = ["message", "member", "voice", "role", "channel", "moderation", "security", "server"] as const;
+export const categories = [
+  "message",
+  "member",
+  "voice",
+  "role",
+  "channel",
+  "moderation",
+  "security",
+  "server",
+] as const;
 export type Category = (typeof categories)[number];
 const id = z.string().regex(/^\d{17,20}$/);
 const text = z
@@ -71,4 +80,12 @@ export const staffChange = z.discriminatedUnion("action", [
   z.object({ action: z.literal("revoke"), user: id, caseId: z.uuid() }),
 ]);
 export type Entry = Exclude<z.infer<typeof staffChange>, { action: "settings" }>;
-export type CaseStep = { op: "staff_case"; entry: Entry; total: number; days: number; dm: boolean; review: boolean; version: string };
+export type CaseStep = {
+  op: "staff_case";
+  entry: Entry;
+  total: number;
+  days: number;
+  dm: boolean;
+  review: boolean;
+  version: string;
+};

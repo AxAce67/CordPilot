@@ -1,5 +1,17 @@
 import { useI18n } from "../../i18n";
-import { Hash, Volume2, Megaphone, MessagesSquare, Radio, Search, ChevronDown, LockKeyhole, Eye, Check, X } from "lucide-react";
+import {
+  Hash,
+  Volume2,
+  Megaphone,
+  MessagesSquare,
+  Radio,
+  Search,
+  ChevronDown,
+  LockKeyhole,
+  Eye,
+  Check,
+  X,
+} from "lucide-react";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { ManagementData } from "../../api";
@@ -13,20 +25,39 @@ export function channelGroups(data: ManagementData) {
 
 export function ChannelIcon({ type }: { type?: string }) {
   const Icon =
-    type === "voice" ? Volume2 : type === "announcement" ? Megaphone : type === "forum" ? MessagesSquare : type === "stage" ? Radio : Hash;
+    type === "voice"
+      ? Volume2
+      : type === "announcement"
+        ? Megaphone
+        : type === "forum"
+          ? MessagesSquare
+          : type === "stage"
+            ? Radio
+            : Hash;
   return <Icon size={18} strokeWidth={1.8} aria-hidden />;
 }
 export function AccessIcon({ mode, ja }: { mode?: string; ja: boolean }) {
   if (!mode || mode === "open") return null;
   const Icon = mode === "private" ? LockKeyhole : Eye;
-  const label = mode === "private" ? (ja ? "非公開" : "Private") : ja ? "投稿・接続制限" : "Posting or connection restricted";
+  const label =
+    mode === "private" ? (ja ? "非公開" : "Private") : ja ? "投稿・接続制限" : "Posting or connection restricted";
   return (
     <span title={"@everyone · " + label}>
       <Icon size={14} aria-label={label} />
     </span>
   );
 }
-export function Dialog({ title, children, close, drawer = false }: { title: string; children: ReactNode; close: () => void; drawer?: boolean }) {
+export function Dialog({
+  title,
+  children,
+  close,
+  drawer = false,
+}: {
+  title: string;
+  children: ReactNode;
+  close: () => void;
+  drawer?: boolean;
+}) {
   const { lang } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -132,7 +163,9 @@ export function ChannelPicker({
         }}
       >
         {current && <ChannelIcon type={current.type} />}
-        <span className="truncate">{current?.name ?? (extra && extra[0] === value ? extra[1] : value || empty || title)}</span>
+        <span className="truncate">
+          {current?.name ?? (extra && extra[0] === value ? extra[1] : value || empty || title)}
+        </span>
         <ChevronDown size={15} className="ml-auto" />
       </button>
       {open && (

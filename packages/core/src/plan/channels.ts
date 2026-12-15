@@ -49,7 +49,9 @@ export function planChannels(ctx: PlanContext, categories: CategorySpec[], chann
   for (const cat of categories) {
     const label = `カテゴリ「${cat.name}」`;
     const existing = ctx.unique(
-      ctx.snap.channels.filter((c) => c.type === ChannelType.GuildCategory && (cat.id ? c.id === cat.id : c.name === cat.name)),
+      ctx.snap.channels.filter(
+        (c) => c.type === ChannelType.GuildCategory && (cat.id ? c.id === cat.id : c.name === cat.name),
+      ),
       label,
     );
     if (existing === null) continue;
@@ -57,7 +59,9 @@ export function planChannels(ctx: PlanContext, categories: CategorySpec[], chann
       ctx.error(`${label}（ID ${cat.id}）が見つかりません`);
       continue;
     }
-    const parent: ChannelRef = existing ? { kind: "existing", id: existing.id } : { kind: "new", ref: `category:${cat.name}` };
+    const parent: ChannelRef = existing
+      ? { kind: "existing", id: existing.id }
+      : { kind: "new", ref: `category:${cat.name}` };
     if (categoryOverwrites.has(refKey(parent))) {
       ctx.error(`${label}が重複して定義されています`);
       continue;
@@ -117,7 +121,15 @@ export function planChannels(ctx: PlanContext, categories: CategorySpec[], chann
     } else if (p.spec.overwrites) ow = buildOverwrites(ctx, p.spec.overwrites, cur, p.label);
 
     if (!cur) {
-      creates.push({ op: "create_channel", ref: p.ref, name: p.name, type: p.type, parent: p.parent, body, ...(ow ? { overwrites: ow } : {}) });
+      creates.push({
+        op: "create_channel",
+        ref: p.ref,
+        name: p.name,
+        type: p.type,
+        parent: p.parent,
+        body,
+        ...(ow ? { overwrites: ow } : {}),
+      });
       continue;
     }
     if (cur.name !== p.name) body.name = p.name;
@@ -177,7 +189,10 @@ function matchChannels(ctx: PlanContext, pending: PendingChannel[]): PendingChan
   const resolved = valid.filter((p) => {
     if (p.match || p.parent?.kind === "new") return true;
     const parentId = p.parent?.id ?? null;
-    const m = ctx.unique(snap.channels.filter((c) => sameKind(c, p) && c.parentId === parentId), p.label);
+    const m = ctx.unique(
+      snap.channels.filter((c) => sameKind(c, p) && c.parentId === parentId),
+      p.label,
+    );
     if (m === null) return false;
     if (m) {
       p.match = m;
@@ -197,11 +212,16 @@ function matchChannels(ctx: PlanContext, pending: PendingChannel[]): PendingChan
   return resolved;
 }
 
-function planChannelOrder(ctx: PlanContext, declaredCategories: ChannelRef[], resolved: PendingChannel[]): Step | undefined {
+function planChannelOrder(
+  ctx: PlanContext,
+  declaredCategories: ChannelRef[],
+  resolved: PendingChannel[],
+): Step | undefined {
   const { snap } = ctx;
   const sorted = [...snap.channels].sort((a, b) => a.position - b.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
   const groups: ChannelOrderGroup[] = [];
-  const toRef = (k: string): ChannelRef => (k.startsWith("new:") ? { kind: "new", ref: k.slice(4) } : { kind: "existing", id: k });
+  const toRef = (k: string): ChannelRef =>
+    k.startsWith("new:") ? { kind: "new", ref: k.slice(4) } : { kind: "existing", id: k };
 
   // Discord's position for created or moved-in channels is unpredictable, so place them explicitly.
   const consider = (label: string, current: string[], declared: string[], arrivals: string[], force: boolean) => {
@@ -224,7 +244,9 @@ function planChannelOrder(ctx: PlanContext, declaredCategories: ChannelRef[], re
       const inBucket = (type: number) => VOICE_LIKE.has(type) === voice;
       const members = resolved.filter((p) => refKey(p.parent) === parentKey && inBucket(p.type));
       if (members.length === 0) continue;
-      const leaving = new Set(resolved.filter((p) => p.match && refKey(p.parent) !== parentKey).map((p) => p.match!.id));
+      const leaving = new Set(
+        resolved.filter((p) => p.match && refKey(p.parent) !== parentKey).map((p) => p.match!.id),
+      );
       const current = sorted
         .filter((c) => (c.parentId ?? "root") === parentKey && c.type !== ChannelType.GuildCategory && inBucket(c.type))
         .map((c) => c.id)
@@ -234,7 +256,13 @@ function planChannelOrder(ctx: PlanContext, declaredCategories: ChannelRef[], re
       const created = members.filter((p) => !p.match).map(keyOf);
       const where = members[0]!.category ? `カテゴリ「${members[0]!.category}」` : "カテゴリなし";
       const arrivals = [...movedIn, ...created];
-      consider(`${where}の${voice ? "ボイス" : "テキスト"}チャンネル`, current, members.map(keyOf), arrivals, arrivals.length > 0);
+      consider(
+        `${where}の${voice ? "ボイス" : "テキスト"}チャンネル`,
+        current,
+        members.map(keyOf),
+        arrivals,
+        arrivals.length > 0,
+      );
     }
   }
   return groups.length ? { op: "reorder_channels", groups } : undefined;

@@ -21,7 +21,10 @@ export function requestLimit(max = 120) {
     }
     const used = buckets.get(id) ?? 0;
     if (used >= max || (!used && buckets.size >= 10000)) {
-      return Response.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": String(Math.ceil((end - now) / 1000)) } });
+      return Response.json(
+        { error: "rate_limited" },
+        { status: 429, headers: { "Retry-After": String(Math.ceil((end - now) / 1000)) } },
+      );
     }
     buckets.set(id, used + 1);
   };

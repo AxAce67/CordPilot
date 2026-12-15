@@ -26,7 +26,8 @@ async function send(ctx: Ctx, v: Publication, snap: AccessSnapshot, deliveryId: 
       files,
     })) as { id: string };
   }
-  if (v.edit) return (await ctx.rest.patch(Routes.channelMessage(v.channel, v.edit), { body, files })) as { id: string };
+  if (v.edit)
+    return (await ctx.rest.patch(Routes.channelMessage(v.channel, v.edit), { body, files })) as { id: string };
   return (await ctx.rest.post(Routes.channelMessages(v.channel), { body, files })) as { id: string };
 }
 
@@ -78,9 +79,13 @@ async function dispatch(ctx: Ctx, op: Operation, at: Date) {
 export async function publish(ctx: Ctx, op: Operation) {
   const v = MessageSchema.parse(op.input);
   const nextAt = v.at ? new Date(v.at) : new Date();
-  await ctx.db
-    .insert(deliveries)
-    .values({ id: op.id, guildId: op.guildId, userId: op.actorUserId ?? "local", nextAt, state: v.at ? "queued" : "sending" });
+  await ctx.db.insert(deliveries).values({
+    id: op.id,
+    guildId: op.guildId,
+    userId: op.actorUserId ?? "local",
+    nextAt,
+    state: v.at ? "queued" : "sending",
+  });
   if (v.at) return { output: "予約済み " + v.at };
   return dispatch(ctx, op, nextAt);
 }
@@ -105,7 +110,9 @@ async function deliverDue(ctx: Ctx) {
       .where(and(eq(deliveries.id, id), due))
       .returning();
     if (!job) continue;
-    const op = await ctx.db.query.operations.findFirst({ where: and(eq(operations.id, id), eq(operations.status, "applied")) });
+    const op = await ctx.db.query.operations.findFirst({
+      where: and(eq(operations.id, id), eq(operations.status, "applied")),
+    });
     if (op) await dispatch(ctx, op, job.nextAt).catch(() => console.error("scheduled delivery failed", id));
     else await ctx.db.update(deliveries).set({ state: "failed" }).where(eq(deliveries.id, id));
   }

@@ -2,8 +2,12 @@
   "name": "@cordpilot/core",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "scripts": { "typecheck": "tsc -p ." },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
   "dependencies": {
     "@cordpilot/db": "workspace:*",
     "@discordjs/rest": "^2.6.3",

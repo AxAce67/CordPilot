@@ -30,7 +30,8 @@ export function formatPlan(plan: Plan, snap: Snapshot, opts: { compact?: boolean
     if (others.length) {
       out.push("", `その他 ${others.length}件${others.length > COMPACT_OTHERS ? `（先頭${COMPACT_OTHERS}件）` : ""}:`);
       for (const s of others.slice(0, COMPACT_OTHERS)) out.push(line(s)[0]!);
-      if (others.length > COMPACT_OTHERS) out.push(`…ほか${others.length - COMPACT_OTHERS}件（全文は get_operation で確認できます）`);
+      if (others.length > COMPACT_OTHERS)
+        out.push(`…ほか${others.length - COMPACT_OTHERS}件（全文は get_operation で確認できます）`);
     }
   } else {
     out.push(`変更 ${plan.steps.length}件:`);

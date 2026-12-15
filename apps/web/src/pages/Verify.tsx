@@ -4,7 +4,10 @@ import { ApiError, guildApi } from "../api";
 import { useI18n } from "../i18n";
 import { AuthShell } from "./Login";
 
-type Turnstile = { render: (node: HTMLElement, options: Record<string, unknown>) => string; remove: (id: string) => void };
+type Turnstile = {
+  render: (node: HTMLElement, options: Record<string, unknown>) => string;
+  remove: (id: string) => void;
+};
 export function Verify() {
   const { guild = "", id = "" } = useParams();
   const ja = useI18n().lang === "ja";
@@ -48,7 +51,8 @@ export function Verify() {
         document.head.append(script);
       } catch (e) {
         if (!live) return;
-        if (e instanceof ApiError && e.status === 401) location.replace("/login?next=" + encodeURIComponent(location.pathname));
+        if (e instanceof ApiError && e.status === 401)
+          location.replace("/login?next=" + encodeURIComponent(location.pathname));
         else fail();
       }
     }

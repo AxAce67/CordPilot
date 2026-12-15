@@ -18,7 +18,10 @@ it("requires approval for role panels and preserves the original message on edit
   expect(plan.steps[0]).toMatchObject({ op: "update_panel", messageId: "message" });
   expect(needsApproval(plan, "auto", snap)).toBe(true);
   expect(communityPlan(snap, current, current).steps).toEqual([]);
-  expect(communityPlan(snap, null, current).steps.map((s) => s.op)).toEqual(["delete_panel_message", "set_module_config"]);
+  expect(communityPlan(snap, null, current).steps.map((s) => s.op)).toEqual([
+    "delete_panel_message",
+    "set_module_config",
+  ]);
 });
 it("blocks privileged, integrated, staff and higher roles", () => {
   const input = { joinRole: id, panels: [] };
@@ -70,7 +73,10 @@ it("checks fresh role hierarchy without loading unrelated server resources", asy
       writes.push("remove " + path);
     },
   };
-  const ctx = { rest, db: { query: { moduleConfigs: { findFirst: async () => null } } } } as unknown as import("../src").Ctx;
+  const ctx = {
+    rest,
+    db: { query: { moduleConfigs: { findFirst: async () => null } } },
+  } as unknown as import("../src").Ctx;
   expect(await changeCommunityRole(ctx, "g", "user", id, false)).toBe(true);
   expect(reads).toHaveLength(5);
   expect(await changeCommunityRole(ctx, "g", "user", id, true)).toBe(false);

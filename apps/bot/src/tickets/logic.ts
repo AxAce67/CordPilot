@@ -34,14 +34,22 @@ export function channelOverwrites(guildId: string, botId: string, openerId: stri
   ];
 }
 
-export function isStaff(memberRoleIds: string[], memberPermissions: bigint, type: StoredTicketType | undefined): boolean {
+export function isStaff(
+  memberRoleIds: string[],
+  memberPermissions: bigint,
+  type: StoredTicketType | undefined,
+): boolean {
   if ((memberPermissions & (PermissionFlagsBits.Administrator | PermissionFlagsBits.ManageGuild)) !== 0n) return true;
   return Boolean(type?.staffRoleIds.some((id) => memberRoleIds.includes(id)));
 }
 
 const ACTIONS = [
-  ...Object.values(actions).flat().filter(action => action !== "link" && !isRatingButton(action)),
-  "closeForm", "priority", "commentForm",
+  ...Object.values(actions)
+    .flat()
+    .filter((action) => action !== "link" && !isRatingButton(action)),
+  "closeForm",
+  "priority",
+  "commentForm",
 ] as const;
 export type TicketActionName = (typeof ACTIONS)[number];
 

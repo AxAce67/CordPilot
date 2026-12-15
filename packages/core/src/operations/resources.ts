@@ -21,10 +21,16 @@ import type { AccessSnapshot, Snapshot } from "../snapshot";
 
 export async function visibleThreads(rest: REST, snap: AccessSnapshot) {
   const { threads } = (await rest.get(Routes.guildActiveThreads(snap.guild.id))) as { threads: APIThreadChannel[] };
-  return threads.filter((t) => t.parent_id && canUseChannel(snap, t.parent_id, t.type === ChannelType.PrivateThread ? P.ManageThreads : 0n));
+  return threads.filter(
+    (t) => t.parent_id && canUseChannel(snap, t.parent_id, t.type === ChannelType.PrivateThread ? P.ManageThreads : 0n),
+  );
 }
 
-export function findChannelId(snap: AccessSnapshot, threads: { id: string; parentId: string | null }[], ref: string): string | undefined {
+export function findChannelId(
+  snap: AccessSnapshot,
+  threads: { id: string; parentId: string | null }[],
+  ref: string,
+): string | undefined {
   const thread = threads.find((t) => t.id === ref);
   const id = thread
     ? thread.parentId
@@ -62,10 +68,13 @@ export async function fetchResources(rest: REST, snap: Snapshot, actions: Server
   for (const a of actions) {
     const ids = "messageIds" in a ? a.messageIds : "messageId" in a ? [a.messageId] : [];
     const channelId = ids.length && "channel" in a && a.channel ? findChannelId(snap, threads, a.channel) : undefined;
-    if (channelId) ids.forEach((id) => (wanted.get(channelId) ?? wanted.set(channelId, new Set()).get(channelId)!).add(id));
+    if (channelId)
+      ids.forEach((id) => (wanted.get(channelId) ?? wanted.set(channelId, new Set()).get(channelId)!).add(id));
   }
   for (const [channelId, ids] of wanted) {
-    const recent = (await rest.get(Routes.channelMessages(channelId), { query: new URLSearchParams({ limit: "100" }) })) as APIMessage[];
+    const recent = (await rest.get(Routes.channelMessages(channelId), {
+      query: new URLSearchParams({ limit: "100" }),
+    })) as APIMessage[];
     for (const m of recent) if (ids.has(m.id)) messages.set(m.id, toMessageInfo(m));
     for (const id of ids) {
       if (messages.has(id)) continue;
@@ -88,7 +97,12 @@ export async function fetchResources(rest: REST, snap: Snapshot, actions: Server
 
 const notFound = (e: unknown, code: number) => e instanceof DiscordAPIError && e.code === code;
 
-export async function fetchTarget(rest: REST, guildId: string, userId: string, checkBan: boolean): Promise<TargetMember> {
+export async function fetchTarget(
+  rest: REST,
+  guildId: string,
+  userId: string,
+  checkBan: boolean,
+): Promise<TargetMember> {
   const member = (await rest.get(Routes.guildMember(guildId, userId)).catch((e) => {
     if (notFound(e, RESTJSONErrorCodes.UnknownMember)) return null;
     throw e;
@@ -111,7 +125,11 @@ export async function fetchTarget(rest: REST, guildId: string, userId: string, c
   return {
     userId,
     username: user.username,
-    member: member && { roles: member.roles, nick: member.nick ?? null, timedOutUntil: member.communication_disabled_until ?? null },
+    member: member && {
+      roles: member.roles,
+      nick: member.nick ?? null,
+      timedOutUntil: member.communication_disabled_until ?? null,
+    },
     banned,
   };
 }

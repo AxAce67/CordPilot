@@ -1,4 +1,13 @@
-import { approvalModes, getApprovalMode, getOperation, listOperations, revertOperation, setApprovalMode, startApply, waitForOperation } from "@cordpilot/core";
+import {
+  approvalModes,
+  getApprovalMode,
+  getOperation,
+  listOperations,
+  revertOperation,
+  setApprovalMode,
+  startApply,
+  waitForOperation,
+} from "@cordpilot/core";
 import { z } from "zod";
 import { guildId, json, text, type Kit } from "./kit";
 
@@ -14,10 +23,17 @@ function describeOperation(op: Awaited<ReturnType<typeof getOperation>>): [strin
     case "declined":
       return ["DMで却下されました。適用していません。", true];
     case "applying":
-      return [`適用中です（${done}/${total}件完了）。Discordのレート制限で時間がかかっています。get_operation で進み具合を確認できます。`, false];
+      return [
+        `適用中です（${done}/${total}件完了）。Discordのレート制限で時間がかかっています。get_operation で進み具合を確認できます。`,
+        false,
+      ];
     case "failed":
       return [
-        [`${done}/${total}件適用したところで失敗しました: ${op.error}`, "途中までの変更はDiscordに反映済みです。revert_operation で元に戻せます。", ...op.outputs].join("\n"),
+        [
+          `${done}/${total}件適用したところで失敗しました: ${op.error}`,
+          "途中までの変更はDiscordに反映済みです。revert_operation で元に戻せます。",
+          ...op.outputs,
+        ].join("\n"),
         true,
       ];
     default:
@@ -40,7 +56,10 @@ export function registerOperationTools({ server, ctx, actor, tool, planned }: Ki
     tool(async ({ operation_id }) => {
       const started = await startApply(ctx, actor, operation_id);
       if (started.status === "rejected")
-        return text(`適用しませんでした: ${started.reason}${started.preview ? `\n\n現在の差分:\n${started.preview}` : ""}`, true);
+        return text(
+          `適用しませんでした: ${started.reason}${started.preview ? `\n\n現在の差分:\n${started.preview}` : ""}`,
+          true,
+        );
       if (started.status === "awaiting_approval")
         return text(
           `DMで承認待ちです。ユーザーがDiscordのDMで「承認して適用」を押すと適用されます（期限: ${started.expiresAt}）。` +
@@ -73,8 +92,12 @@ export function registerOperationTools({ server, ctx, actor, tool, planned }: Ki
     "get_operation",
     {
       title: "Get operation status",
-      description: "Status and progress of an operation (use it to follow an apply that is still running), with its preview and outputs.",
-      inputSchema: { operation_id: z.string().uuid(), page: z.number().int().min(1).default(1).describe("Page of the full preview (200 lines each)") },
+      description:
+        "Status and progress of an operation (use it to follow an apply that is still running), with its preview and outputs.",
+      inputSchema: {
+        operation_id: z.string().uuid(),
+        page: z.number().int().min(1).default(1).describe("Page of the full preview (200 lines each)"),
+      },
       annotations: { readOnlyHint: true },
     },
     tool(async ({ operation_id, page }) => {
@@ -121,7 +144,9 @@ export function registerOperationTools({ server, ctx, actor, tool, planned }: Ki
     tool(async ({ guild_id, mode }) => {
       const r = await setApprovalMode(ctx, actor, guild_id, mode);
       if (r.applied) return text(`承認モードを ${r.from} → ${r.mode} に変更しました。`);
-      return text(`承認モードをゆるくする変更（${r.from} → ${r.mode}）にはDMでの承認が必要です。\noperation_id: ${r.operationId}\napply_changes を呼ぶと承認用のDMが届きます。`);
+      return text(
+        `承認モードをゆるくする変更（${r.from} → ${r.mode}）にはDMでの承認が必要です。\noperation_id: ${r.operationId}\napply_changes を呼ぶと承認用のDMが届きます。`,
+      );
     }),
   );
 }

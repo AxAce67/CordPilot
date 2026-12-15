@@ -12,7 +12,11 @@ const ImageUrl = z.string().describe("https image URL");
 const Time = z.string().datetime({ offset: true }).describe("ISO 8601, e.g. 2026-12-01T20:00:00+09:00");
 
 const ServerActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("set_image"), target: z.enum(["icon", "banner", "splash"]), url: ImageUrl.nullable().describe("null = remove") }),
+  z.object({
+    action: z.literal("set_image"),
+    target: z.enum(["icon", "banner", "splash"]),
+    url: ImageUrl.nullable().describe("null = remove"),
+  }),
   z.object({
     action: z.literal("create_invite"),
     channel: ChannelRef,
@@ -44,10 +48,21 @@ const ServerActionSchema = z.discriminatedUnion("action", [
     image: ImageUrl.nullable().optional(),
   }),
   z.object({ action: z.literal("delete_event"), id: z.string().regex(/^\d{17,20}$/) }),
-  z.object({ action: z.literal("create_template"), name: z.string().min(1).max(100), description: z.string().max(120).optional() }),
-  z.object({ action: z.literal("sync_template"), code: z.string().describe("Update the template to the current server state") }),
+  z.object({
+    action: z.literal("create_template"),
+    name: z.string().min(1).max(100),
+    description: z.string().max(120).optional(),
+  }),
+  z.object({
+    action: z.literal("sync_template"),
+    code: z.string().describe("Update the template to the current server state"),
+  }),
   z.object({ action: z.literal("delete_template"), code: z.string() }),
-  z.object({ action: z.literal("start_stage"), channel: ChannelRef.describe("Stage channel"), topic: z.string().min(1).max(120) }),
+  z.object({
+    action: z.literal("start_stage"),
+    channel: ChannelRef.describe("Stage channel"),
+    topic: z.string().min(1).max(120),
+  }),
   z.object({ action: z.literal("end_stage"), channel: ChannelRef.describe("Stage channel") }),
   z.object({
     action: z.literal("create_thread"),
@@ -162,7 +177,9 @@ function actionContext(ctx: PlanContext, steps: Step[], resources: ServerResourc
   const channel = (ref: string, types: number[], label: string) => {
     const byId = snap.channels.filter((c) => c.id === ref);
     const found = ctx.unique(
-      (byId.length ? byId : snap.channels.filter((c) => c.name === normalizeChannelName(ref, c.type))).filter((c) => types.includes(c.type)),
+      (byId.length ? byId : snap.channels.filter((c) => c.name === normalizeChannelName(ref, c.type))).filter((c) =>
+        types.includes(c.type),
+      ),
       `${label}「${ref}」`,
     );
     if (found === undefined) ctx.error(`${label}「${ref}」が見つかりません`);
@@ -183,7 +200,11 @@ function actionContext(ctx: PlanContext, steps: Step[], resources: ServerResourc
       destination = thread.parentId;
       return { id: thread.id, name: thread.name };
     }
-    return channel(ref, [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice, ChannelType.GuildStageVoice], label);
+    return channel(
+      ref,
+      [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice, ChannelType.GuildStageVoice],
+      label,
+    );
   };
   const thread = (ref: string) => {
     const found = ctx.unique(
@@ -211,7 +232,13 @@ function actionContext(ctx: PlanContext, steps: Step[], resources: ServerResourc
       need(PermissionFlagsBits.MentionEveryone, "@everyone・@here・全てのロールにメンション");
     return {
       ...(a.content !== undefined ? { content: a.content } : {}),
-      ...(a.embed ? { embeds: [{ ...a.embed, ...(a.embed.color ? { color: Number.parseInt(a.embed.color.replace("#", ""), 16) } : {}) }] } : {}),
+      ...(a.embed
+        ? {
+            embeds: [
+              { ...a.embed, ...(a.embed.color ? { color: Number.parseInt(a.embed.color.replace("#", ""), 16) } : {}) },
+            ],
+          }
+        : {}),
       allowed_mentions: { parse: a.mentions ? ["everyone", "roles", "users"] : [] },
     };
   };
@@ -225,7 +252,22 @@ function actionContext(ctx: PlanContext, steps: Step[], resources: ServerResourc
     for (const flag of checks.keys()) required |= flag;
     if (!destination || !canUseChannel(snap, destination, required)) ctx.error("対象チャンネルの権限が不足しています");
   };
-  return { ctx, steps, resources, snap, need, verify, channel, image, textual, thread, target, message, messageBody, summary };
+  return {
+    ctx,
+    steps,
+    resources,
+    snap,
+    need,
+    verify,
+    channel,
+    image,
+    textual,
+    thread,
+    target,
+    message,
+    messageBody,
+    summary,
+  };
 }
 type ActionContext = ReturnType<typeof actionContext>;
 function planResource(context: ActionContext, a: ServerAction) {
@@ -235,7 +277,9 @@ function planResource(context: ActionContext, a: ServerAction) {
       need(PermissionFlagsBits.ManageGuild, "サーバーの管理 (ManageGuild)");
       const feature = IMAGE_FEATURE[a.target];
       if (a.url && feature && !snap.guild.features.includes(feature))
-        ctx.error(`${a.target === "banner" ? "バナー" : "招待の背景"}はサーバーブーストのレベルが足りないため設定できません`);
+        ctx.error(
+          `${a.target === "banner" ? "バナー" : "招待の背景"}はサーバーブーストのレベルが足りないため設定できません`,
+        );
       image(a.url);
       steps.push({ op: "set_guild_image", field: a.target, url: a.url });
       break;
@@ -300,7 +344,8 @@ function planEvent(context: ActionContext, a: ServerAction) {
       need(PermissionFlagsBits.CreateEvents, "イベントを作成 (CreateEvents)");
       image(a.image);
       if (Date.parse(a.start) <= Date.now()) ctx.error(`イベント「${a.name}」の開始時刻が過去です`);
-      if (a.end && Date.parse(a.end) <= Date.parse(a.start)) ctx.error(`イベント「${a.name}」の終了時刻が開始より前です`);
+      if (a.end && Date.parse(a.end) <= Date.parse(a.start))
+        ctx.error(`イベント「${a.name}」の終了時刻が開始より前です`);
       const body: ApiBody = {
         name: a.name,
         description: a.description,
@@ -311,7 +356,8 @@ function planEvent(context: ActionContext, a: ServerAction) {
       if (a.channel) {
         const c = channel(a.channel, [ChannelType.GuildVoice, ChannelType.GuildStageVoice], "ボイスチャンネル");
         if (c) Object.assign(body, { channel_id: c.id, entity_type: c.type === ChannelType.GuildStageVoice ? 1 : 2 });
-      } else if (a.location && a.end) Object.assign(body, { entity_type: 3, entity_metadata: { location: a.location } });
+      } else if (a.location && a.end)
+        Object.assign(body, { entity_type: 3, entity_metadata: { location: a.location } });
       else ctx.error(`イベント「${a.name}」: channel か、location と end を指定してください`);
       steps.push({ op: "create_event", name: a.name, body, ...(a.image ? { image: a.image } : {}) });
       break;
@@ -331,7 +377,13 @@ function planEvent(context: ActionContext, a: ServerAction) {
         ...(a.end !== undefined ? { scheduled_end_time: a.end } : {}),
         ...(a.status !== undefined ? { status: STATUS[a.status] } : {}),
       };
-      steps.push({ op: "update_event", eventId: e.id, name: e.name, body, ...(a.image !== undefined ? { image: a.image } : {}) });
+      steps.push({
+        op: "update_event",
+        eventId: e.id,
+        name: e.name,
+        body,
+        ...(a.image !== undefined ? { image: a.image } : {}),
+      });
       break;
     }
     case "delete_event": {
@@ -354,16 +406,25 @@ function planDiscussion(context: ActionContext, a: ServerAction) {
       need(PermissionFlagsBits.MuteMembers, "メンバーをミュート (MuteMembers)");
       need(PermissionFlagsBits.MoveMembers, "メンバーを移動 (MoveMembers)");
       const c = channel(a.channel, [ChannelType.GuildStageVoice], "ステージチャンネル");
-      if (c && a.action === "start_stage") steps.push({ op: "start_stage", channelId: c.id, channel: c.name, topic: a.topic });
+      if (c && a.action === "start_stage")
+        steps.push({ op: "start_stage", channelId: c.id, channel: c.name, topic: a.topic });
       if (c && a.action === "end_stage") steps.push({ op: "end_stage", channelId: c.id, channel: c.name });
       break;
     }
     case "create_thread": {
-      const c = channel(a.channel, [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum], "チャンネル");
+      const c = channel(
+        a.channel,
+        [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum],
+        "チャンネル",
+      );
       if (!c) break;
       const forum = c.type === ChannelType.GuildForum;
-      need(a.private ? PermissionFlagsBits.CreatePrivateThreads : PermissionFlagsBits.CreatePublicThreads, "スレッドの作成");
-      if (forum || a.message) need(forum ? PermissionFlagsBits.SendMessages : PermissionFlagsBits.SendMessagesInThreads, "メッセージの送信");
+      need(
+        a.private ? PermissionFlagsBits.CreatePrivateThreads : PermissionFlagsBits.CreatePublicThreads,
+        "スレッドの作成",
+      );
+      if (forum || a.message)
+        need(forum ? PermissionFlagsBits.SendMessages : PermissionFlagsBits.SendMessagesInThreads, "メッセージの送信");
       if (forum && !a.message) ctx.error(`フォーラムの投稿「${a.name}」には message（最初のメッセージ）が必要です`);
       if (forum && a.private) ctx.error("フォーラムでは非公開スレッドを作れません");
       const tags = (c.raw.available_tags as { id: string; name: string }[] | undefined) ?? [];
@@ -412,7 +473,9 @@ function planMessage(context: ActionContext, a: ServerAction) {
   const { ctx, steps, resources, snap, need, target, message, messageBody, summary } = context;
   if (a.action === "send_message" || a.action === "edit_message")
     need(
-      resources.threads.some((t) => t.id === a.channel) ? PermissionFlagsBits.SendMessagesInThreads : PermissionFlagsBits.SendMessages,
+      resources.threads.some((t) => t.id === a.channel)
+        ? PermissionFlagsBits.SendMessagesInThreads
+        : PermissionFlagsBits.SendMessages,
       "メッセージの送信",
     );
   switch (a.action) {
@@ -425,7 +488,14 @@ function planMessage(context: ActionContext, a: ServerAction) {
       const c = target(a.channel, "チャンネル");
       const m = c && message(c.id, a.messageId);
       if (m && m.authorId !== snap.bot.userId) ctx.error("Bot以外が投稿したメッセージは編集できません");
-      if (c && m) steps.push({ op: "edit_message", channelId: c.id, messageId: m.id, summary: summary(m), body: messageBody(a, "メッセージ") });
+      if (c && m)
+        steps.push({
+          op: "edit_message",
+          channelId: c.id,
+          messageId: m.id,
+          summary: summary(m),
+          body: messageBody(a, "メッセージ"),
+        });
       break;
     }
     case "delete_messages": {

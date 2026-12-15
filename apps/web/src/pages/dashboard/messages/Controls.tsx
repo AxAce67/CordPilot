@@ -4,7 +4,17 @@ import { Button } from "../../../components/ui";
 import { order, Order } from "./EmbedEditor";
 import type { Control, Editor } from "./types";
 
-function Ticket({ id, ja, c, change }: { id: string; ja: boolean; c: Extract<Control, { type: "ticket" }>; change: (v: Control) => void }) {
+function Ticket({
+  id,
+  ja,
+  c,
+  change,
+}: {
+  id: string;
+  ja: boolean;
+  c: Extract<Control, { type: "ticket" }>;
+  change: (v: Control) => void;
+}) {
   const [config, set] = useState<TicketSettings | null>();
   useEffect(() => {
     guildApi(id)
@@ -21,7 +31,13 @@ function Ticket({ id, ja, c, change }: { id: string; ja: boolean; c: Extract<Con
       }}
     >
       <option value="" disabled>
-        {config?.panels.length ? (ja ? "受付を選択" : "Choose a panel") : ja ? "先に受付を設定してください" : "Set up a panel first"}
+        {config?.panels.length
+          ? ja
+            ? "受付を選択"
+            : "Choose a panel"
+          : ja
+            ? "先に受付を設定してください"
+            : "Set up a panel first"}
       </option>
       {config?.panels.flatMap((p) =>
         p.types.map((t) => (
@@ -89,11 +105,20 @@ export function Controls({ id, ja, value, patch, data }: Editor) {
               onChange={(e) => change({ ...c, label: e.target.value })}
             />
             {c.type === "link" && (
-              <input type="url" placeholder="https://" value={c.url} onChange={(e) => change({ ...c, url: e.target.value })} />
+              <input
+                type="url"
+                placeholder="https://"
+                value={c.url}
+                onChange={(e) => change({ ...c, url: e.target.value })}
+              />
             )}
             {c.type === "ticket" && <Ticket {...{ ja, id, c, change }} />}
             {"role" in c && (
-              <select aria-label={ja ? "ロール" : "Role"} value={c.role} onChange={(e) => change({ ...c, role: e.target.value })}>
+              <select
+                aria-label={ja ? "ロール" : "Role"}
+                value={c.role}
+                onChange={(e) => change({ ...c, role: e.target.value })}
+              >
                 <option value="" disabled>
                   {ja ? "ロールを選択" : "Choose a role"}
                 </option>
@@ -111,7 +136,12 @@ export function Controls({ id, ja, value, patch, data }: Editor) {
                     <input
                       type="checkbox"
                       checked={c.roles.includes(r.id)}
-                      onChange={(e) => change({ ...c, roles: e.target.checked ? [...c.roles, r.id] : c.roles.filter((x) => x !== r.id) })}
+                      onChange={(e) =>
+                        change({
+                          ...c,
+                          roles: e.target.checked ? [...c.roles, r.id] : c.roles.filter((x) => x !== r.id),
+                        })
+                      }
                     />
                     {r.name}
                   </label>
@@ -140,7 +170,9 @@ export function Insert({
   data,
   insert,
   remember,
-}: { remember: (member: { id: string; username: string }) => void } & Pick<Editor, "id" | "ja" | "data"> & { insert: (s: string) => void }) {
+}: { remember: (member: { id: string; username: string }) => void } & Pick<Editor, "id" | "ja" | "data"> & {
+    insert: (s: string) => void;
+  }) {
   const [query, set] = useState("");
   const [members, show] = useState<{ id: string; username: string }[]>([]);
   useEffect(() => {
@@ -168,7 +200,11 @@ export function Insert({
     <details className="w-full px-2 text-xs">
       <summary className="cursor-pointer py-1">{ja ? "メンション・チャンネル" : "Mentions & channels"}</summary>
       <div className="grid gap-2 pb-2">
-        <input placeholder={ja ? "メンバーを検索" : "Search members"} value={query} onChange={(e) => set(e.target.value)} />
+        <input
+          placeholder={ja ? "メンバーを検索" : "Search members"}
+          value={query}
+          onChange={(e) => set(e.target.value)}
+        />
         {members.map((m) => (
           <button
             className="text-left"

@@ -105,7 +105,13 @@ export function MemberPicker({
       {open && rows.length > 0 && (
         <ul id={list} role="listbox" className="member-options">
           {rows.map((r, i) => (
-            <li key={r.id} role="option" aria-selected={i === active} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(r)}>
+            <li
+              key={r.id}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => choose(r)}
+            >
               <img src={r.avatar} alt="" loading="lazy" referrerPolicy="no-referrer" />
               <strong className="truncate">{r.name}</strong>
               <small className="truncate text-muted">@{r.username}</small>
@@ -119,7 +125,19 @@ export function MemberPicker({
 
 type Known = { name: string; avatar?: string };
 
-export function MemberList({ id, ja, value, change, label }: { id: string; ja: boolean; value: string[]; change: (users: string[]) => void; label: string }) {
+export function MemberList({
+  id,
+  ja,
+  value,
+  change,
+  label,
+}: {
+  id: string;
+  ja: boolean;
+  value: string[];
+  change: (users: string[]) => void;
+  label: string;
+}) {
   const [known, learn] = useState<Record<string, Known | null>>({});
   useEffect(() => {
     const missing = value.filter((u) => !(u in known)).slice(0, 25);
@@ -129,7 +147,10 @@ export function MemberList({ id, ja, value, change, label }: { id: string; ja: b
       missing.map((u) =>
         guildApi(id)
           .profile(u)
-          .then((p) => [u, p.member ? { name: p.member.nick ?? p.member.name, avatar: p.member.avatar } : null] as const, () => [u, null] as const),
+          .then(
+            (p) => [u, p.member ? { name: p.member.nick ?? p.member.name, avatar: p.member.avatar } : null] as const,
+            () => [u, null] as const,
+          ),
       ),
     ).then((rows) => live && learn((old) => ({ ...old, ...Object.fromEntries(rows) })));
     return () => {
@@ -146,7 +167,11 @@ export function MemberList({ id, ja, value, change, label }: { id: string; ja: b
               <li key={u}>
                 {k?.avatar && <img src={k.avatar} alt="" referrerPolicy="no-referrer" />}
                 {k ? <span>{k.name}</span> : <span className="font-mono">{u}</span>}
-                <button type="button" aria-label={(ja ? "外す: " : "Remove: ") + (k?.name ?? u)} onClick={() => change(value.filter((x) => x !== u))}>
+                <button
+                  type="button"
+                  aria-label={(ja ? "外す: " : "Remove: ") + (k?.name ?? u)}
+                  onClick={() => change(value.filter((x) => x !== u))}
+                >
                   <X size={13} />
                 </button>
               </li>

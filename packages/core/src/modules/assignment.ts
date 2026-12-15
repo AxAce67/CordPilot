@@ -5,7 +5,7 @@ import { AccessDenied, type Actor, type Ctx } from "../access";
 import type { Plan, Step } from "../plan/types";
 
 type Assignment = Extract<Step, { op: "assign_ticket" }>;
-export async function assign(db: Omit<Db,"$client">, guild: string, step: Assignment) {
+export async function assign(db: Omit<Db, "$client">, guild: string, step: Assignment) {
   const [ticket] = await db
     .update(tickets)
     .set({ claimedBy: step.to })

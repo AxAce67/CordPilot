@@ -67,7 +67,8 @@ export const en: Messages = {
   "docs.c.login": "The second command opens a browser. Sign in with Discord.",
   "docs.c.gemini": "Then run `/mcp auth cordpilot` in Gemini CLI and sign in.",
   "docs.c.firstUse": "A browser opens on first use. Sign in with Discord.",
-  "docs.c.claude": "Settings → Connectors → Add custom connector, then paste the URL. Same on the web and desktop apps.",
+  "docs.c.claude":
+    "Settings → Connectors → Add custom connector, then paste the URL. Same on the web and desktop apps.",
   "docs.c.chatgpt": "Settings → Apps & Connectors → Create (developer mode), then paste the URL.",
   "docs.c.orFile": "Or add it to the config file.",
   "docs.c.otherLabel": "Other",
@@ -96,7 +97,8 @@ export const en: Messages = {
   "dash.servers.lead": "Servers where CordPilot is installed and you can manage.",
   "dash.servers.empty": "No servers you can manage yet. Add the bot first.",
   "dash.connect.title": "Connect your AI",
-  "dash.connect.lead": "Register this in your AI client. The first time, your browser asks you to sign in and allow access.",
+  "dash.connect.lead":
+    "Register this in your AI client. The first time, your browser asks you to sign in and allow access.",
   "dash.copy": "Copy",
   "dash.copied": "Copied",
 

@@ -15,11 +15,17 @@ export interface TicketStats {
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
-export async function ticketStats(db: Omit<Db,"$client">, guildId: string, days = 30): Promise<TicketStats> {
+export async function ticketStats(db: Omit<Db, "$client">, guildId: string, days = 30): Promise<TicketStats> {
   const since = new Date(Date.now() - days * 86_400_000);
   const [recent, open] = await Promise.all([
-    db.select().from(tickets).where(and(eq(tickets.guildId, guildId), gte(tickets.createdAt, since))),
-    db.select({ id: tickets.id }).from(tickets).where(and(eq(tickets.guildId, guildId), eq(tickets.status, "open"))),
+    db
+      .select()
+      .from(tickets)
+      .where(and(eq(tickets.guildId, guildId), gte(tickets.createdAt, since))),
+    db
+      .select({ id: tickets.id })
+      .from(tickets)
+      .where(and(eq(tickets.guildId, guildId), eq(tickets.status, "open"))),
   ]);
   const closed = recent.filter((t) => t.closedAt);
   const rated = recent.flatMap((t) => (t.rating ? [t.rating] : []));
@@ -28,7 +34,9 @@ export async function ticketStats(db: Omit<Db,"$client">, guildId: string, days 
     open: open.length,
     created: recent.length,
     closed: closed.length,
-    avgFirstResponseMs: avg(recent.flatMap((t) => (t.firstResponseAt ? [t.firstResponseAt.getTime() - t.createdAt.getTime()] : []))),
+    avgFirstResponseMs: avg(
+      recent.flatMap((t) => (t.firstResponseAt ? [t.firstResponseAt.getTime() - t.createdAt.getTime()] : [])),
+    ),
     avgResolutionMs: avg(closed.map((t) => t.closedAt!.getTime() - t.createdAt.getTime())),
     avgRating: avg(rated),
     ratings: rated.length,

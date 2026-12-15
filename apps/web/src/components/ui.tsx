@@ -16,7 +16,8 @@ export function Logo() {
 
 const VARIANTS = {
   primary: "bg-text text-bg border-text shadow-[0_1px_2px_#0000001f] hover:opacity-85",
-  secondary: "bg-surface text-text border-border-strong shadow-[0_1px_2px_#0000000d] hover:bg-surface-2 hover:border-muted/40",
+  secondary:
+    "bg-surface text-text border-border-strong shadow-[0_1px_2px_#0000000d] hover:bg-surface-2 hover:border-muted/40",
   ghost: "bg-transparent text-muted border-transparent hover:text-text hover:bg-surface-2",
   danger: "bg-danger text-white border-danger shadow-[0_1px_2px_#0000001f] hover:opacity-90",
 } as const;
@@ -37,7 +38,11 @@ export function Button({
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-xl border border-border bg-surface shadow-[var(--shadow-card)] ${className}`}>{children}</div>;
+  return (
+    <div className={`rounded-xl border border-border bg-surface shadow-[var(--shadow-card)] ${className}`}>
+      {children}
+    </div>
+  );
 }
 
 export function DiscordIcon({ className = "size-5" }: { className?: string }) {

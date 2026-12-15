@@ -26,7 +26,9 @@ export function Legal({ policy }: { policy: "terms" | "privacy" }) {
         <aside className="max-lg:hidden">
           <nav className="legal-nav">
             {(["terms", "privacy"] as const).map((p) => (
-              <Link key={p} to={`/${p}`} aria-current={p === policy ? "page" : undefined}>{text[p].title}</Link>
+              <Link key={p} to={`/${p}`} aria-current={p === policy ? "page" : undefined}>
+                {text[p].title}
+              </Link>
             ))}
           </nav>
         </aside>
@@ -45,12 +47,16 @@ export function Legal({ policy }: { policy: "terms" | "privacy" }) {
                   {s.body.map((p, k) =>
                     Array.isArray(p) ? (
                       <ul key={k} className="list-disc space-y-1.5 pl-5 marker:text-muted">
-                        {p.map((x) => <li key={x}>{x}</li>)}
+                        {p.map((x) => (
+                          <li key={x}>{x}</li>
+                        ))}
                       </ul>
                     ) : p === CONTACT ? (
                       <p key={k}>
                         {text.contact[0]}
-                        <a href={`${GITHUB}/issues`} className="md-link">GitHub Issues</a>
+                        <a href={`${GITHUB}/issues`} className="md-link">
+                          GitHub Issues
+                        </a>
                         {text.contact[1]}
                       </p>
                     ) : (
@@ -62,7 +68,9 @@ export function Legal({ policy }: { policy: "terms" | "privacy" }) {
             ))}
           </ol>
           <p className="mt-12 border-t border-border pt-5 text-[13px]">
-            <Link to={`/${other}`} className="md-link">{text[other].title}</Link>
+            <Link to={`/${other}`} className="md-link">
+              {text[other].title}
+            </Link>
           </p>
         </article>
       </div>

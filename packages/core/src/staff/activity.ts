@@ -1,4 +1,4 @@
-import {redactSecrets} from "../util"
+import { redactSecrets } from "../util";
 import { activity, cases } from "@cordpilot/db";
 import { and, gt, lt, desc, eq, or, isNull } from "drizzle-orm";
 import { Routes, PermissionFlagsBits as P } from "discord-api-types/v10";
@@ -31,40 +31,47 @@ export function prepare(config: Settings, e: Event) {
     !target ||
     [e.userId, e.actorId].some((id) => id && config.excludeUsers.includes(id)) ||
     e.roles?.some((id) => config.excludeRoles.includes(id)) ||
-    [e.channelId, e.previousChannelId].some((id) => id && (config.excludeChannels.includes(id) || config.logs.some((r) => r.channel === id)))
+    [e.channelId, e.previousChannelId].some(
+      (id) => id && (config.excludeChannels.includes(id) || config.logs.some((r) => r.channel === id)),
+    )
   )
     return;
   if (e.category === "message" && config.excludeUsers.length && !e.userId) return;
   if (config.excludeRoles.length && !e.roles && (e.userId || e.category === "message")) return;
-  const detail = redactSecrets([e.detail, e.category === "message" && config.content && e.body]
-    .filter(Boolean)
-    .join("\n"))
-    .slice(0, 9000);
+  const detail = redactSecrets(
+    [e.detail, e.category === "message" && config.content && e.body].filter(Boolean).join("\n"),
+  ).slice(0, 9000);
   return { target, detail };
 }
 export async function logActivity(ctx: Ctx, event: Event) {
   const { guildId, category, userId, actorId, channelId } = event;
   const config = await staffSettings(ctx, guildId);
-  if (category === "moderation" && userId && !event.roles && config.excludeRoles.length && config.logs.some((row) => row.category === category)) {
-    const member = await ctx.rest.get(Routes.guildMember(guildId, userId)).catch(() => null) as { roles: string[] } | null;
+  if (
+    category === "moderation" &&
+    userId &&
+    !event.roles &&
+    config.excludeRoles.length &&
+    config.logs.some((row) => row.category === category)
+  ) {
+    const member = (await ctx.rest.get(Routes.guildMember(guildId, userId)).catch(() => null)) as {
+      roles: string[];
+    } | null;
     if (!member) return;
     event = { ...event, roles: member.roles };
   }
   const log = prepare(config, event);
   if (!log) return;
   const { target, detail } = log;
-  await ctx.db
-    .insert(activity)
-    .values({
-      guildId,
-      category,
-      userId,
-      actorId,
-      channelId,
-      event: event.event,
-      detail,
-      expiresAt: new Date(Date.now() + target.days * 86400000),
-    });
+  await ctx.db.insert(activity).values({
+    guildId,
+    category,
+    userId,
+    actorId,
+    channelId,
+    event: event.event,
+    detail,
+    expiresAt: new Date(Date.now() + target.days * 86400000),
+  });
   if (!target.channel) return;
   const dest = (await ctx.rest.get(Routes.channel(target.channel))) as {
     guild_id?: string;
@@ -72,14 +79,27 @@ export async function logActivity(ctx: Ctx, event: Event) {
   };
   const everyone = dest.permission_overwrites?.find((r) => r.id === guildId);
   if (dest.guild_id !== guildId || !everyone || !has(BigInt(everyone.deny), P.ViewChannel)) return;
-  const description = [event.event, userId && "User " + userId, actorId && "By " + actorId, channelId && "<#" + channelId + ">", detail]
+  const description = [
+    event.event,
+    userId && "User " + userId,
+    actorId && "By " + actorId,
+    channelId && "<#" + channelId + ">",
+    detail,
+  ]
     .filter(Boolean)
     .join("\n")
     .slice(0, 4096);
   await ctx.rest.post(Routes.channelMessages(target.channel), {
     body: {
       allowed_mentions: { parse: [] },
-      embeds: [{ title: target.title, color: parseInt(target.color.slice(1), 16), description, timestamp: new Date().toISOString() }],
+      embeds: [
+        {
+          title: target.title,
+          color: parseInt(target.color.slice(1), 16),
+          description,
+          timestamp: new Date().toISOString(),
+        },
+      ],
     },
   });
 }
@@ -91,7 +111,13 @@ export async function activityPage(ctx: Ctx, actor: Actor, guildId: string, cate
   const rows = await ctx.db
     .select()
     .from(activity)
-    .where(and(eq(activity.guildId, guildId), gt(activity.expiresAt, new Date()), category ? eq(activity.category, category) : undefined))
+    .where(
+      and(
+        eq(activity.guildId, guildId),
+        gt(activity.expiresAt, new Date()),
+        category ? eq(activity.category, category) : undefined,
+      ),
+    )
     .orderBy(desc(activity.createdAt))
     .limit(100);
   const reviews = await ctx.db

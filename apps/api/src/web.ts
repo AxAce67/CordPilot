@@ -24,7 +24,9 @@ const squeeze = promisify(brotliCompress);
 function brotli(file: string, body?: Buffer) {
   let out = compressed.get(file);
   if (!out) {
-    out = (body ? Promise.resolve(body) : readFile(file)).then((b) => squeeze(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }));
+    out = (body ? Promise.resolve(body) : readFile(file)).then((b) =>
+      squeeze(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }),
+    );
     out.catch(() => compressed.delete(file));
     compressed.set(file, out);
   }
@@ -36,7 +38,8 @@ export function serveWeb(root: string, publicUrl: string) {
   const base = normalize(root + sep);
   void readdir(join(base, "assets"))
     .then(async (names) => {
-      for (const name of names) if (COMPRESSIBLE.has(extname(name))) await brotli(join(base, "assets", name)).catch(() => null);
+      for (const name of names)
+        if (COMPRESSIBLE.has(extname(name))) await brotli(join(base, "assets", name)).catch(() => null);
     })
     .catch(() => null);
   return async (c: Context) => {
@@ -55,13 +58,19 @@ export function serveWeb(root: string, publicUrl: string) {
         };
         // Hashed asset names never change content, so each one is compressed once and kept.
         if (asset && COMPRESSIBLE.has(extname(file)) && /\bbr\b/.test(c.req.header("accept-encoding") ?? ""))
-          return c.body(new Uint8Array(await brotli(file, body ?? undefined)), 200, { ...headers, "content-encoding": "br" });
+          return c.body(new Uint8Array(await brotli(file, body ?? undefined)), 200, {
+            ...headers,
+            "content-encoding": "br",
+          });
         return c.body(new Uint8Array(body ?? (await readFile(file))), 200, headers);
       }
     }
     const index = await readFile(join(base, "index.html"), "utf8").catch(() => null);
     if (!index) return c.text("web app is not built: run `pnpm --filter @cordpilot/web build`", 503);
     // Link previews need absolute URLs, and the public address is only known when the server starts.
-    return c.body(index.replaceAll("%PUBLIC_URL%", publicUrl), 200, { "content-type": TYPES[".html"]!, "cache-control": "no-cache" });
+    return c.body(index.replaceAll("%PUBLIC_URL%", publicUrl), 200, {
+      "content-type": TYPES[".html"]!,
+      "cache-control": "no-cache",
+    });
   };
 }
