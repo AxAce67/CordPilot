@@ -76,7 +76,7 @@ function Header() {
   );
   return (
     <header className="site-header">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-10 px-5 sm:px-8">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:px-8 lg:gap-10">
         <Logo />
         <nav className="site-nav">
           {links.map((l) => (
@@ -91,7 +91,9 @@ function Header() {
             <BrandMark name="github" className="size-4" />
           </a>
           <LanguageSelect compact />
-          <ThemeSwitch />
+          <span className="max-sm:hidden">
+            <ThemeSwitch />
+          </span>
           <span className="mx-1.5 h-5 w-px bg-border max-sm:hidden" />
           {me ? (
             <Link to="/dashboard" className={buttonClass("secondary", "sm")}>
@@ -123,7 +125,12 @@ function Header() {
           ))}
           <NavLink to="/docs">{t("Docs")}</NavLink>
           <a href={GITHUB}>GitHub</a>
-          {invite && <div className="pt-3 md:hidden">{invite}</div>}
+          <div className="flex items-center justify-between pt-3 md:hidden">
+            {invite}
+            <span className="sm:hidden">
+              <ThemeSwitch />
+            </span>
+          </div>
         </nav>
       )}
     </header>

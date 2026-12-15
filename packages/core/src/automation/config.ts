@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { currentLang, t } from "../i18n";
 import { describeChanges } from "../plan/describe";
 import { Routes, PermissionFlagsBits as P } from "discord-api-types/v10";
 import { executions } from "@cordpilot/db";
@@ -12,7 +12,23 @@ import { has } from "../permissions";
 import type { Snapshot } from "../snapshot";
 import type { Plan } from "../plan";
 import { stableStringify } from "../util";
-import { actionsFor, initial, automationChange, automation, type Automation } from "./schema";
+import { actionsFor, automationChange, automation, type Automation } from "./schema";
+export const initial = (): Automation => ({
+  schedule: "off",
+  keep: 7,
+  rules: [],
+  commands: [],
+  lobbies: [],
+  profile: {
+    language: currentLang(),
+    color: "#555555",
+    denied: t("You don't have permission."),
+    waiting: t("Please wait a moment and try again."),
+  },
+  workflowsOn: false,
+  commandsOn: false,
+  voiceOn: false,
+});
 export async function readAutomation(ctx: Ctx, guild: string) {
   const value = await getModuleConfig(ctx, guild, "automation");
   return value ? automation.strip().parse(value) : initial();

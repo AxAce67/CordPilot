@@ -329,7 +329,8 @@ const messages: Messages = {
   "Connected AI apps": "Apps de IA conectadas",
   "Apps you allowed to use CordPilot. What the AI may do is set per server under Server settings.":
     "Apps a las que has permitido usar CordPilot. Lo que puede hacer la IA se define por servidor en «Ajustes del servidor».",
-  "Saved in this browser": "Se guarda en este navegador",
+  "The language also applies to the AI's results and approval DMs. The theme is saved in this browser":
+    "El idioma también se usa en los resultados que recibe la IA y en los MD de aprobación. El tema se guarda en este navegador",
   Language: "Idioma",
   Theme: "Tema",
   Light: "Claro",

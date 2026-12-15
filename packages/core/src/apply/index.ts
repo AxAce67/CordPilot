@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import type { REST } from "@discordjs/rest";
 import type { Plan, Step } from "../plan";
-import { safeFailure } from "../util";
+import { safeFailure } from "../failure";
 import { actionSteps } from "./actions";
 import {
   createApplier,

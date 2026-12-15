@@ -324,7 +324,8 @@ const messages: Messages = {
   "Connected AI apps": "연결된 AI 앱",
   "Apps you allowed to use CordPilot. What the AI may do is set per server under Server settings.":
     'CordPilot 사용을 허용한 앱입니다. AI가 할 수 있는 일은 서버마다 "서버 설정"에서 정합니다.',
-  "Saved in this browser": "이 브라우저에 저장됩니다",
+  "The language also applies to the AI's results and approval DMs. The theme is saved in this browser":
+    "언어는 AI가 받는 결과와 승인 DM에도 쓰입니다. 테마는 이 브라우저에 저장됩니다",
   Language: "언어",
   Theme: "테마",
   Light: "라이트",

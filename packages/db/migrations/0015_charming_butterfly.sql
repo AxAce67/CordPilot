@@ -25,8 +25,9 @@ DO $$ BEGIN
 END $$;
 --> statement-breakpoint
 -- Previews are stored as text. Rewrite the old Japanese markers to the ones the dashboard reads now.
-UPDATE "operations" SET "preview" = replace(replace(regexp_replace(regexp_replace(regexp_replace("preview",
-  '^サーバー: ', '# ', 'n'),
-  '^((危険な|その他 )?変更 \d+件.*?|その他 \d+件.*?):?$', '# \1', 'gn'),
+UPDATE "operations" SET "preview" = replace(replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace("preview",
+  '^サーバー: ', '# '),
+  '^((危険な)?変更 \d+件.*|その他 \d+件.*)$', '# \1', 'gn'),
+  '^(# .*):$', '\1', 'gn'),
   '^([+-] 権限 )', '      \1', 'gn'),
   '[エラー] ', '[x] '), '[注意] ', '[!] ') WHERE "preview" LIKE 'サーバー: %';

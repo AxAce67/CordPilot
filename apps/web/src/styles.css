@@ -293,12 +293,12 @@ button:enabled {
     padding-inline: 32px;
   }
 }
-.site-menu a {
+.site-menu > a {
   padding: 10px 0;
   color: var(--muted);
 }
-.site-menu a.active,
-.site-menu a:hover {
+.site-menu > a.active,
+.site-menu > a:hover {
   color: var(--text);
 }
 @media (max-width: 1023.98px) {

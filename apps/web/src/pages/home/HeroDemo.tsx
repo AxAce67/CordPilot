@@ -47,7 +47,9 @@ function Call({ call, approved, delay }: { call: ToolCall; approved: string; del
       style={{ animationDelay: `${delay}s` }}
     >
       <div className="flex items-center gap-2 text-[11px]">
-        <span className="rounded border border-border bg-surface px-1.5 py-px font-mono font-medium">{call.tool}</span>
+        <span className="rounded border border-border bg-surface shrink-0 px-1.5 py-px font-mono font-medium">
+          {call.tool}
+        </span>
         <span className="min-w-0 truncate font-mono text-muted">{call.args}</span>
         <span className="ml-auto flex shrink-0 items-center gap-2">
           {call.approved && (
@@ -140,7 +142,7 @@ export function HeroDemo({ chat }: { chat: HomeContent["chat"] }) {
           </button>
         ))}
       </div>
-      <div className="grid">
+      <div className="grid grid-cols-[minmax(0,1fr)]">
         {chat.items.map((it, i) => (
           <Panel key={i === index ? `on${index}` : it.tab} item={it} approved={chat.approved} active={i === index} />
         ))}

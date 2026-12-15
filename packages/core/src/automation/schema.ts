@@ -1,4 +1,4 @@
-import { currentLang, LANGS, t } from "../i18n";
+import { LANGS } from "../i18n/languages";
 import { z } from "zod";
 const id = z.string().regex(/^\d{17,20}$/);
 const text = (n: number) =>
@@ -104,22 +104,6 @@ export const automation = z
   .strict();
 export type Automation = z.infer<typeof automation>;
 export type Rule = Automation["rules"][number];
-export const initial = (): Automation => ({
-  schedule: "off",
-  keep: 7,
-  rules: [],
-  commands: [],
-  lobbies: [],
-  profile: {
-    language: currentLang(),
-    color: "#555555",
-    denied: t("You don't have permission."),
-    waiting: t("Please wait a moment and try again."),
-  },
-  workflowsOn: false,
-  commandsOn: false,
-  voiceOn: false,
-});
 export const automationChange = z.object({ config: automation, previous: automation });
 export function matchesAge(hours: number, age: number) {
   return hours === 0 || age < hours * 3600000;

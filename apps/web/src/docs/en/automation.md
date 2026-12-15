@@ -41,4 +41,4 @@ When the owner leaves, someone still in the room takes over.
 
 ## Bot appearance {#profile}
 
-Change the bot's nickname and avatar in this server, the embed color, the language, and the replies shown when someone lacks permission or is on cooldown.
+Change the bot's nickname and avatar in this server, the embed color, the language, and the replies shown when someone lacks permission or is on cooldown. There are 8 languages, used for messages everyone sees; replies only one person sees follow that person's Discord language.

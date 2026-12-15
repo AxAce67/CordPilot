@@ -28,4 +28,4 @@ See applied changes and their results. Reverting drafts a plan that undoes only 
 ## Server settings and account settings {#settings}
 
 - **Server settings** apply to this server only. Choose the AI's permissions ([approval mode](/docs/approval-modes)) here
-- **[Account settings](/dashboard/account)** apply to all servers: your Discord account, connected AI apps, language and theme
+- **[Account settings](/dashboard/account)** apply to all servers: your Discord account, connected AI apps, language and theme. The language is also used for the results the AI receives and for approval DMs

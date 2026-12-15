@@ -323,7 +323,8 @@ const ja = {
   "Connected AI apps": "接続中のAIアプリ",
   "Apps you allowed to use CordPilot. What the AI may do is set per server under Server settings.":
     "CordPilotへの接続を許可したアプリです。AIに任せる範囲は、サーバーごとの「サーバー設定」で決めます。",
-  "Saved in this browser": "このブラウザに保存されます",
+  "The language also applies to the AI's results and approval DMs. The theme is saved in this browser":
+    "言語はAIが受け取る結果と承認のDMにも使います。テーマはこのブラウザに保存されます",
   Language: "言語",
   Theme: "テーマ",
   Light: "ライト",

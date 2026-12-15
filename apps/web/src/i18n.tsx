@@ -14,7 +14,13 @@ export function translated<M>(files: Record<string, () => Promise<{ default: M }
   const loads: Partial<Record<Lang, Promise<M>>> = {};
   return (lang: Lang) => {
     const path = Object.keys(files).find((p) => p.split(/[/.]/).includes(lang))!;
-    return (loads[lang] ??= files[path]!().then((m) => m.default));
+    return (loads[lang] ??= files[path]!().then(
+      (m) => m.default,
+      (error) => {
+        delete loads[lang];
+        throw error;
+      },
+    ));
   };
 }
 const load = translated(import.meta.glob<{ default: Messages }>("./locales/*.ts"));
@@ -59,14 +65,16 @@ export function I18nProvider({ initial, children }: { initial: Lang; children: R
   const save = (lang: Lang) => void api.saveLang(lang).catch(() => {});
   const setLang = (lang: Lang) => {
     chosen.current = true;
-    void show(lang);
-    save(lang);
+    show(lang).then(
+      () => save(lang),
+      () => {},
+    );
   };
   // The bot and the AI connection answer in the saved language, so the dashboard follows it too.
   const adopt = (saved: Lang | null) => {
     if (chosen.current) return;
     if (!saved) save(t.lang);
-    else if (saved !== t.lang) void show(saved);
+    else if (saved !== t.lang) show(saved).catch(() => {});
   };
   return <I18n.Provider value={{ t, setLang, adopt }}>{children}</I18n.Provider>;
 }

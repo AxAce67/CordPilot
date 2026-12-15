@@ -23,7 +23,8 @@ import { assign } from "../modules/assignment";
 import { settleReview } from "../modules/admissions";
 import { saveModuleConfig } from "../modules/store";
 import { hasErrors, type Plan } from "../plan";
-import { redactSecrets, safeFailure, stableStringify } from "../util";
+import { safeFailure } from "../failure";
+import { redactSecrets, stableStringify } from "../util";
 import { failStaleApplies, ownedOperation, type Operation, type OperationRef } from "./history";
 import { planners } from "./planning";
 

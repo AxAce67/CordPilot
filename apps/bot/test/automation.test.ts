@@ -2,7 +2,7 @@ import { it, expect, vi } from "vitest";
 import { weekSlot } from "../src/automation/workflows";
 import { cooling, payload } from "../src/automation/run";
 import { roomInteraction } from "../src/automation/voice";
-import { initial } from "../../../packages/core/src/automation/schema";
+import { initial } from "../../../packages/core/src/automation/config";
 import type { Ctx } from "@cordpilot/core";
 import type { Interaction } from "discord.js";
 

@@ -1,4 +1,3 @@
-import { t } from "./i18n";
 export function stableStringify(value: unknown): string {
   return JSON.stringify(value, (_key, v) =>
     v && typeof v === "object" && !Array.isArray(v)
@@ -12,11 +11,6 @@ export function redactSecrets(text: string) {
     .replace(/(?:https?:\/\/[^\s/"<>]+)?\/(?:api\/(?:v\d+\/)?)?webhooks\/\d+\/[^\s"<>]+/gi, "[redacted]")
     .replace(/\b(?:Bearer|Bot)\s+[\w.+~\/-]{16,}=*/gi, "[redacted]")
     .replace(/([?&](?:access_token|refresh_token|token|client_secret|code)=)[^&\s"]+/gi, "$1[redacted]");
-}
-
-export function safeFailure(error: unknown) {
-  const code = error && typeof error === "object" && "code" in error ? error.code : null;
-  return typeof code === "number" ? `Discord API error (${code})` : t("Something went wrong");
 }
 
 type Cached<V> = { at: number; value: Promise<V>; ready: boolean; refreshing: boolean };

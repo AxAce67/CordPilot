@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { automation, initial as defaults, reviewJoin, type Automation } from "../src/automation/schema";
+import { initial as defaults } from "../src/automation/config";
+import { automation, reviewJoin, type Automation } from "../src/automation/schema";
 
 const initial = defaults();
 import { automationPlan } from "../src/automation/config";

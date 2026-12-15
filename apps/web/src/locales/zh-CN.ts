@@ -322,7 +322,8 @@ const messages: Messages = {
   "Connected AI apps": "已连接的 AI 应用",
   "Apps you allowed to use CordPilot. What the AI may do is set per server under Server settings.":
     "你已允许使用 CordPilot 的应用。AI 可以做什么，在各服务器的“服务器设置”中决定。",
-  "Saved in this browser": "保存在此浏览器中",
+  "The language also applies to the AI's results and approval DMs. The theme is saved in this browser":
+    "语言也会用于 AI 收到的结果和批准私信。主题保存在此浏览器中",
   Language: "语言",
   Theme: "主题",
   Light: "浅色",

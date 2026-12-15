@@ -164,7 +164,10 @@ export function Account() {
       >
         <Apps t={t} date={date} />
       </Section>
-      <Section title={t("Appearance")} lead={t("Saved in this browser")}>
+      <Section
+        title={t("Appearance")}
+        lead={t("The language also applies to the AI's results and approval DMs. The theme is saved in this browser")}
+      >
         <Row label={t("Language")}>
           <LanguageSelect />
         </Row>
