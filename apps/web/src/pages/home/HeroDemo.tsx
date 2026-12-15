@@ -61,6 +61,30 @@ function Call({ call, approved, delay }: { call: ToolCall; approved: string; del
   );
 }
 
+// Every panel stays in the same grid cell so the card keeps the height of the tallest one.
+function Panel({ item, approved, active }: { item: HomeContent["chat"]["items"][number]; approved: string; active: boolean }) {
+  return (
+    <div
+      className={"flex flex-col gap-3 p-4 [grid-area:1/1] sm:p-5" + (active ? "" : " invisible")}
+      aria-hidden={!active}
+      aria-live={active ? "polite" : undefined}
+    >
+      <p className="rise ml-auto max-w-[85%] rounded-xl rounded-br-sm bg-text px-3.5 py-2.5 text-[13.5px] leading-relaxed text-bg">{item.ask}</p>
+      <div className="space-y-1.5">
+        {item.calls.map((call, i) => (
+          <Call key={call.tool + i} call={call} approved={approved} delay={(i + 1) * STEP} />
+        ))}
+      </div>
+      <div className="rise mt-auto grid justify-items-start gap-2" style={{ animationDelay: `${(item.calls.length + 1) * STEP}s` }}>
+        <p className="max-w-[90%] rounded-xl rounded-bl-sm bg-surface-2 px-3.5 py-2.5 text-[13.5px] leading-relaxed">{item.answer}</p>
+      </div>
+      <div className="rise" style={{ animationDelay: `${(item.calls.length + 2) * STEP}s` }}>
+        <PreviewCard preview={item.preview} />
+      </div>
+    </div>
+  );
+}
+
 export function HeroDemo({ chat }: { chat: HomeContent["chat"] }) {
   const [index, setIndex] = useState(0);
   const [auto, setAuto] = useState(true);
@@ -99,19 +123,10 @@ export function HeroDemo({ chat }: { chat: HomeContent["chat"] }) {
           </button>
         ))}
       </div>
-      <div key={index} className="flex min-h-[500px] flex-col gap-3 p-4 sm:p-5" aria-live="polite">
-        <p className="rise ml-auto max-w-[85%] rounded-xl rounded-br-sm bg-text px-3.5 py-2.5 text-[13.5px] leading-relaxed text-bg">{item.ask}</p>
-        <div className="space-y-1.5">
-          {item.calls.map((call, i) => (
-            <Call key={call.tool + i} call={call} approved={chat.approved} delay={(i + 1) * STEP} />
-          ))}
-        </div>
-        <div className="rise mt-auto grid justify-items-start gap-2" style={{ animationDelay: `${(item.calls.length + 1) * STEP}s` }}>
-          <p className="max-w-[90%] rounded-xl rounded-bl-sm bg-surface-2 px-3.5 py-2.5 text-[13.5px] leading-relaxed">{item.answer}</p>
-        </div>
-        <div className="rise" style={{ animationDelay: `${(item.calls.length + 2) * STEP}s` }}>
-          <PreviewCard preview={item.preview} />
-        </div>
+      <div className="grid">
+        {chat.items.map((it, i) => (
+          <Panel key={i === index ? `on${index}` : it.tab} item={it} approved={chat.approved} active={i === index} />
+        ))}
       </div>
     </div>
   );
