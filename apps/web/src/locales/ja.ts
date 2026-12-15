@@ -68,6 +68,7 @@ export const ja = {
   "docs.c.claude": "設定 → コネクタ → カスタムコネクタを追加 で、URLを貼り付けます。Web版とデスクトップ版で同じです。",
   "docs.c.chatgpt": "設定 → アプリとコネクタ → 作成（開発者モード）で、URLを貼り付けます。",
   "docs.c.orFile": "または、設定ファイルに書きます。",
+  "docs.c.otherLabel": "その他",
   "docs.c.other": "リモートMCP（Streamable HTTP）とOAuthに対応したクライアントなら、設定ファイルに次のように書きます。",
   "legal.updated": "最終更新日：{date}",
   "footer.tagline": "AIでDiscordサーバーを構築・運用する",

@@ -35,22 +35,18 @@ export interface HomeContent {
     label: string;
     title: string;
     lead: string;
-    steps: [string, string, string];
-    stepBodies: [string, string, string];
-    clients: { name: string; note?: string; code: (url: string) => string }[];
-    copy: string;
-    copied: string;
-    prompts: string[];
+    steps: [string, string, string][];
+    checks: string[];
+    modes: [string, string][];
+    prompts: [string, string[]][];
+    more: string;
+    guide: string;
   };
   safety: { label: string; title: string; items: { title: string; body: string }[]; dm: { time: string; title: string; description: string; fields: EmbedField[] } };
   compare: { title: string; lead: string; columns: [string, string]; rows: [string, string, string][] };
   faq: { label: string; title: string; items: { q: string; a: string }[] };
   final: { title: string; body: string };
 }
-
-const claudeCode = (url: string) => `claude mcp add --transport http cordpilot ${url}`;
-const codex = (url: string) => `codex mcp add cordpilot --url ${url}`;
-const json = (url: string) => JSON.stringify({ mcpServers: { cordpilot: { type: "http", url } } }, null, 2);
 
 const ja: HomeContent = {
   hero: {
@@ -208,21 +204,28 @@ const ja: HomeContent = {
     label: "はじめ方",
     title: "数分で使い始められます",
     lead: "Discordでログインするだけです。Botのトークンや、AIのAPIキーを用意する必要はありません。",
-    steps: ["Discordに追加する", "AIにつなぐ", "話しかける"],
-    stepBodies: [
-      "管理したいサーバーにCordPilotを追加します。",
-      "使っているAIに、CordPilotを登録します。初回はブラウザでログインと許可を求められます。",
-      "まずは、サーバーのことを聞いてみてください。",
+    steps: [
+      ["Botを追加する", "管理したいサーバーにCordPilotを追加します。あなたがそのサーバーで「サーバー管理」権限を持っている必要があります。", "/docs/permissions"],
+      ["AIにつなぐ", "使っているAIに、CordPilotのURLを登録します。初回はブラウザが開き、Discordでのログインと、AIへのアクセスの許可を求められます。", "/docs/clients"],
+      ["承認の方法を選ぶ", "AIからの変更を、どこまで確認してから反映するかを選びます。最初は「毎回確認」で、変更のたびにDMで承認します。", "/docs/approval-modes"],
+      ["話しかける", "まずはサーバーのことを聞いてみてください。慣れたら、変更を頼みます。変更はプレビューを確かめてから反映されます。", "/docs/tools"],
     ],
-    clients: [
-      { name: "Claude Code", code: claudeCode },
-      { name: "Codex", code: codex },
-      { name: "Claudeアプリ", note: "設定 → コネクタ → カスタムコネクタを追加 で、次のURLを入力します。", code: (url) => url },
-      { name: "その他", note: "リモートMCPに対応したクライアントの設定ファイルに追加します。", code: json },
+    checks: [
+      "追加したら「サーバー設定 → ロール」で、CordPilotのロールを管理したいロールより上に移動します",
+      "承認のDMを受け取れるよう、そのサーバーのメンバーからのDMを許可しておきます",
     ],
-    copy: "コピー",
-    copied: "コピーしました",
-    prompts: ["このサーバーの構成を要約して", "#雑談 を見られる人を教えて", "新しく入った人向けの案内チャンネルを作って"],
+    modes: [
+      ["読み取りのみ", "調べて変更案を作るだけ。反映はしない"],
+      ["毎回確認", "すべての変更をDMで承認してから反映"],
+      ["おまかせ", "削除・BAN・権限の変更など、影響の大きい変更だけ承認"],
+      ["フルアクセス", "承認なしで反映"],
+    ],
+    prompts: [
+      ["調べる", ["このサーバーの構成を要約して", "#雑談 を見られる人を教えて", "最近入った人を一覧にして"]],
+      ["変える", ["新しく入った人向けの案内チャンネルを作って", "スパム対策を入れて。連投は削除して5分タイムアウト", "問い合わせ用のチケットを作って"]],
+    ],
+    more: "詳しく",
+    guide: "はじめ方のガイドを読む",
   },
   safety: {
     label: "安全性",
@@ -428,21 +431,28 @@ const en: HomeContent = {
     label: "Get started",
     title: "Up and running in minutes",
     lead: "You only sign in with Discord. No bot token, no AI API key.",
-    steps: ["Add to Discord", "Connect your AI", "Just ask"],
-    stepBodies: [
-      "Add CordPilot to the server you want to manage.",
-      "Register CordPilot in your AI client. The first time, your browser asks you to sign in and allow access.",
-      "Start by asking about your server.",
+    steps: [
+      ["Add the bot", "Add CordPilot to the server you want to manage. You need the Manage Server permission there.", "/docs/permissions"],
+      ["Connect your AI", "Register CordPilot's URL in your AI client. The first time, a browser opens to sign in with Discord and allow access.", "/docs/clients"],
+      ["Choose how to approve", "Decide how much you check before AI changes apply. You start with Ask every time and approve each change by DM.", "/docs/approval-modes"],
+      ["Just ask", "Start by asking about your server, then ask for changes. Every change shows a preview before it applies.", "/docs/tools"],
     ],
-    clients: [
-      { name: "Claude Code", code: claudeCode },
-      { name: "Codex", code: codex },
-      { name: "Claude app", note: "Settings → Connectors → Add custom connector, then enter this URL.", code: (url) => url },
-      { name: "Other", note: "Add it to the config of any client that supports remote MCP.", code: json },
+    checks: [
+      "After adding it, move CordPilot's role above the roles it should manage in Server Settings → Roles",
+      "Allow DMs from members of that server so approval messages reach you",
     ],
-    copy: "Copy",
-    copied: "Copied",
-    prompts: ["Summarize how this server is set up", "Who can see #general?", "Add a welcome channel for new members"],
+    modes: [
+      ["Read only", "Inspect and draft changes, never apply"],
+      ["Ask every time", "Approve every change by DM before it applies"],
+      ["Auto", "Approve only high-impact changes such as deletions, bans and permission changes"],
+      ["Full access", "Apply without approval"],
+    ],
+    prompts: [
+      ["Inspect", ["Summarize how this server is set up", "Who can see #general?", "List members who joined recently"]],
+      ["Change", ["Add a welcome channel for new members", "Turn on spam protection: delete floods and time out for 5 minutes", "Set up a support ticket desk"]],
+    ],
+    more: "Learn more",
+    guide: "Read the getting started guide",
   },
   safety: {
     label: "Safety",

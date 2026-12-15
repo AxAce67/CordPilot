@@ -70,6 +70,7 @@ export const en: Messages = {
   "docs.c.claude": "Settings → Connectors → Add custom connector, then paste the URL. Same on the web and desktop apps.",
   "docs.c.chatgpt": "Settings → Apps & Connectors → Create (developer mode), then paste the URL.",
   "docs.c.orFile": "Or add it to the config file.",
+  "docs.c.otherLabel": "Other",
   "docs.c.other": "Any client that supports remote MCP (Streamable HTTP) with OAuth can use a config like this.",
   "legal.updated": "Last updated: {date}",
   "footer.tagline": "Build and run Discord servers with AI",

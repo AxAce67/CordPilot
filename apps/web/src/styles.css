@@ -370,3 +370,11 @@ body:has(.confirm[open]) {overflow:hidden}
   .lp-compare tbody tr + tr > td { border-top: 0; }
   .lp-compare td::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
 }
+.setup-checks { display: grid; gap: 8px; font-size: 13.5px; line-height: 1.7; color: var(--muted); }
+.setup-checks li { position: relative; padding-left: 20px; }
+.setup-checks li::before { content: ""; position: absolute; left: 4px; top: .7em; width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); }
+.setup-modes { display: grid; gap: 8px; }
+@media (min-width: 640px) { .setup-modes { grid-template-columns: 1fr 1fr; } }
+.setup-modes li { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); font-size: 13px; line-height: 1.6; color: var(--muted); }
+.setup-modes strong { font-size: 14px; color: var(--text); }
+.setup-modes li[data-recommended] { border-color: var(--text); }
