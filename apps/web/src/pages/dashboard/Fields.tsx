@@ -75,3 +75,20 @@ export function Channel({
     </select>
   );
 }
+
+export function Checklist({ items, selected, change }: { items: { id: string; name: string }[]; selected: string[]; change: (v: string[]) => void }) {
+  return (
+    <div className="checklist">
+      {items.map((c) => (
+        <label key={c.id} className="check">
+          <input
+            type="checkbox"
+            checked={selected.includes(c.id)}
+            onChange={(e) => change(e.target.checked ? [...selected, c.id] : selected.filter((x) => x !== c.id))}
+          />
+          {c.name}
+        </label>
+      ))}
+    </div>
+  );
+}

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { options, policy, type Rule, type Policy } from "../../../../../packages/core/src/security/schema";
 import { type SecurityData } from "../../api";
 import { Button } from "../../components/ui";
-import { Group, SaveBar, type Props } from "./Fields";
+import { Group, SaveBar, type Props, Checklist } from "./Fields";
 
 export const ruleNames: Record<Rule, [string, string]> = {
   honeypot: ["ハニーポット", "Honeypot"],
@@ -202,7 +202,7 @@ function Settings(props: Editor) {
       {(["roles", "channels"] as const).map((k) => (
         <div key={k}>
           <h3 className="mb-2 font-medium">{k === "roles" ? (ja ? "ロール" : "Roles") : ja ? "チャンネル" : "Channels"}</h3>
-          <Checks
+          <Checklist
             items={k === "roles" ? data.roles.flatMap((r) => (r.id && r.id !== props.id ? [{ id: r.id, name: r.name }] : [])) : channels}
             selected={v[k]}
             change={(ids) => patch({ [k]: ids })}
@@ -210,22 +210,6 @@ function Settings(props: Editor) {
         </div>
       ))}
       </Group>
-    </div>
-  );
-}
-function Checks({ items, selected, change }: { items: { id: string; name: string }[]; selected: string[]; change: (v: string[]) => void }) {
-  return (
-    <div className="checklist">
-      {items.map((c) => (
-        <label key={c.id} className="check">
-          <input
-            type="checkbox"
-            checked={selected.includes(c.id)}
-            onChange={(e) => change(e.target.checked ? [...selected, c.id] : selected.filter((x) => x !== c.id))}
-          />
-          {c.name}
-        </label>
-      ))}
     </div>
   );
 }
@@ -254,7 +238,7 @@ function Lock({ channels, locked, ja, plan }: Pick<Editor, "channels" | "ja" | "
           </button>
         ))}
       </div>
-      <Checks items={targets} selected={selected} change={set} />
+      <Checklist items={targets} selected={selected} change={set} />
       <Button
         disabled={!selected.length}
         onClick={() => plan({ action: unlock ? "unlock" : "lock", channels: selected }, "security")}

@@ -8,7 +8,7 @@ import { actions, buttonDefault, buttonStyles, renderText, surfaces, type Button
 import { guildApi, ApiError, type TicketSettings } from "../api";
 import { BotMessage, Buttons, D, DButton, Embed } from "../components/discord";
 import { Button } from "../components/ui";
-import { Group } from "./dashboard/Fields";
+import { Checklist, Group } from "./dashboard/Fields";
 import { useI18n } from "../i18n";
 
 const titles = {
@@ -187,9 +187,31 @@ function PanelFields({data,config,save,panel,updatePanel,editType,panelTypes}:{
     </fieldset>
   </Group>
   {panelTypes.map(type => <Group key={type.key} title={<>{type.label} <span className="font-normal text-muted">· {type.key}</span></>} description={ja ? "質問と担当は、この種類を使うすべての受付で共通です。" : "Questions and staff are shared by every panel using this type."}>
-    {type.mode !== "thread" && <label>{ja ? "作成先カテゴリ" : "Category"}<input required value={type.category??""} onChange={e=>editType(type.key,{category:e.target.value})}/></label>}
-    {type.mode==="thread"&&<label>{ja?"親チャンネル":"Parent channel"}<input required value={type.parentChannel??""} onChange={e=>editType(type.key,{parentChannel:e.target.value})}/></label>}
-    <label>{ja ? "担当ロール" : "Staff roles"}<small className="text-muted">{ja ? "カンマ区切りで複数指定できます。" : "Separate with commas."}</small><input required value={type.staffRoles.join(",")} onChange={e=>editType(type.key,{staffRoles:e.target.value.split(",").map(r=>r.trim())})}/></label>
+    <label>{ja ? "表示名" : "Label"}<input required maxLength={80} value={type.label} onChange={e=>editType(type.key,{label:e.target.value})}/></label>
+    <label>{ja ? "問い合わせの場所" : "Where tickets open"}
+      <select value={type.mode ?? "channel"} onChange={e=>editType(type.key,{mode:e.target.value as TicketType["mode"]})}>
+        <option value="channel">{ja ? "カテゴリに専用チャンネルを作る" : "New channel in a category"}</option>
+        <option value="thread">{ja ? "チャンネル内に非公開スレッドを作る" : "Private thread in a channel"}</option>
+      </select>
+    </label>
+    {type.mode === "thread"
+      ? <label>{ja ? "スレッドを作るチャンネル" : "Parent channel"}
+          {data ? <ChannelPicker data={data} ja={ja} value={type.parentChannel ?? ""} change={parentChannel=>editType(type.key,{parentChannel})}/>
+            : <input required value={type.parentChannel??""} onChange={e=>editType(type.key,{parentChannel:e.target.value})}/>}
+        </label>
+      : <label>{ja ? "作成先カテゴリ" : "Category"}
+          {data ? <select required value={data.categories.some(c=>c.id===type.category) ? type.category : ""} onChange={e=>editType(type.key,{category:e.target.value})}>
+              <option value="" disabled>{ja ? "カテゴリを選択" : "Select a category"}</option>
+              {data.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            : <input required value={type.category??""} onChange={e=>editType(type.key,{category:e.target.value})}/>}
+        </label>}
+    <div className="grid w-full gap-2">
+      <span className="font-medium">{ja ? "担当ロール" : "Staff roles"}</span>
+      <small className="text-muted">{ja ? "選んだロールのメンバーがチケットを見て対応できます。" : "Members with these roles can see and handle tickets."}</small>
+      {data ? <Checklist items={data.roles.filter(r=>r.name!=="@everyone").map(r=>({id:r.id!,name:r.name}))} selected={type.staffRoles.filter(Boolean)} change={staffRoles=>editType(type.key,{staffRoles})}/>
+        : <input required value={type.staffRoles.join(",")} onChange={e=>editType(type.key,{staffRoles:e.target.value.split(",").map(r=>r.trim())})}/>}
+    </div>
     <label>{ja ? "最初の案内文" : "Welcome message"}<textarea maxLength={1000} value={type.welcomeMessage ?? ""} onChange={e=>editType(type.key,{welcomeMessage:e.target.value || undefined})}/></label>
     <Questions type={type} save={patch=>editType(type.key,patch)}/>
   </Group>)}
