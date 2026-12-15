@@ -1,12 +1,12 @@
 import { approvalSettings, operations, type ApprovalMode } from "@cordpilot/db";
 import { Routes, type APIChannel, type APIMessage } from "discord-api-types/v10";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { DANGEROUS_PERMISSIONS } from "./permissions";
 import type { Plan, Step } from "./plan";
 import type { Snapshot } from "./snapshot";
-import type { Actor, Ctx } from "./service";
+import type { Actor, Ctx } from "./access";
 
-export const APPROVAL_TTL_MS = 10 * 60_000;
+const APPROVAL_TTL_MS = 10 * 60_000;
 const STRICTNESS: Record<ApprovalMode, number> = { off: 0, auto: 1, always: 2 };
 
 export const isLooser = (next: ApprovalMode, current: ApprovalMode) => STRICTNESS[next] < STRICTNESS[current];
@@ -17,7 +17,7 @@ export function approverOf(actor: Actor): string | null {
   return actor.userId ?? process.env.APPROVER_USER_ID ?? null;
 }
 
-export async function getApprovalMode(ctx: Ctx, actor: Actor, guildId: string): Promise<ApprovalMode> {
+export async function readApprovalMode(ctx: Ctx, actor: Actor, guildId: string): Promise<ApprovalMode> {
   const row = await ctx.db.query.approvalSettings.findFirst({
     where: and(eq(approvalSettings.guildId, guildId), eq(approvalSettings.userId, settingsUser(actor))),
   });
@@ -35,6 +35,14 @@ const dangerousBits = (bits: unknown) => typeof bits === "string" && (BigInt(bit
 
 export function isDangerous(step: Step, snap: Snapshot): boolean {
   switch (step.op) {
+    case "trap_notice":
+    case "lockdown":
+    case "publish":
+      return true;
+    case "staff_case":
+      return true;
+    case "set_module_config":
+      return ["community", "security", "staff", "automation"].includes(step.module);
     case "create_role":
       return dangerousBits(step.body.permissions);
     case "update_role":
@@ -99,8 +107,15 @@ export async function sendApprovalRequest(ctx: Ctx, opts: { operationId: string;
 }
 
 export async function markAwaiting(ctx: Ctx, operationId: string, approval: Awaited<ReturnType<typeof sendApprovalRequest>>) {
-  await ctx.db
+  const rows = await ctx.db
     .update(operations)
     .set({ status: "awaiting_approval", approval, updatedAt: new Date() })
-    .where(and(eq(operations.id, operationId), eq(operations.status, "planned")));
+    .where(and(eq(operations.id, operationId), eq(operations.status, "planned")))
+    .returning({ id: operations.id });
+  return rows.length > 0;
+}
+
+export async function lockGuild(ctx: Ctx, guildId: string) {
+  const [row] = await ctx.db.execute(sql`select pg_try_advisory_xact_lock(hashtext(${guildId}),20) as locked`);
+  return row?.locked === true;
 }

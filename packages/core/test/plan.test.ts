@@ -614,3 +614,23 @@ describe("buildPlan", () => {
     expect(out).toContain("- #text削除「general」");
   });
 });
+
+describe("dashboard structure preview", () => {
+  it("shows the old and new names without changing the channel parent", () => {
+    const state = snap();
+    const change = plan({ categories: [{ id: INFO, name: "Info", channels: [{ id: RULES, name: "policy" }] }] }, state);
+    expect(change.steps).toHaveLength(1);
+    expect(change.steps[0]).not.toHaveProperty("parent");
+    expect(formatPlan(change, state)).toContain("rules → policy");
+  });
+
+  it("shows only permissions added and removed from an existing role", () => {
+    const state = snap();
+    state.roles.find(r=>r.id===MEMBER)!.permissions=toBits(["SendMessages","ViewChannel"]).toString();
+    const change = plan({roles:[{id:MEMBER,name:"Member",permissions:["ViewChannel","ReadMessageHistory"]}]},state);
+    const display=formatPlan(change,state);
+    expect(display).toContain("+ 権限 ReadMessageHistory");
+    expect(display).toContain("- 権限 SendMessages");
+    expect(display).not.toContain("ViewChannel");
+  });
+});

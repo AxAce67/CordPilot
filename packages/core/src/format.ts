@@ -1,3 +1,4 @@
+import { MODULE_LABELS } from "./plan/describe";
 import { ChannelType } from "discord-api-types/v10";
 import { CHANNEL_ATTRS, currentValue } from "./channel-attrs";
 import { GUILD_ATTRS, guildValue, SYSTEM_MESSAGE_BITS } from "./guild-attrs";
@@ -6,7 +7,7 @@ import type { ApiBody, ChannelRef, OverwritePlan, ParentRef, Plan, RoleRef, Step
 import { isDangerous } from "./approval";
 import { changedWindow } from "./plan/order";
 import { currentOverwrites, overwritesEqual } from "./plan/overwrites";
-import { CHANNEL_TYPE_TO_KIND, compareRoles, type SnapChannel, type SnapOverwrite, type Snapshot } from "./snapshot";
+import { CHANNEL_TYPE_TO_KIND, compareRoles, type AccessSnapshot, type SnapChannel, type SnapOverwrite, type Snapshot } from "./snapshot";
 import type { ChannelSpec, GuildSpec, OverwriteSpec, ServerSpecInput } from "./spec";
 import { PRESETS, TRIGGER_TYPES } from "./plan/automod";
 import type { APIAutoModerationRule, APIAutoModerationRuleTriggerMetadata } from "discord-api-types/v10";
@@ -44,26 +45,35 @@ export function formatPlan(plan: Plan, snap: Snapshot, opts: { compact?: boolean
 
   const because = (reason?: string) => (reason ? [`      理由: ${reason}`] : []);
 
-  const roleBodyLines = (body: ApiBody) => {
+  const roleBodyLines = (body: ApiBody,old?:Snapshot["roles"][number]) => {
     const out: string[] = [];
-    if (body.name !== undefined) out.push(`      名前: ${body.name}`);
-    if (body.color !== undefined) out.push(`      色: ${hex(body.color as number)}`);
+    if (body.name !== undefined) out.push(`      名前: ${old?old.name+" → ":""}${body.name}`);
+    if (body.color !== undefined) out.push(`      色: ${old?hex(old.color)+" → ":""}${hex(body.color as number)}`);
     if (body.hoist !== undefined) out.push(`      別表示: ${body.hoist}`);
     if (body.mentionable !== undefined) out.push(`      メンション可: ${body.mentionable}`);
     if (body.unicode_emoji !== undefined) out.push(`      アイコン: ${body.unicode_emoji ?? "なし"}`);
-    if (body.permissions !== undefined) out.push(`      権限: ${perms(body.permissions as string)}`);
+    if(body.permissions!==undefined){
+      if(!old)out.push(`      権限: ${perms(body.permissions as string)}`)
+      else {
+        const before=BigInt(old.permissions),after=BigInt(String(body.permissions))
+        if(after&~before)out.push("+ 権限 "+perms(String(after&~before)))
+        if(before&~after)out.push("- 権限 "+perms(String(before&~after)))
+      }
+    }
     return out;
   };
 
-  const channelBodyLines = (body: ApiBody) => {
+  const channelBodyLines = (body: ApiBody,old?:SnapChannel) => {
     const out: string[] = [];
-    if (body.name !== undefined) out.push(`      名前: ${body.name}`);
+    if (body.name !== undefined) out.push(`      名前: ${old?old.name+" → ":""}${body.name}`);
     if (body.type !== undefined) out.push(`      種類: ${CHANNEL_TYPE_TO_KIND[body.type as number]}`);
     for (const attr of CHANNEL_ATTRS) {
       if (!(attr.api in body)) continue;
       const v = currentValue(attr, { [attr.api]: body[attr.api] });
       const shown = Array.isArray(v) ? v.map((t: { name: string }) => t.name).join(", ") || "なし" : v === null ? "なし" : String(v);
-      out.push(`      ${attr.label}: ${shown}`);
+      const before=old?currentValue(attr,old.raw):undefined
+      const prefix=before===undefined||Array.isArray(before)?"":String(before??"なし")+" → "
+      out.push(`      ${attr.label}: ${prefix}${shown}`);
     }
     return out;
   };
@@ -73,7 +83,7 @@ export function formatPlan(plan: Plan, snap: Snapshot, opts: { compact?: boolean
       case "create_role":
         return [`+ ロール作成「${s.name}」`, ...roleBodyLines({ ...s.body, name: undefined })];
       case "update_role":
-        return [`~ ロール変更「${s.name}」`, ...roleBodyLines(s.body)];
+        return [`~ ロール変更「${s.name}」`, ...roleBodyLines(s.body,snap.roles.find(r=>r.id===s.roleId))];
       case "delete_role":
         return [`- ロール削除「${s.name}」`];
       case "reorder_roles": {
@@ -93,7 +103,7 @@ export function formatPlan(plan: Plan, snap: Snapshot, opts: { compact?: boolean
         return [
           `~ ${kindLabel(s.type)}変更「${s.name}」`,
           ...(s.parent !== undefined ? [`      移動先: ${parentName(s.parent)}`] : []),
-          ...channelBodyLines(s.body),
+          ...channelBodyLines(s.body,snap.channels.find(c=>c.id===s.channelId)),
           ...(s.overwrites ? ["    権限上書き（置き換え）:", ...overwriteLines(s.overwrites)] : []),
         ];
       case "delete_channel":
@@ -258,7 +268,7 @@ export function formatPlan(plan: Plan, snap: Snapshot, opts: { compact?: boolean
         return [
           (s.op === "send_message" ? `+ メッセージ送信 #${s.channel}` : `~ メッセージ編集 ${s.summary}`) +
             ((s.body.allowed_mentions as { parse: string[] }).parse.length ? "（メンション通知あり）" : ""),
-          ...(s.body.content ? [`      ${String(s.body.content).slice(0, 200)}`] : []),
+          ...(s.body.content ? [`      ${String(s.body.content).slice(0, 450)}`] : []),
           ...(embed ? [`      [埋め込み] ${embed.title ?? ""} ${embed.description?.slice(0, 120) ?? ""}`] : []),
         ];
       }
@@ -270,6 +280,16 @@ export function formatPlan(plan: Plan, snap: Snapshot, opts: { compact?: boolean
         return [`- ピン留め解除 ${s.summary}`];
       case "set_approval_mode":
         return [`~ 承認モードの変更: ${s.from} → ${s.mode}`];
+      case "trap_notice":return ["投稿禁止の警告を投稿 #"+(channelNames.get(s.channelId)??s.channelId)]
+      case "lockdown":return [(s.unlock?"ロック解除":"投稿制限 @everyone")+" #"+(channelNames.get(s.channelId)??s.channelId)]
+      case "publish":return ["投稿 #"+(channelNames.get(s.channelId)??s.channelId),...s.summary.split("\n")];
+      case "staff_case":{
+        const e=s.entry
+        if(e.action==="revoke")return ["記録を取り消し "+e.user+" / "+e.caseId+" · "+s.total+"点"]
+        if(e.action==="note")return ["スタッフメモを追加 "+e.user]
+        return ["警告 "+e.user+" +"+e.points+" → "+s.total+"点",e.reason,s.days?s.days+"日間":"無期限",...(s.dm?["本人へDM"]:[]),...(s.review?["BAN審査（自動BANなし）"]:[])]
+      }
+      case "assign_ticket": return [`#${s.number} 担当: ${s.from ?? "未割当"} → ${s.to ?? "未割当"}`];
       case "post_panel":
         return [`+ パネルを投稿「${s.panelKey}」in #${channelNames.get(s.channelId) ?? s.channelId}`];
       case "update_panel":
@@ -277,7 +297,7 @@ export function formatPlan(plan: Plan, snap: Snapshot, opts: { compact?: boolean
       case "delete_panel_message":
         return [`- パネルを削除「${s.panelKey}」`];
       case "set_module_config":
-        return [`~ ${s.module} の設定`, ...s.summary.map((x) => `      ${x}`)];
+        return [`~ ${MODULE_LABELS[s.module] ?? s.module}の設定を変更`, ...s.summary.map((x) => `      ${x}`)];
       case "reorder_channels":
         return s.groups.map((grp) => `↕ ${grp.label}の並び順: ${grp.channels.map(channelName).join(", ")}`);
     }
@@ -375,7 +395,7 @@ function exportAutoMod(rule: APIAutoModerationRule): AutoModSpecInput {
   };
 }
 
-export function exportSpec(snap: Snapshot): ServerSpecInput {
+export function exportStructure(snap: AccessSnapshot & Pick<Snapshot, "automod">): Pick<ServerSpecInput, "roles" | "categories" | "channels" | "automod"> {
   const roleName = new Map(snap.roles.map((r) => [r.id, r.id === snap.guild.id ? "@everyone" : r.name]));
   const toOverwrites = (list: SnapOverwrite[]): OverwriteSpec[] =>
     list
@@ -384,7 +404,7 @@ export function exportSpec(snap: Snapshot): ServerSpecInput {
         target: o.type === 1 ? `member:${o.id}` : roleName.get(o.id)!,
         allow: fromBits(o.allow),
         deny: fromBits(o.deny),
-      }));
+      })).sort((a,b)=>a.target.localeCompare(b.target));
   const channels = [...snap.channels].sort((a, b) => a.position - b.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
   const byId = new Map(channels.map((c) => [c.id, c]));
 
@@ -404,7 +424,6 @@ export function exportSpec(snap: Snapshot): ServerSpecInput {
   };
 
   return {
-    guild: exportGuild(snap),
     roles: snap.roles
       .filter((r) => r.id !== snap.guild.id && !r.managed)
       .sort((a, b) => compareRoles(b, a))
@@ -426,10 +445,17 @@ export function exportSpec(snap: Snapshot): ServerSpecInput {
         channels: channels.filter((c) => c.parentId === cat.id).flatMap(toChannel),
       })),
     channels: channels.filter((c) => c.parentId === null && c.type !== ChannelType.GuildCategory).flatMap(toChannel),
+    automod: (snap.automod ?? []).map(exportAutoMod),
+  };
+}
+
+export function exportSpec(snap: Snapshot): ServerSpecInput {
+  return {
+    guild: exportGuild(snap),
+    ...exportStructure(snap),
     emojis: snap.emojis.filter((e) => !e.managed).map((e) => ({ id: e.id, name: e.name, ...(e.roles.length ? { roles: e.roles } : {}) })),
     stickers: snap.stickers.map((st) => ({ id: st.id, name: st.name, ...(st.description ? { description: st.description } : {}), emoji: st.tags })),
     soundboard: snap.sounds.map((x) => ({ id: x.id, name: x.name, volume: x.volume, emoji: x.emoji })),
-    automod: (snap.automod ?? []).map(exportAutoMod),
     ...(snap.welcomeScreen
       ? {
           welcomeScreen: {

@@ -1,0 +1,93 @@
+import { describeChanges } from "../plan/describe";
+import { Routes, PermissionFlagsBits as P } from "discord-api-types/v10";
+import { executions } from "@cordpilot/db";
+import { and, ne, desc, eq } from "drizzle-orm";
+import { AccessDenied, requireAdmin, readAccess, type Ctx, type Actor } from "../access";
+import { readCommunity } from "../modules/community";
+import { getModuleConfig, saveModuleConfig } from "../modules/store";
+import { PlanContext } from "../plan/context";
+import { channelPermissions } from "../effective";
+import { has } from "../permissions";
+import type { Snapshot } from "../snapshot";
+import type { Plan } from "../plan";
+import { stableStringify } from "../util";
+import { actionsFor, initial, automationChange, automation, type Automation } from "./schema";
+export async function readAutomation(ctx: Ctx, guild: string) {
+  const value = await getModuleConfig(ctx, guild, "automation");
+  return value ? automation.strip().parse(value) : initial;
+}
+export async function automationPage(ctx: Ctx, actor: Actor, guild: string) {
+  requireAdmin(await readAccess(ctx, actor, guild));
+  const config = await readAutomation(ctx, guild);
+  const history = await ctx.db
+    .select({ label: executions.label, status: executions.status, created: executions.created })
+    .from(executions)
+    .where(and(eq(executions.guild, guild), ne(executions.status, "cooldown")))
+    .orderBy(desc(executions.created))
+    .limit(50);
+  return { config, history };
+}
+function validate(c: Automation, snap: Snapshot, gate: boolean) {
+  const check = new PlanContext(snap);
+  function channel(id: string, voice = false) {
+    const target = snap.channels.find((t) => t.id === id && t.type === (voice ? 2 : 0));
+    if (!target) return check.error("Channel unavailable: " + id);
+    const permissions = channelPermissions(snap, { userId: snap.bot.userId, roleIds: snap.bot.roleIds ?? [] }, target);
+    if (
+      !has(
+        permissions,
+        P.ViewChannel | (voice ? P.Connect | P.MoveMembers | P.ManageChannels | P.ManageRoles | P.SendMessages : P.SendMessages | P.EmbedLinks),
+      )
+    )
+      check.error("Bot permissions: #" + target.name);
+  }
+  function role(id: string) {
+    if (!snap.roles.some((r) => r.id === id)) check.error("Unknown role: " + id);
+  }
+  if (c.voiceOn) {
+    if (!c.voice) check.error("Select a voice lobby");
+    else channel(c.voice.lobby, true);
+    check.requirePermission(P.ManageChannels | P.ManageRoles, "Manage Channels / Roles");
+  }
+  if (new Set(c.commands.map((r) => r.name)).size !== c.commands.length || new Set(c.rules.map((r) => r.name)).size !== c.rules.length)
+    check.error("名前が重複しています / Duplicate name");
+  if (c.commandsOn)
+    for (const cmd of c.commands) {
+      if (cmd.role) role(cmd.role);
+      if (cmd.channel) channel(cmd.channel);
+    }
+  for (const { trigger: t, action: a, enabled } of c.rules) {
+    if (!actionsFor(t.type).includes(a.type)) check.error("Invalid trigger / action");
+    if (!c.workflowsOn || !enabled) continue;
+    if (t.type === "keyword") channel(t.channel);
+    if (t.type === "role") role(t.role);
+    if (a.type === "post") channel(a.channel);
+    if (a.type === "review" && !gate) check.error("参加認証を有効にしてください / Enable verification first");
+  }
+  return check.issues;
+}
+export async function automationPlan(ctx: Ctx, _actor: Actor, snap: Snapshot, raw: unknown) {
+  requireAdmin(snap);
+  const input = automationChange.parse(raw),
+    { config, previous } = input,
+    guildId = snap.guild.id;
+  if (stableStringify(previous) !== stableStringify(await readAutomation(ctx, guildId)))
+    throw new AccessDenied("設定が変わりました / Refresh settings");
+  const issues = validate(config, snap, !!(await readCommunity(ctx, guildId))?.verification);
+  const summary = describeChanges("automation", previous, config, snap);
+  const plan: Plan = {
+    guildId,
+    issues,
+    steps: summary.length ? [{ op: "set_module_config", module: "automation", config: { ...config, enabled: true }, summary }] : [],
+  };
+  return { plan, input, before: { config: previous, previous: config } };
+}
+export async function saveAutomation(ctx: Ctx, guild: string, value: unknown) {
+  const { profile } = automation.strip().parse(value);
+  const old = (await readAutomation(ctx, guild)).profile;
+  const body: Record<string, string | null> = {};
+  if (profile.nick !== old.nick) body.nick = profile.nick ?? null;
+  if (profile.avatar !== old.avatar) body.avatar = profile.avatar ?? null;
+  if (Object.keys(body).length) await ctx.rest.patch(Routes.guildMember(guild, "@me"), { body });
+  await saveModuleConfig(ctx, guild, "automation", value);
+}

@@ -1,5 +1,5 @@
 import { fromBits, has } from "../permissions";
-import { compareRoles, type Principal, type SnapRole, type Snapshot } from "../snapshot";
+import { compareRoles, type AccessSnapshot, type Principal, type SnapRole, type Snapshot } from "../snapshot";
 import type { Issue } from "./types";
 
 interface Party {
@@ -8,14 +8,14 @@ interface Party {
   principal: Principal;
 }
 
-export class PlanContext {
+export class PlanContext<T extends AccessSnapshot = Snapshot> {
   readonly issues: Issue[] = [];
   readonly specRoles = new Map<string, string | null>();
   readonly claimedRoles = new Set<string>();
   readonly claimedChannels = new Set<string>();
   private readonly parties: Party[];
 
-  constructor(readonly snap: Snapshot) {
+  constructor(readonly snap: T) {
     const party = (who: string, p: Principal) => ({ who, perms: BigInt(p.permissions), principal: p });
     this.parties = [party("Bot", snap.bot), ...(snap.actor ? [party("あなた", snap.actor)] : [])];
   }
@@ -46,7 +46,7 @@ export class PlanContext {
     const roles = this.snap.roles.filter((r) => targetRoleIds.includes(r.id));
     const top = roles.reduce<SnapRole | undefined>((best, r) => (!best || compareRoles(r, best) > 0 ? r : best), undefined);
     return this.parties.find(({ principal: p }) => {
-      if (this.snap.guild.ownerId === targetUserId) return true;
+      if (p.userId===targetUserId || this.snap.guild.ownerId === targetUserId) return true;
       if (this.snap.guild.ownerId === p.userId) return false;
       if (p.topRole === null) return true;
       return top !== undefined && compareRoles(top, p.topRole) >= 0;

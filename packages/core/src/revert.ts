@@ -262,8 +262,27 @@ function revertServerActions(plan: Plan, results: ApplyResult["results"], before
 }
 
 export function buildRevert(kind: string, plan: Plan, result: ApplyResult, before: unknown): Revert {
+  if(kind==="automation")return {kind,input:before,notes:["実行済みの通知や作成済みの部屋は残ります。"]}
+  if(kind==="staff"){
+   if(plan.steps[0]?.op==="set_module_config")return {kind,input:before,notes:[]}
+   return {kind,input:{},notes:["警告・メモはメンバー詳細から取り消してください。適用した制限は別途解除してください。"]}
+  }
+  if(kind==="security"){
+    const config=plan.steps.some(s=>s.op==="set_module_config")
+    if(config)return {kind,input:before,notes:["チャンネルと警告投稿は残ります。"]}
+    const channels=plan.steps.flatMap((s,i)=>s.op==="lockdown"&&result.results[i]?.ok?[s.channelId]:[])
+    return {kind,input:channels.length?{...(before as object),channels}:{},notes:[]}
+  }
+  if(kind==="publication"){
+   const step=plan.steps[0],id=result.results[0]?.id;
+   if(id && "edit" in (before as object))return {kind,input:before,notes:[]};
+   if(id&&step?.op==="publish")return {kind:"server_actions",input:[{action:"delete_messages",channel:step.channelId,messageIds:[id]}],notes:[]};
+   return {kind,input:{},notes:["予約は配信一覧から停止できます。"]};
+  }
+  if(kind==="ticket_assignment") return {kind,input:before,notes:[]};
   if (kind === "module_config") {
     const prev = before as { module: string; config: TicketsConfig | null };
+    if (prev.module === "community") return {kind,input:prev,notes:[]};
     return { kind, input: { module: prev.module, config: prev.config ? toTicketsInput(prev.config) : null }, notes: [] };
   }
   if (kind === "server_spec") return revertServerSpec(plan, result.results, before as ServerSpecInput);

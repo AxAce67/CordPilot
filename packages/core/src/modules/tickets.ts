@@ -1,3 +1,4 @@
+import { buttonStyles, discordButtonStyle, surfaces, actions, type Template, type Surface } from "./templates";
 import { ChannelType, PermissionFlagsBits } from "discord-api-types/v10";
 import { z } from "zod";
 import { checkMediaUrl } from "../media";
@@ -8,6 +9,24 @@ import { stableStringify } from "../util";
 
 const Key = z.string().regex(/^[a-z0-9_-]{1,32}$/).describe("Short id like support, bug, report");
 const Color = z.string().regex(/^#?[0-9a-fA-F]{6}$/);
+
+const TemplateSchema = z.object({
+  title: z.string().trim().min(1).max(256).optional(),
+  description: z.string().trim().min(1).max(4000).optional(),
+  color: Color.optional(),
+  buttons: z.record(z.string(), z.object({
+    label: z.string().trim().min(1).max(80).optional(),
+    style: z.enum(buttonStyles).optional(),
+  }).strict()).optional(),
+}).strict();
+const Templates = z.partialRecord(z.enum(surfaces), TemplateSchema).superRefine((templates, ctx) => {
+  for (const key of surfaces) {
+    for (const [id, button] of Object.entries(templates[key]?.buttons ?? {})) {
+      if (!(actions[key] as readonly string[]).includes(id) || (id === "link" && button.style))
+        ctx.addIssue({ code: "custom", message: "Invalid button", path: [key, "buttons", id] });
+    }
+  }
+});
 
 const FormFieldSchema = z.object({
   label: z.string().min(1).max(45),
@@ -20,6 +39,7 @@ const FormFieldSchema = z.object({
 const TicketTypeSchema = z.object({
   key: Key,
   label: z.string().min(1).max(80),
+  buttonStyle: z.enum(buttonStyles).optional(),
   emoji: z.string().optional().describe("Unicode emoji shown on the button"),
   description: z.string().max(100).optional(),
   mode: z.enum(["channel", "thread"]).default("channel"),
@@ -52,6 +72,7 @@ const PanelSchema = z.object({
 });
 
 export const TicketsConfigSchema = z.object({
+  templates: Templates.optional(),
   enabled: z.boolean().default(true),
   language: z.enum(["ja", "en"]).optional().describe("Language of shared messages; defaults to the server locale"),
   logChannel: z.string().nullable().default(null).describe("Channel name or ID for ticket logs and transcripts"),
@@ -69,9 +90,9 @@ export interface StoredPanel extends Omit<z.infer<typeof PanelSchema>, "channel"
   channelId: string;
   messageId?: string;
   rendered?: string;
-  format?: 2;
 }
 export interface TicketsConfig {
+  templates?: Partial<Record<Surface, Template>>;
   enabled: boolean;
   language: "ja" | "en";
   logChannelId: string | null;
@@ -80,8 +101,6 @@ export interface TicketsConfig {
 }
 
 export const TICKET_MODULE = "tickets";
-
-export const COMPONENTS_V2 = 1 << 15;
 
 export function formatDuration(ms: number, lang: "ja" | "en"): string {
   const minutes = Math.max(1, Math.round(ms / 60_000));
@@ -103,8 +122,6 @@ export function panelMessage(panel: StoredPanel, types: StoredTicketType[], extr
   const list = panel.types.flatMap((k) => types.find((t) => t.key === k) ?? []);
   const ja = extras.lang === "ja";
   const emoji = (e?: string) => (e ? { emoji: { name: e } } : {});
-  const head = { type: 10, content: `## ${panel.title}${panel.description ? `\n${panel.description}` : ""}` };
-  const separator = { type: 14, divider: true, spacing: 1 };
   const action =
     panel.style === "select"
       ? {
@@ -118,7 +135,7 @@ export function panelMessage(panel: StoredPanel, types: StoredTicketType[], extr
             },
           ],
         }
-      : { type: 1, components: list.map((t) => ({ type: 2, style: 1, label: t.label, custom_id: `tk:open:${panel.key}:${t.key}`, ...emoji(t.emoji) })) };
+      : { type: 1, components: list.map((t) => ({ type: 2, style: discordButtonStyle(t.buttonStyle ?? "primary"), label: t.label, custom_id: `tk:open:${panel.key}:${t.key}`, ...emoji(t.emoji) })) };
   const stats = extras.stats && [
     ja ? `対応中 ${extras.stats.open}件` : `${extras.stats.open} open`,
     ...(extras.stats.avgFirstResponseMs !== null
@@ -126,23 +143,15 @@ export function panelMessage(panel: StoredPanel, types: StoredTicketType[], extr
       : []),
   ];
   return {
-    flags: COMPONENTS_V2,
     allowed_mentions: { parse: [] },
-    components: [
-      {
-        type: 17,
-        accent_color: panel.color ? Number.parseInt(panel.color.replace("#", ""), 16) : 0x5865f2,
-        components: [
-          extras.iconUrl ? { type: 9, components: [head], accessory: { type: 11, media: { url: extras.iconUrl } } } : head,
-          ...(panel.image ? [{ type: 12, items: [{ media: { url: panel.image } }] }] : []),
-          separator,
-          { type: 10, content: list.map((t) => `**${t.label}**${t.description ? `\n${t.description}` : ""}`).join("\n") },
-          separator,
-          action,
-          ...(stats ? [{ type: 10, content: `-# ${stats.join(" ・ ")}` }] : []),
-        ],
-      },
-    ],
+    embeds: [{
+      title: panel.title, description: panel.description || undefined,
+      color: parseInt(panel.color?.replace("#", "") ?? "1f8a5b", 16),
+      ...(panel.image ? { image: { url: panel.image } } : {}),
+      ...(extras.iconUrl ? { thumbnail: { url: extras.iconUrl } } : {}),
+      ...(stats ? { footer: { text: stats.join(" ・ ") } } : {}),
+    }],
+    components: [action],
   };
 }
 
@@ -151,6 +160,7 @@ export const guildIconUrl = (guildId: string, hash: unknown) =>
 
 export function toTicketsInput(config: TicketsConfig): TicketsConfigInput {
   return {
+    ...(config.templates ? { templates: config.templates } : {}),
     enabled: config.enabled,
     language: config.language,
     logChannel: config.logChannelId,
@@ -160,7 +170,7 @@ export function toTicketsInput(config: TicketsConfig): TicketsConfigInput {
       ...(parentChannelId ? { parentChannel: parentChannelId } : {}),
       staffRoles: staffRoleIds,
     })),
-    panels: config.panels.map(({ channelId, messageId: _m, rendered: _r, format: _f, ...p }) => ({ ...p, channel: channelId })),
+    panels: config.panels.map(({ channelId, messageId: _m, rendered: _r, ...p }) => ({ ...p, channel: channelId })),
   };
 }
 
@@ -212,10 +222,11 @@ export function buildTicketsPlan(snap: Snapshot, rawInput: unknown, current: Tic
     if (p.style === "buttons" && p.types.length > 5) ctx.error(`${label}: ボタンは5個までです。style を select にしてください`);
     const imageProblem = p.image ? checkMediaUrl(p.image) : undefined;
     if (imageProblem) ctx.error(`${label}: ${imageProblem}`);
-    return { ...p, channelId: channel(ref, TEXT, `${label}のチャンネル`) ?? "", format: 2 as const };
+    return { ...p, channelId: channel(ref, TEXT, `${label}のチャンネル`) ?? "" };
   });
 
   const config: TicketsConfig = {
+    ...(input.templates ? { templates: input.templates } : {}),
     enabled: input.enabled,
     language: input.language ?? (String(snap.guild.raw.preferred_locale ?? "").startsWith("ja") ? "ja" : "en"),
     logChannelId: input.logChannel === null ? null : channel(input.logChannel, TEXT, "ログチャンネル"),
@@ -228,14 +239,13 @@ export function buildTicketsPlan(snap: Snapshot, rawInput: unknown, current: Tic
     const body = panelMessage(panel, types, { lang: config.language, iconUrl: guildIconUrl(snap.guild.id, snap.guild.raw.icon) });
     panel.rendered = stableStringify(body);
     const prev = current?.panels.find((p) => p.key === panel.key);
-    // Discord cannot turn an existing message into a Components V2 message, so old panels are reposted.
-    if (prev?.messageId && prev.channelId === panel.channelId && prev.format === 2) {
+    if (prev?.messageId && prev.channelId === panel.channelId && prev.rendered) {
       panel.messageId = prev.messageId;
       if (prev.rendered !== panel.rendered)
         steps.push({ op: "update_panel", panelKey: panel.key, channelId: panel.channelId, messageId: prev.messageId, body });
     } else {
-      if (prev?.messageId) steps.push({ op: "delete_panel_message", panelKey: prev.key, channelId: prev.channelId, messageId: prev.messageId });
       steps.push({ op: "post_panel", panelKey: panel.key, channelId: panel.channelId, body });
+      if (prev?.messageId) steps.push({ op: "delete_panel_message", panelKey: prev.key, channelId: prev.channelId, messageId: prev.messageId });
     }
   }
   for (const prev of current?.panels ?? [])
@@ -271,6 +281,7 @@ function summarizeTickets(config: TicketsConfig, snap: Snapshot): string[] {
         (t.inactiveHours ? `、${t.inactiveHours}時間無活動でクローズ` : "") +
         (t.transcriptToOpener ? "" : "、会話記録のDMなし"),
     ),
+    ...Object.entries(config.templates ?? {}).map(([key, value]) => `テンプレート ${key}: ${stableStringify(value)}`),
     ...config.panels.map((p) => `パネル「${p.title}」 #${name(p.channelId)}: ${p.types.join(", ")}`),
   ];
 }

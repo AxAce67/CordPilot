@@ -15,7 +15,7 @@ export interface TicketStats {
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
-export async function ticketStats(db: Db, guildId: string, days = 30): Promise<TicketStats> {
+export async function ticketStats(db: Omit<Db,"$client">, guildId: string, days = 30): Promise<TicketStats> {
   const since = new Date(Date.now() - days * 86_400_000);
   const [recent, open] = await Promise.all([
     db.select().from(tickets).where(and(eq(tickets.guildId, guildId), gte(tickets.createdAt, since))),

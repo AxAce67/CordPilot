@@ -35,9 +35,10 @@ describe("ticket system config", () => {
     expect(config).toMatchObject({ language: "ja", logChannelId: id(402), types: [{ categoryId: id(400), staffRoleIds: [id(300)] }, {}] });
     type Node = { type: number; components?: Node[]; custom_id?: string; content?: string };
     const body = (p.steps[0] as unknown as { body: { flags: number; components: Node[] } }).body;
-    expect(body.flags).toBe(1 << 15);
+    expect(body.flags).toBeUndefined();
+    expect(body).toMatchObject({ embeds: [{ title: "お問い合わせ" }] });
     const container = body.components[0]!;
-    const buttons = container.components!.find((c) => c.type === 1)!.components!;
+    const buttons = container.components!;
     expect(buttons.map((c) => c.custom_id)).toEqual(["tk:open:main:support", "tk:open:main:bug"]);
     expect(JSON.stringify(container)).not.toMatch(/\p{Extended_Pictographic}/u);
   });
@@ -49,9 +50,9 @@ describe("ticket system config", () => {
     const retitled = buildTicketsPlan(snap, { ...input, panels: [{ ...input.panels[0]!, title: "サポート窓口" }] }, current);
     expect(retitled.steps.map((s) => s.op)).toEqual(["update_panel", "set_module_config"]);
     const moved = buildTicketsPlan(snap, { ...input, panels: [{ ...input.panels[0]!, channel: "ticket-log" }] }, current);
-    expect(moved.steps.map((s) => s.op)).toEqual(["delete_panel_message", "post_panel", "set_module_config"]);
-    const legacy = { ...current, panels: current.panels.map((p) => ({ ...p, format: undefined })) };
-    expect(buildTicketsPlan(snap, input, legacy).steps.map((s) => s.op)).toEqual(["delete_panel_message", "post_panel", "set_module_config"]);
+    expect(moved.steps.map((s) => s.op)).toEqual(["post_panel", "delete_panel_message", "set_module_config"]);
+    const legacy = { ...current, panels: current.panels.map((p) => ({ ...p, rendered: undefined })) };
+    expect(buildTicketsPlan(snap, input, legacy).steps.map((s) => s.op)).toEqual(["post_panel", "delete_panel_message", "set_module_config"]);
   });
 
   it("validates references and Discord limits", () => {
@@ -76,4 +77,17 @@ describe("ticket system config", () => {
     const current = applied(buildTicketsPlan(snap, input, null));
     expect(buildTicketsPlan(snap, null, current).steps.map((s) => s.op)).toEqual(["delete_panel_message", "set_module_config"]);
   });
+});
+
+it("keeps the existing panel when only staff controls change", () => {
+  const current = applied(buildTicketsPlan(snap, input, null));
+  const templates = { staff: { title:"窓口", buttons:{claim:{label:"対応開始",style:"success"}} } };
+  const plan = buildTicketsPlan(snap, {...input, templates}, current);
+  expect(plan.steps.map(s=>s.op)).toEqual(["set_module_config"]);
+  expect(toTicketsInput(applied(plan)).templates).toEqual(templates);
+});
+
+it("rejects unknown controls and attempts to change action IDs",()=>{
+  for (const buttons of [{attack:{label:"x"}},{claim:{custom_id:"tk:delete:x"}}])
+    expect(()=>buildTicketsPlan(snap,{...input,templates:{staff:{buttons}}},null)).toThrow();
 });

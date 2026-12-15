@@ -1,3 +1,4 @@
+import {safeFailure} from "./util"
 import type { REST } from "@discordjs/rest";
 import { Routes, type APIChannel, type APIInvite, type APIRole, type APIWebhook } from "discord-api-types/v10";
 import { fetchMedia } from "./media";
@@ -15,6 +16,7 @@ export interface StepResult {
 }
 
 export interface ApplyResult {
+  error?:string;
   ok: boolean;
   results: StepResult[];
 }
@@ -36,6 +38,10 @@ export async function applyPlan(
     reason?: string;
     notifyUserId?: string | null;
     onProgress?: (results: StepResult[]) => Promise<void>;
+    lockdown?:(step:Extract<Step,{op:"lockdown"}>)=>Promise<void>;
+    publish?:()=>Promise<{id?:string;output:string}>;
+    saveCase?:(step:Extract<Step,{op:"staff_case"}>)=>Promise<void>;
+    assignTicket?: (step: Extract<Step,{op:"assign_ticket"}>)=>Promise<unknown>;
     writeModuleConfig?: (module: string, config: unknown) => Promise<void>;
   } = {},
 ): Promise<ApplyResult> {
@@ -186,7 +192,7 @@ export async function applyPlan(
       case "create_webhook": {
         const hook = (await rest.post(Routes.channelWebhooks(step.channelId), { reason, body: { name: step.name } })) as APIWebhook;
         const url = `https://discord.com/api/webhooks/${hook.id}/${hook.token}`;
-        if (!opts.notifyUserId) return { id: hook.id, output: `ウェブフックURL: ${url}` };
+        if (!opts.notifyUserId) return { id: hook.id, output: "URLはサーバー設定 → 連携サービス → ウェブフック から確認してください" };
         try {
           await sendDm(opts.notifyUserId, `CordPilot: #${step.channel} に作成したウェブフック「${step.name}」のURLです。外部に漏らさないでください。\n${url}`);
           return { id: hook.id, output: "ウェブフックのURLをあなたのDMに送りました" };
@@ -380,6 +386,31 @@ export async function applyPlan(
         })) as { pruned: number | null };
         return { output: `${res.pruned ?? step.count}人を整理しました` };
       }
+      case "lockdown":
+        if(!opts.lockdown)throw Error("ロック操作が利用できません")
+        await opts.lockdown(step);return
+      case "trap_notice":{
+        const id=step.channelId==="new"?channelId({kind:"new",ref:"security-trap"}):step.channelId
+        await rest.post(Routes.channelMessages(id),{body:{embeds:[{title:"投稿禁止 / Do not post here",description:"スパム対策用のチャンネルです。投稿すると利用が制限される場合があります。\nPosting here may restrict your access."}],allowed_mentions:{parse:[]}}})
+        return
+      }
+      case "publish":
+        if(!opts.publish)throw new Error("配信機能を利用できません");
+        return opts.publish();
+      case "staff_case":{
+        if(!opts.saveCase)throw Error("記録できません")
+        await opts.saveCase(step)
+        if(step.dm&&step.entry.action==="warn"){
+          try{await sendDm(step.entry.user,"CordPilot · "+g+" · 警告 / Warning (+"+step.entry.points+")\n"+step.entry.reason)}
+          catch{return {output:"警告は記録されましたが、DMを送信できませんでした"}}
+          return {output:"DMを送信しました"}
+        }
+        return
+      }
+      case "assign_ticket":
+        if(!opts.assignTicket) throw new Error("担当を変更できません");
+        await opts.assignTicket(step);
+        return;
       case "post_panel": {
         const m = (await rest.post(Routes.channelMessages(step.channelId), { body: step.body })) as { id: string };
         postedPanels.set(step.panelKey, m.id);
@@ -393,9 +424,12 @@ export async function applyPlan(
         return;
       case "set_module_config": {
         if (!opts.writeModuleConfig) throw new Error("設定を保存できません");
-        const config = step.config as { panels?: { key: string; messageId?: string }[] } | null;
+        const config = step.config as { verification?:{messageId?:string}; panels?: { key: string; messageId?: string }[] } | null;
+        if(step.module==="community"&&config?.verification&&postedPanels.has("verify"))config.verification.messageId=postedPanels.get("verify")!
         for (const p of config?.panels ?? []) p.messageId = postedPanels.get(p.key) ?? p.messageId;
-        await opts.writeModuleConfig(step.module, config);
+        if(step.module==="security"&&(config as {trap?:string})?.trap==="new"){
+          await opts.writeModuleConfig(step.module,{...config,trap:channelId({kind:"new",ref:"security-trap"})})
+        }else await opts.writeModuleConfig(step.module, config);
         return;
       }
       case "reorder_channels":
@@ -410,11 +444,12 @@ export async function applyPlan(
   for (const [index, step] of plan.steps.entries()) {
     try {
       results.push({ index, ok: true, ...(await run(step)) });
-      await opts.onProgress?.(results);
     } catch (e) {
-      results.push({ index, ok: false, error: e instanceof Error ? e.message : String(e) });
+      results.push({ index, ok: false, error: safeFailure(e) });
       return { ok: false, results };
     }
+    try { await opts.onProgress?.(results) }
+    catch { return {ok:false,results,error:"進捗の保存に失敗したため処理を停止しました"} }
   }
   return { ok: true, results };
 }

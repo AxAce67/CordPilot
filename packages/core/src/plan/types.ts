@@ -114,6 +114,11 @@ export type Step =
     }
   | { op: "update_onboarding"; enabled: boolean; mode: number; defaultChannels: ChannelRef[]; prompts: OnboardingPromptPlan[] }
   | { op: "set_approval_mode"; mode: "always" | "auto" | "off"; from: "always" | "auto" | "off" }
+  | import("../staff/schema").CaseStep
+  | import("../security/lock").Lock
+  | {op:"trap_notice";channelId:string}
+  | { op:"publish";channelId:string;summary:string }
+  | { op: "assign_ticket"; number:number; from:string|null; to:string|null }
   | { op: "post_panel"; panelKey: string; channelId: string; body: ApiBody }
   | { op: "update_panel"; panelKey: string; channelId: string; messageId: string; body: ApiBody }
   | { op: "delete_panel_message"; panelKey: string; channelId: string; messageId: string }
