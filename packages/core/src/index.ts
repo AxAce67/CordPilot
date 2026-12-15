@@ -4,6 +4,7 @@ export * from "./snapshot";
 export * from "./plan";
 export * from "./apply";
 export * from "./format";
+export * from "./spec-export";
 export * from "./service";
 export * from "./util";
 export * from "./effective";

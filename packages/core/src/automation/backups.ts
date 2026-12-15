@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { backups as b, guilds } from "@cordpilot/db";
 import { AccessDenied, loadAccess, loadSnapshot, requireAdmin, type Ctx, type Actor } from "../access";
 import { fetchSnapshot, type Snapshot } from "../snapshot";
-import { exportSpec } from "../format";
+import { exportSpec } from "../spec-export";
 import { readAutomation } from "./config";
 import type { Automation } from "./schema";
 function structure(snap: Snapshot) {

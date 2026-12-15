@@ -1,5 +1,5 @@
 import { ChannelType } from "discord-api-types/v10";
-import { exportSpec } from "./format";
+import { exportSpec } from "./spec-export";
 import { fromBits } from "./permissions";
 import type { Snapshot } from "./snapshot";
 import type { ServerSpecInput } from "./spec";

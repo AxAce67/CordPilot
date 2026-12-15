@@ -48,3 +48,5 @@ export function revalidating<V>(freshMs: number, staleMs: number, size = 500) {
     return hit.value;
   };
 }
+
+export const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;

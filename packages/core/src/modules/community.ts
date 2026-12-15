@@ -2,7 +2,7 @@ import { channelPermissions } from "../effective";
 import { PermissionFlagsBits as P, Routes, type APIGuildMember } from "discord-api-types/v10";
 import { z } from "zod";
 import { readAccess, type Actor, type Ctx } from "../access";
-import { exportStructure } from "../format";
+import { exportStructure } from "../spec-export";
 import { DANGEROUS_PERMISSIONS,has, ALL_PERMISSIONS, fromBits, toBits } from "../permissions";
 import { PlanContext } from "../plan/context";
 import type { Plan, Step } from "../plan/types";

@@ -39,3 +39,9 @@ export function guildValue(attr: GuildAttr, raw: Record<string, unknown>): unkno
   const v = raw[attr.api] ?? null;
   return attr.values && typeof v === "number" ? attr.values[v] : v;
 }
+
+export const systemMessages = (flags: number) =>
+  Object.fromEntries(Object.entries(SYSTEM_MESSAGE_BITS).map(([k, bit]) => [k, (flags & bit) === 0])) as Record<
+    keyof typeof SYSTEM_MESSAGE_BITS,
+    boolean
+  >;

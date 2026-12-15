@@ -1,4 +1,4 @@
-import {exportSpec} from "./format"
+import { exportSpec } from "./spec-export";
 import {normalizeChannelName} from "./plan/channels"
 import {canUseChannel} from "./effective"
 import type {Snapshot} from "./snapshot"
