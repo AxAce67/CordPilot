@@ -30,15 +30,29 @@ export function LangSwitch() {
   );
 }
 
+export type Theme = "light" | "dark" | "system";
+const THEME_KEY = "cordpilot.theme";
+export function savedTheme(): Theme {
+  try {
+    const t = localStorage.getItem(THEME_KEY);
+    if (t === "light" || t === "dark") return t;
+  } catch {}
+  return "system";
+}
+export function applyTheme(theme: Theme) {
+  const dark = theme === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : theme === "dark";
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  try {
+    if (theme === "system") localStorage.removeItem(THEME_KEY);
+    else localStorage.setItem(THEME_KEY, theme);
+  } catch {}
+}
+
 export function ThemeSwitch() {
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === "dark");
   const toggle = () => {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.dataset.theme = next ? "dark" : "light";
-    try {
-      localStorage.setItem("cordpilot.theme", next ? "dark" : "light");
-    } catch {}
+    setDark(!dark);
+    applyTheme(dark ? "light" : "dark");
   };
   return (
     <button onClick={toggle} className={buttonClass("ghost", "sm")} aria-label="Toggle theme">

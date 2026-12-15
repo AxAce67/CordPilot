@@ -1,5 +1,5 @@
 import { useGuildReads, useRead, useServers } from "./reads";
-import { BookOpen, Check, ChevronsUpDown, Inbox, LogOut, Menu, Search, Server } from "lucide-react";
+import { BookOpen, Check, ChevronsUpDown, Inbox, LogOut, Menu, Search, Server, UserCog } from "lucide-react";
 import { Link } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import { type Guild, type Me } from "../../api";
@@ -65,6 +65,10 @@ function AccountMenu({ me, logout }: { me: Me; logout: () => void }) {
         <ChevronsUpDown size={14} className="text-muted" />
       </summary>
       <div>
+        <Link to="/dashboard/account">
+          <UserCog size={14} />
+          {t("nav.account")}
+        </Link>
         <Link to="/dashboard">
           <Server size={14} />
           {t("dash.servers")}

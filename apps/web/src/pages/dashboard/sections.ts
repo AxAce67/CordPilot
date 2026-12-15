@@ -35,7 +35,7 @@ export const sections = [
   ["history", "操作履歴", "History", History, "適用した変更の記録と取り消し", "Applied changes and reverts"],
   ["automation", "自動化・Bot設定", "Automation & bot", Workflow, "決まった時刻の投稿やボイスチャンネルの自動化", "Scheduled posts and voice channel automation"],
   ["backups", "バックアップ", "Backups", Database, "サーバー構成の保存と復元", "Save and restore the server structure"],
-  ["settings", "設定", "Settings", Settings2, "AIからの依頼をどこまで任せるか", "How much to hand over to AI clients"],
+  ["settings", "サーバー設定", "Server settings", Settings2, "このサーバーだけに効く設定です", "Settings for this server only"],
 ] as const;
 
 export function isEditor(section: string) {

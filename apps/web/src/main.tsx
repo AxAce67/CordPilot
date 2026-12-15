@@ -15,6 +15,7 @@ const Legal = page(() => import("./pages/Resources"), "Legal");
 const DashboardSession = page(() => import("./pages/dashboard/Shell"), "DashboardSession");
 const Dashboard = page(() => import("./pages/Dashboard"), "Dashboard");
 const GuildPage = page(() => import("./pages/GuildPage"), "GuildPage");
+const Account = page(() => import("./pages/Account"), "Account");
 import "./styles.css";
 import { slideSwitchers } from "./components/switcher";
 import { ConfirmHost } from "./components/confirm";
@@ -31,6 +32,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/consent" element={<Consent />} />
           <Route element={<DashboardSession />}>
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/dashboard/account" element={<Account />} />
             <Route path="/dashboard/:guildId/:section?" element={<GuildPage />} />
           </Route>
           <Route path="/docs" element={<Docs />} />

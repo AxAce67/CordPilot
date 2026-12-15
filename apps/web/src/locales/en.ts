@@ -38,6 +38,7 @@ export const en: Messages = {
   "nav.dashboard": "Dashboard",
   "nav.login": "Sign in",
   "nav.logout": "Sign out",
+  "nav.account": "Account settings",
   "nav.invite": "Add to Discord",
 
   "footer.tagline": "Build and run Discord servers with AI",

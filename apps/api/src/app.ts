@@ -1,3 +1,4 @@
+import { connectedApps } from "./apps";
 import { protect, requestLimit } from "./http";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
@@ -23,7 +24,7 @@ export interface Deps {
 
 const USER_GUILDS_TTL_MS = 60_000;
 
-type Env = { Variables: { actor: Actor; profile: { name: string; image?: string | null } } };
+type Env = { Variables: { actor: Actor; userId: string; profile: { name: string; image?: string | null } } };
 
 function actorResolver({ pool, identity: { auth } }: Deps) {
   const discordAccountOf = async (userId: string) =>
@@ -137,9 +138,11 @@ export function createApp(deps: Deps) {
     c.set("profile", { name: session.user.name, image: session.user.image });
     if (!actor) return c.json({ error: "unauthorized" }, 401);
     c.set("actor", actor);
+    c.set("userId", session.user.id);
     await next();
   });
   api.get("/me", (c) => c.json({ ...c.get("profile"), discordId: c.get("actor").userId }));
+  api.route("/apps", connectedApps(pool));
   api.get("/guilds", async (c) => c.json(await listGuilds(core, c.get("actor"))));
   api.route("/guilds", dashboard(core, config.publicUrl));
   app.route("/api/v1", api);

@@ -36,6 +36,7 @@ export const ja = {
   "nav.dashboard": "ダッシュボード",
   "nav.login": "ログイン",
   "nav.logout": "ログアウト",
+  "nav.account": "アカウント設定",
   "nav.invite": "Botを招待",
 
   "footer.tagline": "AIでDiscordサーバーを構築・運用する",

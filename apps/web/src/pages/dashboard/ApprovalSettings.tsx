@@ -1,24 +1,37 @@
-import { Eye, ShieldCheck, Sparkles, Zap, type LucideIcon } from "lucide-react";
+import { Check, Eye, MessageSquareLock, ShieldCheck, Sparkles, X, Zap, type LucideIcon } from "lucide-react";
+import { Link } from "react-router";
 import type { Mode } from "../../api";
 import { ask } from "../../components/confirm";
 import { useLabels } from "./Operations";
 
+type Result = "yes" | "dm" | "no";
 const ORDER: Mode[] = ["readonly", "always", "auto", "off"];
 const ICONS: Record<Mode, LucideIcon> = { readonly: Eye, always: ShieldCheck, auto: Sparkles, off: Zap };
+const MATRIX: Record<Mode, [Result, Result]> = {
+  readonly: ["no", "no"],
+  always: ["dm", "dm"],
+  auto: ["yes", "dm"],
+  off: ["yes", "yes"],
+};
+const RESULT_ICONS: Record<Result, LucideIcon> = { yes: Check, dm: MessageSquareLock, no: X };
 
 const TEXT = {
   ja: {
-    lead: "Claude CodeやCodexなど、AIからの依頼をどこまで任せるかを決めます。ダッシュボードで自分が操作したときは、この設定に関係なく反映されます。",
-    loosen: "ゆるくする変更は、DiscordのDMで承認したときに切り替わります。",
+    section: "AIの権限",
+    lead: "Claude CodeやCodexなど、AIアプリからこのサーバーへの依頼をどこまで任せるかを決めます。ダッシュボードで自分が操作したときは、この設定に関係なく反映されます。",
     recommended: "おすすめ",
-    apply: "反映",
-    modes: {
-      readonly: ["AIはサーバーを調べて変更案を作るだけで、反映はできません。", "できない"],
-      always: ["AIの変更は、反映する前に毎回DiscordのDMで承認します。", "毎回DMで承認"],
-      auto: ["チャンネルの作成や名前の変更などはすぐ反映し、影響の大きい操作だけDMで承認します。", "一部だけDMで承認"],
-      off: ["AIの変更を承認なしで反映します。AIに渡す内容を自分で管理できるときだけ使ってください。", "承認なし"],
+    short: {
+      readonly: "調べて変更案を作るだけ",
+      always: "反映の前に毎回DMで承認",
+      auto: "影響の大きい変更だけDMで承認",
+      off: "承認なしで反映",
     },
-    gated: "DMで承認する操作",
+    when: (name: string) => `「${name}」のとき、AIは`,
+    rows: ["サーバーを調べる", "変更案を作る", "ふつうの変更を反映する", "影響の大きい変更を反映する"],
+    examples: ["", "", "チャンネルの作成、名前やトピックの変更など", ""],
+    results: { yes: "すぐ反映", dm: "DMで承認してから", no: "できない" },
+    can: "できる",
+    gated: "影響の大きい変更とは",
     list: [
       "削除（チャンネル、ロール、メッセージなど）",
       "権限の変更、強い権限を持つロールの付与",
@@ -27,19 +40,25 @@ const TEXT = {
       "お知らせの配信、ロックダウン、警告とメモ、参加の許可",
       "参加認証、セキュリティ、ログ、自動化の設定",
     ],
+    loosen: "ゆるくする変更は、DiscordのDMで承認したときに切り替わります。",
+    account: "接続中のAIアプリはアカウント設定で確認できます。",
   },
   en: {
-    lead: "Decide how much to hand over to AI clients such as Claude Code and Codex. Changes you make yourself in the dashboard always apply directly.",
-    loosen: "Relaxing the mode takes effect once you approve it in a Discord DM.",
+    section: "AI permissions",
+    lead: "Decide how much AI apps such as Claude Code and Codex may do on this server. Changes you make yourself in the dashboard always apply directly.",
     recommended: "Recommended",
-    apply: "Apply",
-    modes: {
-      readonly: ["The AI can inspect the server and draft changes, but cannot apply them.", "Not allowed"],
-      always: ["Every change from the AI is approved in a Discord DM before it runs.", "DM approval every time"],
-      auto: ["Routine changes such as creating or renaming channels apply right away; high-impact ones need DM approval.", "DM approval for some"],
-      off: ["Changes from the AI apply without approval. Use it only when you control what the AI is given.", "No approval"],
+    short: {
+      readonly: "Inspect and draft only",
+      always: "DM approval before every change",
+      auto: "DM approval for high-impact changes",
+      off: "Apply without approval",
     },
-    gated: "Changes that need DM approval",
+    when: (name: string) => `With “${name}”, the AI`,
+    rows: ["Inspects the server", "Drafts changes", "Applies routine changes", "Applies high-impact changes"],
+    examples: ["", "", "Creating channels, renaming, editing topics and similar", ""],
+    results: { yes: "Right away", dm: "After DM approval", no: "Not allowed" },
+    can: "Allowed",
+    gated: "What counts as high-impact",
     list: [
       "Deletions (channels, roles, messages and more)",
       "Permission changes and granting powerful roles",
@@ -48,57 +67,87 @@ const TEXT = {
       "Announcements, lockdowns, warnings and notes, member admission",
       "Verification, security, logging and automation settings",
     ],
+    loosen: "Relaxing the mode takes effect once you approve it in a Discord DM.",
+    account: "See connected AI apps in your account settings.",
   },
 };
+
+function Outcome({ result, text }: { result: Result; text: string }) {
+  const Icon = RESULT_ICONS[result];
+  return (
+    <span className="mode-result" data-result={result}>
+      <Icon size={14} />
+      {text}
+    </span>
+  );
+}
 
 export function ApprovalSettings({ mode, busy, save }: { mode: Mode; busy: boolean; save: (mode: Mode) => void }) {
   const { ja, label } = useLabels();
   const t = TEXT[ja ? "ja" : "en"];
   const pick = async (key: Mode) => {
-    const title = ja ? `承認モードを「${label(key)}」に変更しますか？` : `Change approval mode to “${label(key)}”?`;
-    if (await ask({ title, action: ja ? "変更する" : "Change" })) save(key);
+    if (key === mode) return;
+    const title = ja ? `AIの権限を「${label(key)}」に変更しますか？` : `Change AI permissions to “${label(key)}”?`;
+    if (await ask({ title, action: ja ? "変更する" : "Change", danger: key === "off" })) save(key);
   };
+  const [routine, impact] = MATRIX[mode];
   return (
-    <section className="max-w-2xl">
-      <h2 className="text-lg font-semibold">{label("approval_mode")}</h2>
-      <p className="mt-2 mb-6 text-sm leading-6 text-muted">{t.lead}</p>
-      <div role="radiogroup" aria-label={label("approval_mode")} className="grid gap-2">
+    <section className="settings-section">
+      <h2>{t.section}</h2>
+      <p className="settings-lead">{t.lead}</p>
+      <div role="radiogroup" aria-label={t.section} className="settings-rows">
         {ORDER.map((key) => {
           const Icon = ICONS[key];
-          const [about, apply] = t.modes[key];
           return (
-            <div key={key} className="mode-option" data-mode={key} data-checked={mode === key || undefined}>
-              <button type="button" role="radio" aria-checked={mode === key} disabled={busy} onClick={() => mode !== key && pick(key)}>
-                <span className="mode-icon">
-                  <Icon size={17} />
+            <button key={key} type="button" role="radio" aria-checked={mode === key} disabled={busy} className="mode-row" data-mode={key} onClick={() => pick(key)}>
+              <Icon size={17} className="shrink-0 text-muted" />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2 font-medium">
+                  {label(key)}
+                  {key === "always" && <span className="mode-badge">{t.recommended}</span>}
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2 font-medium">
-                    {label(key)}
-                    {key === "always" && <span className="mode-badge">{t.recommended}</span>}
-                  </span>
-                  <small className="mt-1 block text-sm leading-6 text-muted">{about}</small>
-                  <span className="mode-apply">
-                    {t.apply}: <b>{apply}</b>
-                  </span>
-                </span>
-                <span className="mode-check" aria-hidden />
-              </button>
-              {key === "auto" && (
-                <details className="mode-details">
-                  <summary>{t.gated}</summary>
-                  <ul>
-                    {t.list.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            </div>
+                <span className="block text-[13px] text-muted">{t.short[key]}</span>
+              </span>
+              <span className="mode-radio" aria-hidden />
+            </button>
           );
         })}
       </div>
-      <p className="mt-4 text-[13px] text-muted">{t.loosen}</p>
+
+      <div className="mode-summary">
+        <p className="mb-2 text-[13px] font-medium">{t.when(label(mode))}</p>
+        <dl>
+          {t.rows.map((row, i) => (
+            <div key={row}>
+              <dt>
+                {row}
+                {t.examples[i] && <small>{t.examples[i]}</small>}
+              </dt>
+              <dd>
+                {i < 2 ? (
+                  <Outcome result="yes" text={t.can} />
+                ) : (
+                  <Outcome result={i === 2 ? routine : impact} text={t.results[i === 2 ? routine : impact]} />
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <details className="mode-details">
+          <summary>{t.gated}</summary>
+          <ul>
+            {t.list.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </details>
+      </div>
+      <p className="mt-3 text-[13px] leading-6 text-muted">
+        {t.loosen}{" "}
+        <Link to="/dashboard/account" className="underline">
+          {t.account}
+        </Link>
+      </p>
     </section>
   );
 }

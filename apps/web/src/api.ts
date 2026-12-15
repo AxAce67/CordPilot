@@ -51,6 +51,15 @@ export interface PublicConfig {
   mcpUrl: string;
 }
 
+export interface ConnectedApp {
+  id: string;
+  name: string;
+  uri: string | null;
+  icon: string | null;
+  granted: string;
+  lastUsed: string | null;
+}
+
 export interface OAuthClientInfo {
   name: string;
   uri: string | null;
@@ -62,6 +71,8 @@ export const api = {
   oauthClient: (clientId: string) => request<OAuthClientInfo>(`/api/public/oauth-client?client_id=${encodeURIComponent(clientId)}`),
   me: () => request<Me>("/api/v1/me"),
   guilds: () => request<Guild[]>("/api/v1/guilds"),
+  apps: () => request<ConnectedApp[]>("/api/v1/apps"),
+  revokeApp: (id: string) => request("/api/v1/apps/" + encodeURIComponent(id) + "/revoke", post()),
   auth: {
     discord: (callbackURL: string) => request<{ url: string }>("/api/auth/sign-in/social", post({ provider: "discord", callbackURL })),
     consent: (accept: boolean, oauthQuery: string) =>
