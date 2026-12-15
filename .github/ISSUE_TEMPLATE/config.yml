@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 脆弱性の報告 / Report a vulnerability
+    url: https://github.com/AxAce67/CordPilot/security/advisories/new
+    about: セキュリティの問題は非公開で報告してください / Please report security issues privately
+  - name: ドキュメント / Docs
+    url: https://cordpilot.aki.sh/docs
+    about: 使い方や困ったときの対処 / How to use CordPilot and troubleshooting

@@ -1,0 +1,27 @@
+name: 不具合の報告 / Bug report
+description: 思った通りに動かないとき / Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: 何が起きたか / What happened
+      description: エラーメッセージやスクリーンショットがあれば添えてください。トークンや Webhook の URL は貼らないでください。 / Include error messages or screenshots. Never paste tokens or webhook URLs.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: 再現の手順 / Steps to reproduce
+      description: AI に頼んだ内容や押したボタンなど / What you asked the AI, which buttons you pressed, etc.
+  - type: dropdown
+    attributes:
+      label: 使い方 / How you use it
+      options:
+        - 公開版 / Hosted (cordpilot.aki.sh)
+        - セルフホスト / Self-hosted
+        - ローカル MCP / Local MCP (stdio)
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: AI クライアント / AI client
+      placeholder: Claude Code, Codex, Claude, ChatGPT, ...

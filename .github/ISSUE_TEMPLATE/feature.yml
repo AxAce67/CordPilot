@@ -1,0 +1,13 @@
+name: 要望 / Feature request
+description: 欲しい機能や改善 / A feature or improvement you want
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: やりたいこと / What you want to do
+      description: どんなサーバーで、何に困っているか / What kind of server, and what is hard today
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: あったらいい形 / Ideas
