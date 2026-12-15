@@ -7,7 +7,7 @@ import type { Snapshot } from "./snapshot";
 import type { Actor, Ctx } from "./access";
 
 const APPROVAL_TTL_MS = 10 * 60_000;
-const STRICTNESS: Record<ApprovalMode, number> = { off: 0, auto: 1, always: 2 };
+const STRICTNESS: Record<ApprovalMode, number> = { off: 0, auto: 1, always: 2, readonly: 3 };
 
 export const isLooser = (next: ApprovalMode, current: ApprovalMode) => STRICTNESS[next] < STRICTNESS[current];
 
@@ -21,7 +21,7 @@ export async function readApprovalMode(ctx: Ctx, actor: Actor, guildId: string):
   const row = await ctx.db.query.approvalSettings.findFirst({
     where: and(eq(approvalSettings.guildId, guildId), eq(approvalSettings.userId, settingsUser(actor))),
   });
-  return row?.mode ?? (actor.userId ? "auto" : "off");
+  return row?.mode ?? (actor.userId ? "always" : "off");
 }
 
 export async function storeApprovalMode(ctx: Ctx, actor: Actor, guildId: string, mode: ApprovalMode) {
@@ -71,7 +71,7 @@ export function isDangerous(step: Step, snap: Snapshot): boolean {
 
 export function needsApproval(plan: Plan, mode: ApprovalMode, snap: Snapshot): boolean {
   if (plan.steps.some((s) => s.op === "set_approval_mode")) return true;
-  if (mode === "always") return true;
+  if (mode === "always" || mode === "readonly") return true;
   if (mode === "off") return false;
   return plan.steps.some((s) => isDangerous(s, snap));
 }

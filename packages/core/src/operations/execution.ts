@@ -80,7 +80,12 @@ async function prepare(
   }
   if (hasErrors(fresh)) return { status: "rejected", reason: "エラーがあるため適用できません", preview };
 
-  if (op.status === "planned" && needsApproval(fresh, await readApprovalMode(ctx, actor, op.guildId), snap))
+  const mode = await readApprovalMode(ctx, actor, op.guildId);
+  if (mode === "readonly" && actor.source === "mcp" && op.kind !== "approval_mode")
+    return { status: "rejected", reason: "承認モードが「読み取りのみ」のため、AIからは反映できません", preview };
+  // Approval guards AI requests; a person clicking in the dashboard has already reviewed the preview.
+  const gated = actor.source === "mcp" || op.kind === "approval_mode";
+  if (op.status === "planned" && gated && needsApproval(fresh, mode, snap))
     return requestApproval(ctx, actor, op.id, snap.guild.name, preview);
   if (op.status === "awaiting_approval" && (!op.approval || !(Date.parse(op.approval.expiresAt) > Date.now())))
     return { status: "rejected", reason: "承認の期限が切れました" };

@@ -37,5 +37,8 @@ describe("approval modes", () => {
     expect(isLooser("auto", "always")).toBe(true);
     expect(isLooser("always", "off")).toBe(false);
     expect(isLooser("auto", "auto")).toBe(false);
+    expect(isLooser("always", "readonly")).toBe(true);
+    expect(isLooser("readonly", "always")).toBe(false);
+    expect(needsApproval(plan(rename), "readonly", snap)).toBe(true);
   });
 });

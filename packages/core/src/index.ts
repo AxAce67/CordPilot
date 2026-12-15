@@ -9,6 +9,7 @@ export * from "./util";
 export * from "./effective";
 export * from "./revert";
 export { isLooser, needsApproval } from "./approval";
+export { approvalModes } from "@cordpilot/db";
 export { AccessDenied, LOCAL_ACTOR, createRest, listGuilds, type Actor, type Ctx, type UserGuild } from "./access";
 export * from "./queries";
 export { listTickets, getTicketsConfig, getTicketStats } from "./modules/store";

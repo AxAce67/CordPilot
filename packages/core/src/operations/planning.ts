@@ -7,7 +7,7 @@ import { reviewPlan } from "../modules/admissions";
 import { stableStringify } from "../util";
 import { AccessDenied,requireAdmin } from "../access";
 import { CommunitySchema, communityPlan, readCommunity, staffRoles } from "../modules/community";
-import { operations } from "@cordpilot/db";
+import { approvalModes, operations } from "@cordpilot/db";
 import { Routes, type APIGuildMember } from "discord-api-types/v10";
 import { z } from "zod";
 import type { Actor, Ctx } from "../access";
@@ -62,7 +62,7 @@ export const planners: Record<string, Planner> = {
   },
   approval_mode: {
     async build(ctx, actor, snap, raw) {
-      const { mode } = z.object({ mode: z.enum(["always", "auto", "off"]) }).parse(raw);
+      const { mode } = z.object({ mode: z.enum(approvalModes) }).parse(raw);
       const guildId = snap.guild.id;
       const from = await readApprovalMode(ctx, actor, guildId);
       const plan: Plan = { guildId, steps: mode === from ? [] : [{ op: "set_approval_mode", mode, from }], issues: [] };

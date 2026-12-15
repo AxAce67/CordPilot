@@ -1,8 +1,7 @@
-import { ask } from "../../components/confirm";
 import { ArrowRight, Check, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import type { Mode, Overview } from "../../api";
+import type { Overview } from "../../api";
 import { Rows, useLabels } from "./Operations";
 import { sections, startSteps } from "./sections";
 
@@ -134,42 +133,6 @@ export function Summary({ data, base }: { data: Overview; base: string }) {
         <Rows rows={recent} path={base + "/history"} />
       </section>
     </>
-  );
-}
-
-export function Settings({ mode, busy, save }: { mode: Mode; busy: boolean; save: (mode: Mode) => void }) {
-  const { ja, label } = useLabels();
-  const descriptions = {
-    always: ja ? "すべての変更を適用前に確認します。" : "Review every change before it runs.",
-    auto: ja ? "権限の変更や削除など、影響の大きい操作を確認します。" : "Review high-impact changes such as deletions and permission updates.",
-    off: ja ? "通常の操作は追加の承認なしで適用されます。" : "Apply ordinary operations without a separate confirmation.",
-  };
-  return (
-    <fieldset disabled={busy} className="max-w-2xl">
-      <legend className="text-lg font-semibold">{label("approval_mode")}</legend>
-      <p className="mt-2 mb-6 text-sm leading-6 text-muted">
-        {ja
-          ? "このサーバーであなたが依頼する操作に適用されます。承認条件を緩める場合はDiscordのDMで確認してください。"
-          : "Applies to your operations on this server. Relaxing these settings requires confirmation by Discord DM."}
-      </p>
-      {(["always", "auto", "off"] as const).map((key) => (
-        <label key={key} className="mode-option">
-          <input
-            type="radio"
-            name="mode"
-            className="mt-1 size-4 shrink-0 accent-text"
-            checked={mode === key}
-            onChange={async () => {
-              if (await ask({ title: ja ? `承認モードを「${label(key)}」に変更しますか？` : `Change approval mode to “${label(key)}”?`, action: ja ? "変更する" : "Change" })) save(key);
-            }}
-          />
-          <span className="font-medium">
-            {label(key)}
-            <small className="mt-1 block text-sm font-normal leading-6 text-muted">{descriptions[key]}</small>
-          </span>
-        </label>
-      ))}
-    </fieldset>
   );
 }
 

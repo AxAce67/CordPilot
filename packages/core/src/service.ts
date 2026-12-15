@@ -37,7 +37,7 @@ export async function setApprovalMode(ctx: Ctx, actor: Actor, guildId: string, m
     const scoped = { ...ctx, db };
     if (!(await lockGuild(scoped, guildId))) throw new AccessDenied("別の操作を確認中です。再実行してください");
     const current = await readApprovalMode(scoped, actor, guildId);
-    if (mode !== "off" && !approverOf(actor))
+    if ((mode === "always" || mode === "auto") && !approverOf(actor))
       throw new AccessDenied("ローカル版でDM承認を使うには、.env の APPROVER_USER_ID に自分のDiscordユーザーIDを設定してください");
     if (!isLooser(mode, current)) {
       await storeApprovalMode(scoped, actor, guildId, mode);

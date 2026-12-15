@@ -6,7 +6,8 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { ApiError, guildApi, type Detail, type Overview } from "../api";
 import { useI18n } from "../i18n";
 import { OperationView, Pager, Rows, type Execute } from "./dashboard/Operations";
-import { Settings, Summary } from "./dashboard/Overview";
+import { Summary } from "./dashboard/Overview";
+import { ApprovalSettings } from "./dashboard/ApprovalSettings";
 import { sections, isEditor } from "./dashboard/sections";
 import { PageHeader, Shell } from "./dashboard/Shell";
 import { ServerIcon } from "./dashboard/Navigation";
@@ -243,7 +244,7 @@ function Section({
         </>
       );
     case "settings":
-      return <Settings mode={data.mode} busy={busy || state.refreshing} save={(mode) => execute(() => client.mode(mode))} />;
+      return <ApprovalSettings mode={data.mode} busy={busy || state.refreshing} save={(mode) => execute(() => client.mode(mode))} />;
     case "":
       return <Summary data={data} base={base} />;
   }

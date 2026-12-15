@@ -1,4 +1,4 @@
-import {redactSecrets,safeFailure} from "@cordpilot/core"
+import {approvalModes,redactSecrets,safeFailure} from "@cordpilot/core"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   planAutomation,automationChange,automationPage,management,planCommunity,CommunitySchema,planSecurity,securityChange,securityOverview,
@@ -384,8 +384,9 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
     {
       title: "Get approval mode",
       description:
-        "Approval mode for this server: always = every change needs DM approval, auto = only dangerous changes (deletions, bans, " +
-        "permission changes, ...), off = no DM approval.",
+        "Approval mode for your requests on this server: readonly = you can read and plan but apply_changes is refused, always = every " +
+        "change needs DM approval, auto = only high-impact changes (deletions, bans, permission changes, posts, ...) need DM approval, " +
+        "off = full access without DM approval.",
       inputSchema: { guild_id: guildId },
       annotations: { readOnlyHint: true },
     },
@@ -399,7 +400,7 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
       description:
         "Change the approval mode. Making it stricter takes effect immediately. Making it looser returns an operation_id that must be " +
         "applied with apply_changes and is always approved by the user in a Discord DM.",
-      inputSchema: { guild_id: guildId, mode: z.enum(["always", "auto", "off"]) },
+      inputSchema: { guild_id: guildId, mode: z.enum(approvalModes) },
     },
     tool(async ({ guild_id, mode }) => {
       const r = await setApprovalMode(ctx, actor, guild_id, mode);

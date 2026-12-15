@@ -1,5 +1,6 @@
 import { invalid } from "./http";
 import {
+  approvalModes,
   planAutomation,
   automationPage,
   automationChange,
@@ -58,7 +59,7 @@ import { z } from "zod";
 
 type Env = { Variables: { actor: Actor } };
 const pageOf = (s?: string) => z.coerce.number().int().min(1).max(100000).catch(1).parse(s);
-const modeSchema = z.object({ mode: z.enum(["auto", "always", "off"]) });
+const modeSchema = z.object({ mode: z.enum(approvalModes) });
 
 const snowflake = z.string().regex(/^\d{17,20}$/);
 const reason = z.string().trim().min(1).max(400);

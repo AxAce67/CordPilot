@@ -47,7 +47,8 @@ export const operations = pgTable(
   (t) => [index("operations_guild_created_idx").on(t.guildId, t.createdAt)],
 );
 
-export type ApprovalMode = "always" | "auto" | "off";
+export const approvalModes = ["readonly", "always", "auto", "off"] as const;
+export type ApprovalMode = (typeof approvalModes)[number];
 
 /** userId "local" stands for the self-hosted stdio actor. */
 export const approvalSettings = pgTable(

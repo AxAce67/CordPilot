@@ -267,12 +267,22 @@ body:has(.cp-dialog[open]){overflow:hidden}
   display:grid; grid-template-columns:minmax(0,1fr); gap:7px; min-width:0; font-weight:550;
 }
 .console .manage label :is(select,input,textarea,.cp-picker) {font-weight:400}
-.mode-option {
-  display:flex; gap:12px; padding:14px 16px; margin-block:8px; border:1px solid var(--border);
-  border-radius:8px; cursor:pointer;
-}
-.mode-option:hover {border-color:var(--muted)}
-.mode-option:has(:checked) {border-color:var(--brand);background:var(--brand-soft)}
+.mode-option {border:1px solid var(--border); border-radius:10px; background:var(--surface)}
+.mode-option:hover {border-color:var(--border-strong)}
+.mode-option[data-checked] {border-color:var(--text); box-shadow:0 0 0 1px var(--text)}
+.mode-option > button {display:flex; width:100%; gap:14px; padding:14px 16px; text-align:left}
+.mode-option > button:disabled {cursor:default}
+.mode-icon {display:grid; flex:none; place-items:center; width:34px; height:34px; border-radius:8px; background:var(--surface-2); color:var(--muted)}
+.mode-option[data-checked] .mode-icon {background:var(--text); color:var(--bg)}
+.mode-option[data-mode="off"][data-checked] .mode-icon {background:var(--warn); color:#fff}
+.mode-badge {padding:1px 7px; border-radius:999px; background:var(--surface-2); font-size:11.5px; font-weight:500; color:var(--muted)}
+.mode-apply {display:inline-block; margin-top:8px; padding:2px 8px; border-radius:6px; background:var(--surface-2); font-size:12.5px; color:var(--muted)}
+.mode-apply b {font-weight:500; color:var(--text)}
+.mode-check {flex:none; width:18px; height:18px; margin-top:8px; border:1.5px solid var(--border-strong); border-radius:50%}
+.mode-option[data-checked] .mode-check {border:5px solid var(--text)}
+.mode-details {margin:-4px 16px 14px 64px; font-size:13px; color:var(--muted)}
+.mode-details summary {width:fit-content; cursor:pointer; color:var(--text)}
+.mode-details ul {margin-top:6px; padding-left:18px; list-style:disc; line-height:1.8}
 @supports (appearance: base-select) {
   @media (pointer:fine) {
     .console select:not([multiple],[size]), .console select:not([multiple],[size])::picker(select) {appearance:base-select}

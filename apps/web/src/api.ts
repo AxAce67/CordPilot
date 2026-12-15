@@ -73,7 +73,7 @@ export const api = {
 export const inviteUrl = (clientId: string) =>
   `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: clientId, scope: "bot applications.commands", permissions: "8" })}`;
 
-export type Mode = "always" | "auto" | "off";
+export type Mode = "readonly" | "always" | "auto" | "off";
 export interface Operation {
   id: string;
   source: "mcp" | "dashboard" | "slash";

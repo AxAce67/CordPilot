@@ -113,7 +113,7 @@ export type Step =
       channels: { channel: ChannelRef; description: string; emoji: string | null }[];
     }
   | { op: "update_onboarding"; enabled: boolean; mode: number; defaultChannels: ChannelRef[]; prompts: OnboardingPromptPlan[] }
-  | { op: "set_approval_mode"; mode: "always" | "auto" | "off"; from: "always" | "auto" | "off" }
+  | { op: "set_approval_mode"; mode: import("@cordpilot/db").ApprovalMode; from: import("@cordpilot/db").ApprovalMode }
   | import("../staff/schema").CaseStep
   | import("../security/lock").Lock
   | {op:"trap_notice";channelId:string}
