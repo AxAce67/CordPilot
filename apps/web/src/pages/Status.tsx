@@ -8,33 +8,26 @@ import { useI18n } from "../i18n";
 const REFRESH_MS = 60_000;
 const ICONS = { up: CircleCheck, degraded: CircleAlert, down: CircleX, maintenance: Wrench, unknown: CircleHelp };
 
-function dayState(d: StatusDay): StatusState {
-  if (d.down >= 5) return "down";
-  if (d.down || d.degraded) return "degraded";
-  if (d.maintenance) return "maintenance";
-  return d.up ? "up" : "unknown";
-}
+const SEGMENTS = ["up", "maintenance", "degraded", "down"] as const;
 
 function Bars({ days }: { days: StatusDay[] }) {
   const { t, lang } = useI18n();
   const describe = (d: StatusDay) => {
-    const state = dayState(d);
     const date = new Date(d.ts * 1000).toLocaleDateString(lang, { month: "short", day: "numeric", timeZone: "UTC" });
-    const text =
-      state === "unknown"
-        ? t("status.noData")
-        : state === "maintenance"
-          ? t("status.state.maintenance")
-          : state === "up"
-            ? t("status.dayOk")
-            : t("status.dayTrouble", { down: String(d.down), degraded: String(d.degraded) });
-    return `${date}: ${text}`;
+    const trouble = SEGMENTS.filter((s) => s !== "up" && d[s]).map((s) =>
+      t("status.minutes", { state: t(`status.state.${s}`), count: String(d[s]) }),
+    );
+    return `${date}: ${trouble.join(", ") || t(d.up ? "status.dayOk" : "status.noData")}`;
   };
   return (
     <div className="mt-4">
       <div className="status-bars" role="img" aria-label={t("status.bars")}>
         {days.map((d) => (
-          <span key={d.ts} data-state={dayState(d)} title={describe(d)} />
+          <span key={d.ts} title={describe(d)}>
+            {SEGMENTS.filter((s) => d[s]).map((s) => (
+              <i key={s} data-state={s} style={{ flexGrow: d[s] }} />
+            ))}
+          </span>
         ))}
       </div>
       <div className="mt-1.5 flex justify-between text-[11.5px] text-muted">
@@ -85,11 +78,12 @@ function Report({ report }: { report: StatusReport }) {
         })}
       </ul>
       <ul className="status-legend">
-        {(["up", "degraded", "down", "maintenance", "unknown"] as const).map((state) => (
+        {SEGMENTS.map((state) => (
           <li key={state} data-state={state}>
-            {t(`status.legend.${state}`)}
+            {t(`status.state.${state}`)}
           </li>
         ))}
+        <li data-state="unknown">{t("status.noData")}</li>
       </ul>
       <p className="mt-6 text-[13px] leading-relaxed text-muted">
         {t("status.note")}{" "}

@@ -715,7 +715,7 @@ button:enabled {
 }
 .status-overall,
 .status-state,
-.status-bars span,
+.status-bars i,
 .status-legend li {
   --state: var(--muted);
 }
@@ -737,7 +737,6 @@ button:enabled {
 .status-legend [data-state="down"] {
   --state: var(--danger);
 }
-.status-bars [data-state="unknown"],
 .status-legend [data-state="unknown"] {
   --state: var(--border);
 }
@@ -772,8 +771,15 @@ button:enabled {
   height: 30px;
 }
 .status-bars span {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  overflow: hidden;
   border-radius: 2px;
+  background: var(--border);
+}
+.status-bars i {
+  flex: 1 0 3px;
   background: var(--state);
 }
 .status-legend {
