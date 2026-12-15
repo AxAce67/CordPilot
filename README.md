@@ -1,4 +1,9 @@
-# CordPilot
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/logo-dark.svg">
+    <img src=".github/logo.svg" alt="CordPilot" height="44">
+  </picture>
+</h1>
 
 Claude CodeやCodexから、自然言語でDiscordサーバーを構築・管理するためのBot＋MCPサーバーです。
 

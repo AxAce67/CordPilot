@@ -147,6 +147,6 @@ export function createApp(deps: Deps) {
   api.route("/guilds", dashboard(core, config.publicUrl));
   app.route("/api/v1", api);
 
-  app.get("*", serveWeb(config.webDist));
+  app.get("*", serveWeb(config.webDist, config.publicUrl));
   return app;
 }

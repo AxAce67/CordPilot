@@ -46,7 +46,11 @@
 
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 :is(input:not([type=checkbox], [type=radio]), select, textarea):focus-visible { outline: none; }
-[data-theme="dark"] img[src="/mark.svg"] { filter: invert(1); }
+[data-theme="dark"] img[src="/favicon.svg"] { filter: invert(1); }
+.brand-logo { display: inline-flex; align-items: center; }
+.brand-logo img { height: 24px; width: auto; }
+.brand-dark, [data-theme="dark"] .brand-light { display: none; }
+[data-theme="dark"] .brand-dark { display: block; }
 
 @theme inline {
   --color-bg: var(--bg);

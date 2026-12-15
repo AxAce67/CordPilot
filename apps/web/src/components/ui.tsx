@@ -2,14 +2,14 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
 
 export function Mark({ className = "size-6" }: { className?: string }) {
-  return <img src="/mark.svg" alt="" className={className} />;
+  return <img src="/favicon.svg" alt="" className={className} />;
 }
 
 export function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2 text-text">
-      <Mark className="size-6" />
-      <span className="text-[16px] font-semibold tracking-[-0.01em]">CordPilot</span>
+    <Link to="/" className="brand-logo" aria-label="CordPilot">
+      <img src="/brand/logo.svg" alt="" className="brand-light" />
+      <img src="/brand/logo-white.svg" alt="" className="brand-dark" />
     </Link>
   );
 }

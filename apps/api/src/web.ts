@@ -14,6 +14,7 @@ const TYPES: Record<string, string> = {
   ".webp": "image/webp",
   ".woff2": "font/woff2",
   ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
   ".txt": "text/plain; charset=utf-8",
 };
 
@@ -31,7 +32,7 @@ function brotli(file: string, body?: Buffer) {
 }
 
 // Serves the built web app; unknown paths get index.html so client-side routes work on reload.
-export function serveWeb(root: string) {
+export function serveWeb(root: string, publicUrl: string) {
   const base = normalize(root + sep);
   void readdir(join(base, "assets"))
     .then(async (names) => {
@@ -58,8 +59,9 @@ export function serveWeb(root: string) {
         return c.body(new Uint8Array(body ?? (await readFile(file))), 200, headers);
       }
     }
-    const index = await readFile(join(base, "index.html")).catch(() => null);
+    const index = await readFile(join(base, "index.html"), "utf8").catch(() => null);
     if (!index) return c.text("web app is not built: run `pnpm --filter @cordpilot/web build`", 503);
-    return c.body(index, 200, { "content-type": TYPES[".html"]!, "cache-control": "no-cache" });
+    // Link previews need absolute URLs, and the public address is only known when the server starts.
+    return c.body(index.replaceAll("%PUBLIC_URL%", publicUrl), 200, { "content-type": TYPES[".html"]!, "cache-control": "no-cache" });
   };
 }
