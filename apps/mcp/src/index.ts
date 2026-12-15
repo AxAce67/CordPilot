@@ -7,7 +7,7 @@ import { createMcpServer } from "@cordpilot/mcp-server";
 const log = (...args: unknown[]) => console.error("[cordpilot-mcp]", ...args);
 
 const db = createDb();
-await runMigrations(db);
+await runMigrations();
 const ctx = { db, rest: createRest() };
 const server = createMcpServer(ctx, LOCAL_ACTOR, log);
 await server.connect(new StdioServerTransport());

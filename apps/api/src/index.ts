@@ -9,7 +9,7 @@ import { loadConfig } from "./config";
 
 const config = loadConfig();
 const db = createDb();
-await runMigrations(db);
+await runMigrations();
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const identity = createAuth(config, pool);
 await (await getMigrations(identity.auth.options)).runMigrations();

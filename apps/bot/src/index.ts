@@ -22,7 +22,7 @@ const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error("DISCORD_TOKEN が設定されていません");
 
 const db = createDb();
-await runMigrations(db);
+await runMigrations();
 
 const core = { db, rest: createRest(token) };
 const caps = await detectCapabilities(core.rest);

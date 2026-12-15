@@ -1,6 +1,4 @@
-import { createDb, runMigrations } from "./client";
+import { runMigrations } from "./client";
 
-const db = createDb();
-await runMigrations(db);
-await db.$client.end();
+await runMigrations();
 console.log("migrations applied");
