@@ -186,8 +186,8 @@ button:enabled { cursor: pointer; }
 .docs-side, .docs-toc { display: none; }
 @media (min-width: 1024px) { .docs-side { display: block; } .docs-mobile-nav { display: none; } }
 @media (min-width: 1280px) { .docs-toc { display: block; } }
-.docs-side nav, .docs-toc nav { position: sticky; top: 88px; max-height: calc(100dvh - 104px); overflow-y: auto; }
-.docs-side nav { display: grid; gap: 26px; font-size: 13.5px; padding-bottom: 24px; }
+.docs-toc nav { position: sticky; top: 88px; }
+.docs-side nav { display: grid; gap: 26px; font-size: 13.5px; }
 .docs-label { margin-bottom: 8px; font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--text) 50%, transparent); }
 .docs-side ul { display: grid; gap: 1px; }
 .docs-side .docs-label { padding-inline: 10px; }
