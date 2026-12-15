@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { Clients } from "../components/Clients";
 import { CodeBlock } from "../components/code";
 import { GITHUB, Page, useConfig } from "../components/layout";
@@ -71,7 +71,6 @@ export function Docs() {
   const { t, lang } = useI18n();
   const { slug = ORDER[0]! } = useParams();
   const navigate = useNavigate();
-  const { hash } = useLocation();
   const config = useConfig();
   const mcp = config?.mcpUrl ?? `${location.origin}/mcp`;
   const raw = source(lang, slug);
@@ -87,10 +86,6 @@ export function Docs() {
       document.title = "CordPilot";
     };
   }, [name]);
-
-  useEffect(() => {
-    if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
-  }, [slug, hash]);
 
   if (!raw) return <NotFound />;
 

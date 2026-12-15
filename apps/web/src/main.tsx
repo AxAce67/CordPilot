@@ -20,11 +20,25 @@ import "./styles.css";
 import { slideSwitchers } from "./components/switcher";
 import { ConfirmHost } from "./components/confirm";
 
-function ScrollToTop() {
+function ScrollOnNavigate() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
-    if (!hash) scrollTo({ top: 0, behavior: "instant" });
-  }, [pathname]);
+    if (!hash) {
+      scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
+    const id = decodeURIComponent(hash.slice(1));
+    const until = performance.now() + 3000;
+    let frame = 0;
+    // Lazy pages render after navigation, so wait for the target to appear.
+    const find = () => {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView();
+      else if (performance.now() < until) frame = requestAnimationFrame(find);
+    };
+    find();
+    return () => cancelAnimationFrame(frame);
+  }, [pathname, hash]);
   return null;
 }
 
@@ -32,7 +46,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <I18nProvider>
       <BrowserRouter>
-        <ScrollToTop />
+        <ScrollOnNavigate />
         <Suspense>
         <Routes>
           <Route path="/" element={<Home />} />

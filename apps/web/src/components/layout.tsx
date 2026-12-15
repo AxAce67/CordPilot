@@ -88,9 +88,9 @@ function Header() {
         <Logo />
         <nav className="site-nav max-lg:hidden">
           {links.map((l) => (
-            <a key={l.href} href={l.href} onClick={() => setOpen(false)}>
+            <Link key={l.href} to={l.href} onClick={() => setOpen(false)}>
               {l.label}
-            </a>
+            </Link>
           ))}
           <NavLink to="/docs">{t("nav.docs")}</NavLink>
         </nav>
@@ -120,9 +120,9 @@ function Header() {
       {open && (
         <nav className="site-menu lg:hidden">
           {links.map((l) => (
-            <a key={l.href} href={l.href} onClick={() => setOpen(false)}>
+            <Link key={l.href} to={l.href} onClick={() => setOpen(false)}>
               {l.label}
-            </a>
+            </Link>
           ))}
           <NavLink to="/docs">{t("nav.docs")}</NavLink>
           <a href={GITHUB}>GitHub</a>
@@ -170,7 +170,7 @@ function Footer() {
               <ul className="mt-4 space-y-2">
                 {links.map(([label, href]) => (
                   <li key={label}>
-                    {href.startsWith("/") && !href.includes("#") ? <Link to={href}>{label}</Link> : <a href={href}>{label}</a>}
+                    {href.startsWith("/") ? <Link to={href}>{label}</Link> : <a href={href}>{label}</a>}
                   </li>
                 ))}
               </ul>
