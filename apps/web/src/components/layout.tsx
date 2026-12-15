@@ -1,9 +1,10 @@
-import { Moon, Sun } from "lucide-react";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 import { api, inviteUrl, type Me } from "../api";
 import { useI18n } from "../i18n";
-import { buttonClass, Logo } from "./ui";
+import { BrandMark } from "./brands";
+import { buttonClass, DiscordIcon, Logo } from "./ui";
 
 export function useConfig() {
   const [config, setConfig] = useState<{ discordClientId: string; mcpUrl: string } | null>(null);
@@ -61,85 +62,140 @@ export function ThemeSwitch() {
   );
 }
 
-export type NavLink = { href: string; label: string };
+export const GITHUB = "https://github.com/AxAce67/CordPilot";
 
-export function Header({ links = [] }: { links?: NavLink[] }) {
+function Header() {
   const { t } = useI18n();
   const config = useConfig();
   const me = useMe();
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [pathname]);
+  const links = [
+    { href: "/#features", label: t("nav.features") },
+    { href: "/#tickets", label: t("nav.tickets") },
+    { href: "/#setup", label: t("nav.setup") },
+  ];
+  const invite = config && (
+    <a href={inviteUrl(config.discordClientId)} className={buttonClass("primary", "sm")}>
+      <DiscordIcon className="size-4" />
+      {t("nav.invite")}
+    </a>
+  );
   return (
-    <header className={links.length ? "site-header" : "border-b border-border"}>
-      <div className="mx-auto flex h-17 max-w-6xl items-center justify-between gap-1 px-5 sm:px-8">
-        <div className="flex items-center gap-12">
-          <Logo />
-          {links.length > 0 && (
-            <nav className="hidden items-center gap-6 text-[15px] font-medium lg:flex">
-              {links.map((l) => (
-                <a key={l.href} href={l.href} className="hover:underline underline-offset-5">
-                  {l.label}
-                </a>
-              ))}
-              <Link to="/docs" className="hover:underline">{t("nav.docs")}</Link>
-            </nav>
-          )}
-        </div>
-        <nav className="flex items-center gap-1">
+    <header className="site-header">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-10 px-5 sm:px-8">
+        <Logo />
+        <nav className="site-nav max-lg:hidden">
+          {links.map((l) => (
+            <a key={l.href} href={l.href} onClick={() => setOpen(false)}>
+              {l.label}
+            </a>
+          ))}
+          <NavLink to="/docs">{t("nav.docs")}</NavLink>
+        </nav>
+        <div className="ml-auto flex items-center gap-1">
+          <a href={GITHUB} className={`${buttonClass("ghost", "sm")} max-sm:hidden`} aria-label="GitHub">
+            <BrandMark name="github" className="size-4" />
+          </a>
           <LangSwitch />
           <ThemeSwitch />
+          <span className="mx-1.5 h-5 w-px bg-border max-sm:hidden" />
           {me ? (
-            <Link to="/dashboard" className={buttonClass("ghost", "sm")}>
-              {me.image && <img src={me.image} alt="" className="size-5 rounded-full" />}
+            <Link to="/dashboard" className={buttonClass("secondary", "sm")}>
+              {me.image && <img src={me.image} alt="" className="size-4 rounded-full" />}
               {t("nav.dashboard")}
             </Link>
           ) : (
-            <Link to="/login?next=/dashboard" className={buttonClass("primary", "sm")}>
+            <Link to="/login?next=/dashboard" className={buttonClass("ghost", "sm") + " text-text"}>
               {t("nav.login")}
             </Link>
           )}
-          {config && !links.length && (
-            <a href={inviteUrl(config.discordClientId)} className={`${buttonClass("primary", "sm")} ml-2 max-sm:hidden`}>
-              {t("nav.invite")}
-            </a>
-          )}
-        </nav>
+          <span className="ml-1 max-md:hidden">{invite}</span>
+          <button onClick={() => setOpen(!open)} className={`${buttonClass("ghost", "sm")} lg:hidden`} aria-expanded={open} aria-label="Menu">
+            {open ? <X className="size-4" /> : <Menu className="size-4" />}
+          </button>
+        </div>
       </div>
+      {open && (
+        <nav className="site-menu lg:hidden">
+          {links.map((l) => (
+            <a key={l.href} href={l.href} onClick={() => setOpen(false)}>
+              {l.label}
+            </a>
+          ))}
+          <NavLink to="/docs">{t("nav.docs")}</NavLink>
+          <a href={GITHUB}>GitHub</a>
+          {invite && <div className="pt-3 md:hidden">{invite}</div>}
+        </nav>
+      )}
     </header>
   );
 }
 
-export function Footer({ links = [] }: { links?: NavLink[] }) {
+function Footer() {
   const { t } = useI18n();
+  const config = useConfig();
+  const columns = [
+    [t("footer.product"), [
+      [t("nav.features"), "/#features"],
+      [t("nav.setup"), "/#setup"],
+      [t("nav.dashboard"), "/dashboard"],
+      ...(config ? [[t("nav.invite"), inviteUrl(config.discordClientId)]] : []),
+    ]],
+    [t("footer.resources"), [
+      [t("nav.docs"), "/docs"],
+      [t("footer.tools"), "/docs/tools"],
+      [t("footer.selfHost"), "/docs/self-hosting"],
+      [t("footer.source"), GITHUB],
+      [t("footer.issues"), `${GITHUB}/issues`],
+    ]],
+    [t("footer.legal"), [
+      [t("nav.terms"), "/terms"],
+      [t("nav.privacy"), "/privacy"],
+      [t("footer.license"), `${GITHUB}/blob/main/LICENSE`],
+    ]],
+  ] as const;
   return (
-    <footer className="border-t border-border">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-12 text-[13px] text-muted sm:flex-row sm:justify-between sm:px-8">
-        <div className="space-y-3">
+    <footer className="site-footer">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 pt-16 sm:px-8 md:grid-cols-[1fr_auto]">
+        <div>
           <Logo />
-          <p>{t("footer.tagline")}</p>
+          <p className="mt-3 max-w-xs text-[13.5px] leading-6 text-muted">{t("footer.tagline")}</p>
         </div>
-        <nav className="flex flex-wrap gap-x-6 gap-y-2 sm:justify-end">
-          {links.map((l) => (
-            <a key={l.href} href={l.href} className="hover:underline underline-offset-5">
-              {l.label}
-            </a>
+        <div className="grid grid-cols-2 gap-10 sm:grid-cols-3 sm:gap-16">
+          {columns.map(([title, links]) => (
+            <div key={title}>
+              <p className="site-footer-title">{title}</p>
+              <ul className="mt-4 space-y-2">
+                {links.map(([label, href]) => (
+                  <li key={label}>
+                    {href.startsWith("/") && !href.includes("#") ? <Link to={href}>{label}</Link> : <a href={href}>{label}</a>}
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-          <Link to="/docs">{t("nav.docs")}</Link>
-          <Link to="/terms">{t("nav.terms")}</Link>
-          <Link to="/privacy">{t("nav.privacy")}</Link>
-          <a href="/dashboard" className="hover:underline underline-offset-5">
-            {t("nav.dashboard")}
-          </a>
-        </nav>
+        </div>
+      </div>
+      <div className="mx-auto mt-14 flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 text-[12px] text-muted sm:px-8">
+        <span>© {new Date().getFullYear()} Aki · MIT License</span>
+        <span>{t("footer.notAffiliated")}</span>
+      </div>
+      <div aria-hidden className="pointer-events-none mx-auto mt-8 max-w-6xl px-5 select-none sm:px-8">
+        <img src="/brand/logo.svg" alt="" className="brand-light site-footer-mark" draggable={false} />
+        <img src="/brand/logo-white.svg" alt="" className="brand-dark site-footer-mark" draggable={false} />
       </div>
     </footer>
   );
 }
 
-export function Page({ children, links }: { children: ReactNode; links?: NavLink[] }) {
+export function Page({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <Header links={links} />
+      <Header />
       <main className="flex-1">{children}</main>
-      <Footer links={links} />
+      <Footer />
     </div>
   );
 }

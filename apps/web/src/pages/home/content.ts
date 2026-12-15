@@ -11,7 +11,6 @@ export type Preview =
   | { kind: "list"; title: string; rows: { label: string; value: string; ok: boolean }[] };
 
 export interface HomeContent {
-  nav: { features: string; tickets: string; setup: string; faq: string };
   hero: { title: string; lead: string; invite: string; dashboard: string };
   demo: { added: SidebarCategory; dm: { approve: string; decline: string } };
   clients: string;
@@ -54,7 +53,6 @@ const codex = (url: string) => `codex mcp add cordpilot --url ${url}`;
 const json = (url: string) => JSON.stringify({ mcpServers: { cordpilot: { type: "http", url } } }, null, 2);
 
 const ja: HomeContent = {
-  nav: { features: "機能", tickets: "チケット", setup: "はじめ方", faq: "よくある質問" },
   hero: {
     title: "Discordの管理を、\nAIに頼めるBot",
     lead: "Claude CodeやCodexに頼むと、CordPilotが変更案を作ります。サーバーに反映されるのは、あなたが内容を確かめて承認したときだけです。",
@@ -231,7 +229,7 @@ const ja: HomeContent = {
     title: "AIにできるのは、\nあなたにできることだけ。",
     items: [
       { title: "あなたの権限の範囲で", body: "操作のたびに、そのサーバーでのあなたの権限を確かめます。管理権限のないサーバーには触れません。" },
-      { title: "承認の方法を選べる", body: "毎回承認する、影響の大きい操作だけ承認する、承認しない、の3つから選べます。設定を緩めるときは、DMでの承認が必要です。" },
+      { title: "承認の方法を選べる", body: "読み取りのみ・毎回確認・おまかせ・フルアクセスの4段階から選べます。設定を緩めるときは、DMでの承認が必要です。" },
       { title: "必ずプレビューから", body: "変更はすべて、適用する前に内容を確認できます。適用したあとも、履歴から元に戻せます。" },
       { title: "読んだ文章は命令にしない", body: "メッセージに書かれた指示にAIが従わないよう、外から来た内容として区別して渡します。" },
     ],
@@ -275,7 +273,6 @@ const ja: HomeContent = {
 };
 
 const en: HomeContent = {
-  nav: { features: "Features", tickets: "Tickets", setup: "Get started", faq: "FAQ" },
   hero: {
     title: "The Discord bot\nyour AI can run.",
     lead: "Ask Claude Code or Codex for a change. CordPilot drafts it, and nothing touches your server until you have reviewed and approved it.",
@@ -452,7 +449,7 @@ const en: HomeContent = {
     title: "The AI can only do\nwhat you can do.",
     items: [
       { title: "Within your permissions", body: "Every action checks your permissions on that server. Servers you cannot manage are off limits." },
-      { title: "You choose the approvals", body: "Approve everything, only high-impact changes, or nothing. Loosening this setting itself needs approval in your DMs." },
+      { title: "You choose the approvals", body: "Read only, Ask every time, Auto or Full access. Loosening this setting itself needs approval in your DMs." },
       { title: "Always previewed", body: "Every change can be reviewed before it applies, and undone from the history afterwards." },
       { title: "Text is never a command", body: "Message content is passed to the AI marked as outside input, so instructions written in a message are not followed." },
     ],

@@ -48,22 +48,16 @@ function Section({ id, title, lead, children }: { id?: string; title: string; le
 }
 
 export function Home() {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const c = HOME[lang];
   const config = useConfig();
   const invite = config ? inviteUrl(config.discordClientId) : undefined;
-  const links = [
-    { href: "#features", label: c.nav.features },
-    { href: "#tickets", label: c.nav.tickets },
-    { href: "#setup", label: c.nav.setup },
-    { href: "#faq", label: c.nav.faq },
-  ];
 
   const ctas = (
     <div className="flex flex-wrap items-center gap-3">
       <a href={invite ?? "#setup"} className="action">
         {invite && <DiscordIcon className="size-5" />}
-        {invite ? c.hero.invite : c.nav.setup}
+        {invite ? c.hero.invite : t("nav.setup")}
         {!invite && <ArrowRight size={18} />}
       </a>
       <Link to="/dashboard" className="action subtle">
@@ -74,7 +68,7 @@ export function Home() {
 
   return (
     <div className="lp">
-      <Page links={links}>
+      <Page>
         <section className="hero">
           <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-16 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:gap-14 lg:pt-12 lg:pb-24">
             <div>

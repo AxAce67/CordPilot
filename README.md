@@ -194,3 +194,7 @@ pnpm db:generate  # スキーマ変更後にマイグレーションを生成
 - [ ] Phase 3：Bot機能（チケット、認証、自動ロール、ログ、レベル…）
 - [ ] Phase 4：Web Dashboard（承認・操作履歴）
 - [ ] Phase 5：外部Bot支援
+
+## ライセンス
+
+[MIT](LICENSE)
