@@ -5,11 +5,20 @@
   </picture>
 </h1>
 
-Claude CodeやCodexから、自然言語でDiscordサーバーを構築・管理するためのBot＋MCPサーバーです。
+Claude CodeやCodexなどのAIから、自然言語でDiscordサーバーを構築・管理するためのBot＋MCPサーバーです。変更は必ずプレビューされ、承認してから適用されます。
 
-> **現在の状態：Phase 2（Remote MCP＋Discord OAuth）＋サーバー構成管理**
-> サーバー設定・ロール・チャンネル・権限を宣言的に管理し、メンバー操作も行えます。ローカルMCP（stdio）と、Discordでログインして使うRemote MCP（HTTP）の両方に対応しています。
-> チケット機能とサーバー別管理画面を開発中です。[公開手順](docs/deploy.md)を参照してください。
+**公開版**：<https://cordpilot.aki.sh> ・ [ドキュメント](https://cordpilot.aki.sh/docs)
+
+## すぐに使う（公開版）
+
+1. [cordpilot.aki.sh](https://cordpilot.aki.sh) の「Discordに追加」から、Botをサーバーに追加する
+2. AIクライアントにMCPサーバーを登録する
+   ```sh
+   claude mcp add --transport http cordpilot https://cordpilot.aki.sh/mcp
+   ```
+3. Claude Codeの `/mcp` から認証し、「操作できるサーバーを教えて」と頼む
+
+他のAIクライアントの設定は[はじめ方](https://cordpilot.aki.sh/docs/getting-started)にあります。自分で動かす場合は[セットアップ](#セットアップ)と[本番環境での公開手順](docs/deploy.md)を参照してください。
 
 ## 仕組み
 
@@ -94,7 +103,7 @@ AIが自分で承認できないように、AIからの変更をDiscordのDMで�
 
 ### 対応していないもの
 - バニティURLの変更（Discord APIでBotから変更できないため）
-- 他のBotのスラッシュコマンド権限（外部Bot支援のPhaseで対応予定）
+- 他のBotのスラッシュコマンド権限
 - 他のユーザーのメッセージ内容の取得には、Developer Portalで「Message Content Intent」を有効にする必要があります
 
 ## セットアップ
@@ -185,15 +194,9 @@ packages/
 ```sh
 pnpm test         # vitest
 pnpm typecheck
+pnpm format       # Prettier
 pnpm db:generate  # スキーマ変更後にマイグレーションを生成
 ```
-
-## ロードマップ
-- [x] Phase 1：Spec＋plan/apply、ローカルMCP
-- [x] Phase 2：Remote MCP（Hono, Streamable HTTP）＋ Discord OAuth ＋ ユーザーごとの権限検証
-- [ ] Phase 3：Bot機能（チケット、認証、自動ロール、ログ、レベル…）
-- [ ] Phase 4：Web Dashboard（承認・操作履歴）
-- [ ] Phase 5：外部Bot支援
 
 ## ライセンス
 
