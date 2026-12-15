@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { ApiError, guildApi, type Detail, type Overview } from "../api";
 import { useI18n } from "../i18n";
-import { OperationView, Pager, Rows, useLabels, type Execute } from "./dashboard/Operations";
+import { OperationView, Pager, Rows, type Execute } from "./dashboard/Operations";
 import { Settings, Summary } from "./dashboard/Overview";
 import { sections, isEditor } from "./dashboard/sections";
 import { PageHeader, Shell } from "./dashboard/Shell";
@@ -28,6 +28,10 @@ function Server({ id, section }: { id: string; section: string }) {
   );
 }
 
+const backLabel = (section: string, ja: boolean) => {
+  const entry = sections.find(([key]) => key === section)!;
+  return ja ? `${entry[1]}に戻る` : `Back to ${entry[2]}`;
+};
 const pageNumber = (value: string | null) => (value && /^[1-9]\d{0,4}$/.test(value) ? Number(value) : 1);
 
 function useOperations(id: string, section: string) {
@@ -45,7 +49,6 @@ function useOperations(id: string, section: string) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(0);
   const [notice, setNotice] = useState<{ id: string; section: string; text: string }>();
-  const { label } = useLabels();
   const sync = () => {
     reads.clear();
     update((v) => v + 1);
@@ -107,7 +110,7 @@ function useOperations(id: string, section: string) {
     try {
       const result = await task();
       const next = result.operationId ?? selected;
-      setNotice({ id: next, section, text: result.reason || (next === selected ? label(result.status) : "") });
+      setNotice({ id: next, section, text: result.reason ?? "" });
       sync();
       if (next !== selected) go(next, 1);
     } catch (e) {
@@ -209,6 +212,7 @@ function Section({
   base: string;
 }) {
   const { selected, page, part, go, detail, busy, execute } = state;
+  const { lang } = useI18n();
   const client = guildApi(id);
   if (selected)
     return detail?.id === selected ? (
@@ -218,6 +222,7 @@ function Section({
         execute={execute}
         busy={busy || state.refreshing}
         close={() => go("")}
+        back={backLabel(section, lang === "ja")}
         page={part}
         change={(n) => go(selected, page, n)}
       />

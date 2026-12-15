@@ -171,6 +171,7 @@ export function OperationView({
   execute,
   busy,
   close,
+  back,
   page,
   change,
 }: {
@@ -179,6 +180,7 @@ export function OperationView({
   execute: Execute;
   busy: boolean;
   close: () => void;
+  back: string;
   page: number;
   change: (page: number) => void;
 }) {
@@ -222,7 +224,7 @@ export function OperationView({
           {ja ? "下の内容でよければ適用してください。適用した後も、操作履歴から取り消せます。" : "Apply if the changes below look right. You can revert it later from History."}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" disabled={busy} onClick={() => confirm({ title: ja ? "この変更案を破棄しますか？" : "Discard this plan?", body: ja ? "サーバーには何も反映されません。破棄した変更案は元に戻せません。" : "Nothing is changed on the server. This can't be undone.", action: ja ? "破棄する" : "Discard", danger: true }, async () => ({ ...(await client.discard(op.id)), reason: ja ? "変更案を破棄しました。サーバーには何も反映していません。" : "Plan discarded. Nothing was changed." }))}>
+          <Button variant="ghost" disabled={busy} onClick={() => confirm({ title: ja ? "この変更案を破棄しますか？" : "Discard this plan?", body: ja ? "サーバーには何も反映されません。破棄した変更案は元に戻せません。" : "Nothing is changed on the server. This can't be undone.", action: ja ? "破棄する" : "Discard", danger: true }, () => client.discard(op.id))}>
             {ja ? "破棄" : "Discard"}
           </Button>
           <Button disabled={busy} onClick={() => execute(() => client.apply(op.id))}>
@@ -231,12 +233,25 @@ export function OperationView({
           </Button>
         </div>
       </div>
+    ) : op.status === "applied" || op.status === "discarded" ? (
+      <div className={"callout " + (op.status === "applied" ? "ok" : "neutral")}>
+        <p>
+          <strong className="block">{op.status === "applied" ? (ja ? "Discordに反映しました" : "Applied to Discord") : ja ? "変更案を破棄しました" : "Plan discarded"}</strong>
+          {op.status === "applied"
+            ? ja ? "問題があれば、このページの下から取り消し案を作れます。" : "If something is wrong, prepare a revert at the bottom of this page."
+            : ja ? "サーバーには何も反映していません。" : "Nothing was changed on the server."}
+        </p>
+        <Button variant="secondary" onClick={close}>
+          <ArrowLeft size={15} />
+          {back}
+        </Button>
+      </div>
     ) : null;
   return (
     <div className="min-w-0 space-y-6 text-sm">
       <button onClick={close} className="inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-text">
         <ArrowLeft size={14} />
-        {ja ? "戻る" : "Back"}
+        {back}
       </button>
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-3">
