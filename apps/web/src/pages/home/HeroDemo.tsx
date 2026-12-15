@@ -75,7 +75,7 @@ function Panel({ item, approved, active }: { item: HomeContent["chat"]["items"][
           <Call key={call.tool + i} call={call} approved={approved} delay={(i + 1) * STEP} />
         ))}
       </div>
-      <div className="rise mt-auto grid justify-items-start gap-2" style={{ animationDelay: `${(item.calls.length + 1) * STEP}s` }}>
+      <div className="rise grid justify-items-start gap-2" style={{ animationDelay: `${(item.calls.length + 1) * STEP}s` }}>
         <p className="max-w-[90%] rounded-xl rounded-bl-sm bg-surface-2 px-3.5 py-2.5 text-[13.5px] leading-relaxed">{item.answer}</p>
       </div>
       <div className="rise" style={{ animationDelay: `${(item.calls.length + 2) * STEP}s` }}>

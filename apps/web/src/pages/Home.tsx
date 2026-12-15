@@ -76,7 +76,7 @@ export function Home() {
     <div className="lp">
       <Page links={links}>
         <section className="hero">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-16 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:gap-14 lg:pt-24 lg:pb-28">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-16 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:gap-14 lg:pt-12 lg:pb-24">
             <div>
               <h1>
                 <Lines text={c.hero.title} />
