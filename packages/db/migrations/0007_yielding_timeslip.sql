@@ -1,0 +1,1 @@
+ALTER TABLE "tickets" ADD COLUMN "classic" boolean DEFAULT false NOT NULL;

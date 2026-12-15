@@ -43,6 +43,62 @@
       "when": 1795921439794,
       "tag": "0005_ticket_design",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796709307765,
+      "tag": "0006_drop_custom_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797222788439,
+      "tag": "0007_yielding_timeslip",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797224261431,
+      "tag": "0008_previous_silver_samurai",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797231593651,
+      "tag": "0009_deliveries",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797244738325,
+      "tag": "0010_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797259368262,
+      "tag": "0011_staff",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797260735729,
+      "tag": "0012_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797261023586,
+      "tag": "0013_automation",
+      "breakpoints": true
     }
   ]
 }
