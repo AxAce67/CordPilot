@@ -23,6 +23,8 @@ export interface HomeContent {
     added: SidebarCategory;
     dm: { approve: string; decline: string };
   };
+  flow: { label: string; title: string; steps: { title: string; body: string }[] };
+  dashboard: { label: string; title: string; lead: string; points: { title: string; body: string }[]; mock: { nav: string[]; heading: string; start: string; steps: string[]; set: string; features: [string, string][] } };
   examples: { label: string; title: string; lead: string; items: { tab: string; prompt: string; reply: string; result: ExampleResult; note: string }[] };
   tickets: {
     label: string;
@@ -78,6 +80,33 @@ const ja: HomeContent = {
     ],
     added: { name: "サポート", added: true, channels: [{ name: "お問い合わせ", added: true }, { name: "対応ログ", added: true, locked: true }] },
     dm: { approve: "承認", decline: "却下" },
+  },
+  flow: {
+    label: "仕組み",
+    title: "頼む、確かめる、反映する。",
+    steps: [
+      { title: "AIに頼む", body: "「問い合わせ窓口を作って」のように、やりたいことを普段の言葉で伝えます。" },
+      { title: "変更案を確かめる", body: "何が追加・変更・削除されるかを一覧で確認します。この時点では、まだ何も変わりません。" },
+      { title: "承認して反映", body: "承認すると反映されます。あとで問題に気づいても、履歴からいつでも元に戻せます。" },
+    ],
+  },
+  dashboard: {
+    label: "ダッシュボード",
+    title: "AIを使わない日も、\n画面から管理できます。",
+    lead: "ブラウザのダッシュボードから、同じ機能を設定できます。保存する前に変更案を確認するので、AI経由と同じように安全です。",
+    points: [
+      { title: "はじめの設定", body: "おすすめの順番で、スパム対策やログ、バックアップを設定できます。" },
+      { title: "メンバーの対応", body: "名前で検索して、警告やタイムアウト、記録の確認ができます。" },
+      { title: "変更の履歴", body: "誰がいつ何を変えたかが残り、ボタン一つで元に戻せます。" },
+    ],
+    mock: {
+      nav: ["概要", "サーバー構成", "メンバー", "セキュリティ", "チケット"],
+      heading: "はじめの設定",
+      start: "おすすめの順番です。3個中1個が完了しています。",
+      steps: ["スパム・荒らし対策をオンにする", "ログの送信先を決める", "定期バックアップを有効にする"],
+      set: "設定する",
+      features: [["自動ロール", "オン"], ["参加認証", "未設定"], ["チケット", "2件"]],
+    },
   },
   examples: {
     label: "使用例",
@@ -259,6 +288,33 @@ const en: HomeContent = {
     ],
     added: { name: "Support", added: true, channels: [{ name: "contact", added: true }, { name: "desk-log", added: true, locked: true }] },
     dm: { approve: "Approve", decline: "Decline" },
+  },
+  flow: {
+    label: "How it works",
+    title: "Ask, review, apply.",
+    steps: [
+      { title: "Ask your AI", body: "Describe what you want in plain words, like “set up a support desk”." },
+      { title: "Review the plan", body: "See exactly what will be added, changed or removed. Nothing has changed yet." },
+      { title: "Approve and apply", body: "Changes go live when you approve. If something is off later, revert it from history." },
+    ],
+  },
+  dashboard: {
+    label: "Dashboard",
+    title: "No AI today?\nUse the dashboard.",
+    lead: "Every feature can also be set up in the browser. Changes are previewed before they are saved, just like through your AI.",
+    points: [
+      { title: "Getting started", body: "Turn on spam protection, logs and backups in a recommended order." },
+      { title: "Member actions", body: "Search members by name, then warn, time out or review their history." },
+      { title: "Change history", body: "See who changed what and when, and undo it with one click." },
+    ],
+    mock: {
+      nav: ["Overview", "Structure", "Members", "Security", "Tickets"],
+      heading: "Getting started",
+      start: "Recommended order. 1 of 3 done.",
+      steps: ["Turn on spam protection", "Choose where logs go", "Enable scheduled backups"],
+      set: "Set up",
+      features: [["Auto roles", "On"], ["Verification", "Off"], ["Tickets", "2"]],
+    },
   },
   examples: {
     label: "Examples",

@@ -7,7 +7,7 @@ export function Setup({ content, mcpUrl, invite, inviteLabel }: { content: HomeC
   const [client, setClient] = useState(0);
   const c = content.clients[client]!;
   return (
-    <ol className="divide-y divide-border rounded-lg border border-border bg-surface">
+    <ol className="divide-y divide-border rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]">
       {content.steps.map((title, i) => (
         <li key={title} className="grid gap-5 p-6 sm:p-8 md:grid-cols-[17rem_1fr] md:gap-10">
           <div>
