@@ -14,7 +14,7 @@ export function useConfig() {
   return config;
 }
 
-export function useMe() {
+function useMe() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   useEffect(() => {
     api.me().then(setMe, () => setMe(null));

@@ -134,7 +134,7 @@ export async function listMessages(ctx: Ctx, actor: Actor, guildId: string, chan
   }));
 }
 
-export interface InspectQuery {
+interface InspectQuery {
   channel?: string;
   role?: string;
   member?: string;

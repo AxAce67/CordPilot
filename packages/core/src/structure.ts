@@ -16,7 +16,7 @@ export const STRUCTURE_SECTIONS = [
   "welcomeScreen",
   "onboarding",
 ] as const;
-export type StructureSection = (typeof STRUCTURE_SECTIONS)[number];
+type StructureSection = (typeof STRUCTURE_SECTIONS)[number];
 
 export interface StructureOptions {
   view?: "auto" | "summary" | "full";

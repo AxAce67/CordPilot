@@ -21,7 +21,7 @@ export type MemberSelector = z.infer<typeof MemberSelectorSchema>;
 const Target = { user: UserId.optional(), select: MemberSelectorSchema.optional() };
 const Reason = z.string().max(400).optional().describe("Shown in the audit log");
 
-export const MemberActionSchema = z.discriminatedUnion("action", [
+const MemberActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("add_roles"), ...Target, roles: z.array(z.string()).min(1).describe("Role names or IDs"), reason: Reason }),
   z.object({ action: z.literal("remove_roles"), ...Target, roles: z.array(z.string()).min(1).describe("Role names or IDs"), reason: Reason }),
   z.object({ action: z.literal("set_nickname"), user: UserId, nickname: z.string().max(32).nullable().describe("null = reset"), reason: Reason }),

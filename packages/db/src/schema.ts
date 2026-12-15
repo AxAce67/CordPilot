@@ -21,7 +21,7 @@ export const moduleConfigs = pgTable(
   (t) => [primaryKey({ columns: [t.guildId, t.module] })],
 );
 
-export type OperationStatus = "planned" | "awaiting_approval" | "applying" | "applied" | "failed" | "declined" | "superseded" | "discarded";
+type OperationStatus = "planned" | "awaiting_approval" | "applying" | "applied" | "failed" | "declined" | "superseded" | "discarded";
 
 export const operations = pgTable(
   "operations",
@@ -62,7 +62,7 @@ export const approvalSettings = pgTable(
   (t) => [primaryKey({ columns: [t.guildId, t.userId] })],
 );
 
-export type TicketStatus = "open" | "closed" | "deleted";
+type TicketStatus = "open" | "closed" | "deleted";
 
 export const tickets = pgTable(
   "tickets",

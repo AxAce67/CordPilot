@@ -86,7 +86,7 @@ export interface StoredTicketType extends Omit<z.infer<typeof TicketTypeSchema>,
   parentChannelId: string | null;
   staffRoleIds: string[];
 }
-export interface StoredPanel extends Omit<z.infer<typeof PanelSchema>, "channel"> {
+interface StoredPanel extends Omit<z.infer<typeof PanelSchema>, "channel"> {
   channelId: string;
   messageId?: string;
   rendered?: string;
@@ -112,7 +112,7 @@ export function formatDuration(ms: number, lang: "ja" | "en"): string {
   return lang === "ja" ? `${days}日${hours % 24 ? `${hours % 24}時間` : ""}` : `${days}d${hours % 24 ? ` ${hours % 24}h` : ""}`;
 }
 
-export interface PanelExtras {
+interface PanelExtras {
   lang: "ja" | "en";
   iconUrl?: string | null;
   stats?: { open: number; avgFirstResponseMs: number | null };
@@ -155,7 +155,7 @@ export function panelMessage(panel: StoredPanel, types: StoredTicketType[], extr
   };
 }
 
-export const guildIconUrl = (guildId: string, hash: unknown) =>
+const guildIconUrl = (guildId: string, hash: unknown) =>
   typeof hash === "string" && hash ? `https://cdn.discordapp.com/icons/${guildId}/${hash}.${hash.startsWith("a_") ? "gif" : "png"}?size=128` : null;
 
 export function toTicketsInput(config: TicketsConfig): TicketsConfigInput {

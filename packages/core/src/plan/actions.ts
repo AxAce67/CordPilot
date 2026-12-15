@@ -11,7 +11,7 @@ const ChannelRef = z.string().describe("Channel name or ID");
 const ImageUrl = z.string().describe("https image URL");
 const Time = z.string().datetime({ offset: true }).describe("ISO 8601, e.g. 2026-12-01T20:00:00+09:00");
 
-export const ServerActionSchema = z.discriminatedUnion("action", [
+const ServerActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("set_image"), target: z.enum(["icon", "banner", "splash"]), url: ImageUrl.nullable().describe("null = remove") }),
   z.object({
     action: z.literal("create_invite"),

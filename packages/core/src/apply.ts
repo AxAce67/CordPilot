@@ -7,7 +7,7 @@ import { AFTER_CREATE_KEYS } from "./channel-attrs";
 import type { ChannelRef, OverwritePlan, ParentRef, Plan, RoleRef, Step } from "./plan";
 import { compareRoles } from "./snapshot";
 
-export interface StepResult {
+interface StepResult {
   index: number;
   ok: boolean;
   id?: string;

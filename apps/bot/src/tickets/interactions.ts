@@ -190,7 +190,7 @@ async function act(rt: TicketRuntime, i: RepliableInteraction<"cached">, ticket:
       require(ticket.status === "closed", "ticketOpenNow");
       if (i.isButton()) await i.update(closedView(ticket, config, { reopenedBy: i.user.id }));
       else await ack();
-      await rt.reopen(ticket, i.user.id, config);
+      await rt.reopen(ticket, config);
       return done();
     case "delete":
       require(staff, "staffOnly");

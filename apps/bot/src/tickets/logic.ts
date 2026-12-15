@@ -45,7 +45,7 @@ const ACTIONS = [
 ] as const;
 export type TicketActionName = (typeof ACTIONS)[number];
 
-export type TicketAction =
+type TicketAction =
   | { kind: "open"; panel: string; type: string }
   | { kind: "select"; panel: string }
   | { kind: "form"; panel: string; type: string }

@@ -14,7 +14,7 @@ import type { Config } from "./config";
 import { dashboard } from "./dashboard";
 import { serveWeb } from "./web";
 
-export interface Deps {
+interface Deps {
   db: Db;
   pool: Pool;
   rest: Ctx["rest"];

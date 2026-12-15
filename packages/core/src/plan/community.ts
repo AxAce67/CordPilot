@@ -9,7 +9,7 @@ import type { ChannelRef, OnboardingPromptPlan, RoleRef, Step } from "./types";
 const idsOf = (refs: (RoleRef | ChannelRef)[]) =>
   refs.every((r) => r.kind === "role" || r.kind === "existing") ? refs.map((r) => (r as { id: string }).id).sort() : undefined;
 
-export function canonicalWelcome(enabled: boolean, w: Pick<APIGuildWelcomeScreen, "description" | "welcome_channels">) {
+function canonicalWelcome(enabled: boolean, w: Pick<APIGuildWelcomeScreen, "description" | "welcome_channels">) {
   return {
     enabled,
     description: w.description ?? null,
@@ -17,7 +17,7 @@ export function canonicalWelcome(enabled: boolean, w: Pick<APIGuildWelcomeScreen
   };
 }
 
-export function canonicalOnboarding(o: Pick<APIGuildOnboarding, "enabled" | "mode" | "default_channel_ids" | "prompts">) {
+function canonicalOnboarding(o: Pick<APIGuildOnboarding, "enabled" | "mode" | "default_channel_ids" | "prompts">) {
   return {
     enabled: o.enabled,
     mode: o.mode,

@@ -1,7 +1,7 @@
 import { intentStatus, type Ctx } from "@cordpilot/core";
 import { GatewayIntentBits } from "discord.js";
 
-export interface Capabilities {
+interface Capabilities {
   intents: GatewayIntentBits[];
   members: boolean;
   messageContent: boolean;

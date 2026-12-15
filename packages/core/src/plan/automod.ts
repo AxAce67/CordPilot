@@ -7,7 +7,7 @@ import type { ApiBody, AutoModActionPlan, ChannelRef, RoleRef, Step } from "./ty
 
 export const TRIGGER_TYPES = { keyword: 1, spam: 3, preset: 4, mention_spam: 5, member_profile: 6 } as const;
 export const PRESETS = { profanity: 1, sexual_content: 2, slurs: 3 } as const;
-export const ACTION_TYPES = { block: 1, alert: 2, timeout: 3, block_interaction: 4 } as const;
+const ACTION_TYPES = { block: 1, alert: 2, timeout: 3, block_interaction: 4 } as const;
 const METADATA_KEYS: Record<number, string[]> = {
   1: ["keyword_filter", "regex_patterns", "allow_list"],
   3: [],
@@ -36,7 +36,7 @@ const pick = (type: number, metadata: Record<string, unknown> = {}) =>
 const actionMetadata = (a: { type: number; metadata?: Record<string, unknown> }) =>
   a.type === 1 ? { custom_message: a.metadata?.custom_message || null } : a.type === 3 ? { duration_seconds: a.metadata?.duration_seconds } : {};
 
-export function canonicalRule(r: Pick<APIAutoModerationRule, "name" | "event_type" | "trigger_type" | "trigger_metadata" | "actions" | "enabled" | "exempt_roles" | "exempt_channels">) {
+function canonicalRule(r: Pick<APIAutoModerationRule, "name" | "event_type" | "trigger_type" | "trigger_metadata" | "actions" | "enabled" | "exempt_roles" | "exempt_channels">) {
   return {
     name: r.name,
     event_type: r.event_type,

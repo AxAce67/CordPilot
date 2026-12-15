@@ -47,14 +47,14 @@ export interface Snapshot {
   widget: { enabled: boolean; channelId: string | null };
 }
 
-export interface SnapSound {
+interface SnapSound {
   id: string;
   name: string;
   volume: number;
   emoji: string | null;
 }
 
-export interface SnapEmoji {
+interface SnapEmoji {
   id: string;
   name: string;
   roles: string[];
@@ -62,7 +62,7 @@ export interface SnapEmoji {
   managed: boolean;
 }
 
-export interface SnapSticker {
+interface SnapSticker {
   id: string;
   name: string;
   description: string;

@@ -46,7 +46,7 @@ export interface Guild {
   name: string;
 }
 
-export interface PublicConfig {
+interface PublicConfig {
   discordClientId: string;
   mcpUrl: string;
 }
@@ -110,7 +110,7 @@ interface Ticket {
   createdAt: string;
   claimedBy: string | null;
 }
-export interface TicketPage { rows: Ticket[]; more: boolean }
+interface TicketPage { rows: Ticket[]; more: boolean }
 export interface Overview {
  insights?: Awaited<ReturnType<typeof import("../../../packages/core/src/modules/admissions").insights>> | null
   server: { name: string; channels: number; roles: number; openTickets: number };

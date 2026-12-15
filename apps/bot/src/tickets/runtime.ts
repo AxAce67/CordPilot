@@ -365,7 +365,7 @@ export class TicketRuntime {
       .catch(() => {});
   }
 
-  async reopen(ticket: Ticket, actorId: string, config: TicketsConfig | null) {
+  async reopen(ticket: Ticket, config: TicketsConfig | null) {
     const updated = await this.db
       .update(tickets)
       .set({ status: "open", closedAt: null, closedBy: null, closeReason: null, deleteAt: null, lastActivityAt: new Date() })

@@ -97,7 +97,7 @@ const STRINGS = {
   transcriptReady: { ja: "会話記録を作成しました。", en: "Here is the transcript." },
 } as const;
 
-export type MessageKey = keyof typeof STRINGS;
+type MessageKey = keyof typeof STRINGS;
 
 export function t(lang: Lang, key: MessageKey, vars: Record<string, string | number> = {}): string {
   return STRINGS[key][lang].replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? `{${k}}`));

@@ -3,10 +3,9 @@ import { Link } from "react-router";
 import { Info, TriangleAlert } from "lucide-react";
 import { CodeBlock } from "./code";
 
-// Only what the docs use: headings (## Title {#id}), paragraphs, lists, fenced code (```sh title="file"),
-// tables, notes (> text, > ! warning) and :::name directives. Everything renders as text, never as HTML.
+// A deliberately small subset rendered as text, so docs can never inject HTML.
 
-export interface Heading {
+interface Heading {
   id: string;
   text: string;
   level: 2 | 3;

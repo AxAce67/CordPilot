@@ -2,7 +2,7 @@ import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { request } from "node:https";
 import { BlockList, isIP } from "node:net";
 
-export type MediaFormat = "png" | "jpeg" | "gif" | "webp" | "mp3" | "ogg";
+type MediaFormat = "png" | "jpeg" | "gif" | "webp" | "mp3" | "ogg";
 
 const MIME: Record<MediaFormat, string> = {
   png: "image/png",
@@ -67,7 +67,7 @@ const safeLookup: typeof dnsLookup = ((hostname: string, options: object, callba
   });
 }) as typeof dnsLookup;
 
-export interface FetchedMedia {
+interface FetchedMedia {
   data: Buffer;
   format: MediaFormat;
   dataUri: string;

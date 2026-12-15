@@ -3,7 +3,7 @@ import { stableStringify } from "./util";
 
 export type RawChannel = Record<string, unknown>;
 
-export interface ChannelAttr {
+interface ChannelAttr {
   key: string;
   api: string;
   label: string;

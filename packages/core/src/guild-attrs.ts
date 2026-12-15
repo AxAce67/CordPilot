@@ -1,6 +1,6 @@
 export type ChannelSlot = "text" | "voice";
 
-export interface GuildAttr {
+interface GuildAttr {
   key: string;
   api: string;
   label: string;

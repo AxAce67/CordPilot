@@ -95,7 +95,6 @@ export function HeroDemo({ chat }: { chat: HomeContent["chat"] }) {
     const id = setTimeout(() => setAuto(true), 10_000);
     return () => clearTimeout(id);
   }, [auto, picked]);
-  const item = chat.items[index]!;
   return (
     <div className="lp-chat" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <div role="tablist" className="lp-chat-tabs">
