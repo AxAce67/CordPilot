@@ -1,10 +1,28 @@
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { HomeContent, ToolCall } from "./content";
+import { BotMessage, ChannelSidebar, D, Embed } from "../../components/discord";
+import type { HomeContent, Preview, ToolCall } from "./content";
 
 const STEP = 0.45;
 
 const duration = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
+
+function PreviewCard({ preview }: { preview: Preview }) {
+  if (preview.kind === "channels") {
+    return (
+      <div className="w-48 overflow-hidden rounded-lg">
+        <ChannelSidebar categories={preview.categories} />
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-lg p-3" style={{ background: D.bg }}>
+      <BotMessage time={preview.time}>
+        <Embed color={preview.color} title={preview.title} description={preview.body} />
+      </BotMessage>
+    </div>
+  );
+}
 
 function Call({ call, approved, delay }: { call: ToolCall; approved: string; delay: number }) {
   return (
@@ -14,7 +32,7 @@ function Call({ call, approved, delay }: { call: ToolCall; approved: string; del
         <span className="min-w-0 truncate font-mono text-muted">{call.args}</span>
         <span className="ml-auto flex shrink-0 items-center gap-2">
           {call.approved && (
-            <span className="flex items-center gap-1 rounded bg-warn-soft px-1.5 py-px font-medium text-warn">
+            <span className="flex items-center gap-1 rounded bg-[#5865f2]/12 px-1.5 py-px font-medium text-[#5865f2] dark:text-[#949cf7]">
               <Check className="size-3" />
               {approved}
             </span>
@@ -65,18 +83,18 @@ export function HeroDemo({ chat }: { chat: HomeContent["chat"] }) {
           </button>
         ))}
       </div>
-      <div key={index} className="flex min-h-[380px] flex-col gap-3 p-4 sm:p-5" aria-live="polite">
+      <div key={index} className="flex min-h-[500px] flex-col gap-3 p-4 sm:p-5" aria-live="polite">
         <p className="rise ml-auto max-w-[85%] rounded-xl rounded-br-sm bg-text px-3.5 py-2.5 text-[13.5px] leading-relaxed text-bg">{item.ask}</p>
         <div className="space-y-1.5">
           {item.calls.map((call, i) => (
             <Call key={call.tool + i} call={call} approved={chat.approved} delay={(i + 1) * STEP} />
           ))}
         </div>
-        <div className="rise mt-auto flex gap-3" style={{ animationDelay: `${(item.calls.length + 1) * STEP}s` }}>
-          <span className="lp-chat-ai" aria-hidden>
-            ✳
-          </span>
-          <p className="text-[13.5px] leading-relaxed">{item.answer}</p>
+        <div className="rise mt-auto grid justify-items-start gap-2" style={{ animationDelay: `${(item.calls.length + 1) * STEP}s` }}>
+          <p className="max-w-[90%] rounded-xl rounded-bl-sm bg-surface-2 px-3.5 py-2.5 text-[13.5px] leading-relaxed">{item.answer}</p>
+        </div>
+        <div className="rise" style={{ animationDelay: `${(item.calls.length + 2) * STEP}s` }}>
+          <PreviewCard preview={item.preview} />
         </div>
       </div>
     </div>

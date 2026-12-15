@@ -11,6 +11,10 @@ export type ExampleResult =
 
 export type ToolCall = { tool: string; args: string; out: string; ms: number; approved?: boolean };
 
+export type Preview =
+  | { kind: "channels"; categories: SidebarCategory[] }
+  | { kind: "message"; time: string; color: string; title: string; body: string };
+
 export interface HomeContent {
   nav: { examples: string; tickets: string; setup: string; faq: string };
   hero: { title: string; lead: string; invite: string; dashboard: string };
@@ -20,7 +24,7 @@ export interface HomeContent {
     added: SidebarCategory;
     dm: { approve: string; decline: string };
   };
-  chat: { approved: string; items: { tab: string; ask: string; calls: ToolCall[]; answer: string }[] };
+  chat: { approved: string; items: { tab: string; ask: string; calls: ToolCall[]; answer: string; preview: Preview }[] };
   flow: { label: string; title: string; steps: { title: string; body: string }[]; client: string; plan: { title: string; rows: Change[] } };
   dashboard: { label: string; title: string; lead: string; points: { title: string; body: string }[]; mock: { server: string; mode: string; search: string; stats: [string, string][]; set: string } };
   examples: { label: string; title: string; lead: string; items: { tab: string; prompt: string; reply: string; result: ExampleResult; note: string }[] };
@@ -76,7 +80,7 @@ const ja: HomeContent = {
     dm: { approve: "承認", decline: "却下" },
   },
   chat: {
-    approved: "承認済み",
+    approved: "DMで承認",
     items: [
       {
         tab: "問い合わせ窓口",
@@ -87,6 +91,7 @@ const ja: HomeContent = {
           { tool: "apply_changes", args: "op_7f3a", out: "3件を反映しました", ms: 1840, approved: true },
         ],
         answer: "#お問い合わせ と #対応ログ を作りました。#対応ログ は Staff だけが見られます。",
+        preview: { kind: "channels", categories: [{ name: "サポート", added: true, channels: [{ name: "お問い合わせ", added: true }, { name: "対応ログ", added: true, locked: true }] }] },
       },
       {
         tab: "荒らし対策",
@@ -97,6 +102,7 @@ const ja: HomeContent = {
           { tool: "apply_changes", args: "op_91c2", out: "2件を反映しました", ms: 960, approved: true },
         ],
         answer: "スパム対策をオンにしました。リンクを連投した人は10分間タイムアウトになります。",
+        preview: { kind: "message", time: "#管理ログ", color: "#da373c", title: "スパムを検知しました", body: "@spam_bot の投稿5件を削除し、10分間のタイムアウトにしました。" },
       },
       {
         tab: "歓迎メッセージ",
@@ -107,6 +113,7 @@ const ja: HomeContent = {
           { tool: "apply_changes", args: "op_2b8d", out: "1件を反映しました", ms: 420, approved: true },
         ],
         answer: "参加した人に、#ルール を案内するDMが届くようにしました。",
+        preview: { kind: "message", time: "DM", color: "#5865f2", title: "ゲーム部へようこそ！", body: "まずは #ルール を読んで、好きなロールを選んでください。" },
       },
       {
         tab: "定期投稿",
@@ -116,6 +123,7 @@ const ja: HomeContent = {
           { tool: "apply_changes", args: "op_c40e", out: "1件を反映しました", ms: 380, approved: true },
         ],
         answer: "毎週月曜の9時に #お知らせ へ投稿します。内容はダッシュボードからも変えられます。",
+        preview: { kind: "message", time: "#お知らせ・月曜 9:00", color: "#4fd394", title: "今週の予定", body: "水曜21時から、ボイスチャンネルでゲーム大会をします。" },
       },
     ],
   },
@@ -342,7 +350,7 @@ const en: HomeContent = {
     dm: { approve: "Approve", decline: "Decline" },
   },
   chat: {
-    approved: "Approved",
+    approved: "Approved in DM",
     items: [
       {
         tab: "Support desk",
@@ -353,6 +361,7 @@ const en: HomeContent = {
           { tool: "apply_changes", args: "op_7f3a", out: "Applied 3 changes", ms: 1840, approved: true },
         ],
         answer: "Created #contact and #desk-log. Only Staff can see #desk-log.",
+        preview: { kind: "channels", categories: [{ name: "Support", added: true, channels: [{ name: "contact", added: true }, { name: "desk-log", added: true, locked: true }] }] },
       },
       {
         tab: "Spam",
@@ -363,6 +372,7 @@ const en: HomeContent = {
           { tool: "apply_changes", args: "op_91c2", out: "Applied 2 changes", ms: 960, approved: true },
         ],
         answer: "Spam protection is on. Anyone who floods links is timed out for 10 minutes.",
+        preview: { kind: "message", time: "#mod-log", color: "#da373c", title: "Spam detected", body: "Deleted 5 messages from @spam_bot and timed them out for 10 minutes." },
       },
       {
         tab: "Welcome",
@@ -373,6 +383,7 @@ const en: HomeContent = {
           { tool: "apply_changes", args: "op_2b8d", out: "Applied 1 change", ms: 420, approved: true },
         ],
         answer: "New members now get a DM pointing them to #rules.",
+        preview: { kind: "message", time: "DM", color: "#5865f2", title: "Welcome to Game Club!", body: "Start with #rules, then pick your roles." },
       },
       {
         tab: "Scheduled post",
@@ -382,6 +393,7 @@ const en: HomeContent = {
           { tool: "apply_changes", args: "op_c40e", out: "Applied 1 change", ms: 380, approved: true },
         ],
         answer: "I'll post in #announcements every Monday at 9am. You can edit it from the dashboard too.",
+        preview: { kind: "message", time: "#announcements · Mon 9:00 AM", color: "#4fd394", title: "This week", body: "Game night in voice on Wednesday at 9 PM." },
       },
     ],
   },

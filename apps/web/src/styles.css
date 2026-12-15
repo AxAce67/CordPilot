@@ -256,7 +256,6 @@ body:has(.confirm[open]) {overflow:hidden}
 .lp-chat-tabs button:hover { color: var(--text); }
 .lp-chat-tabs button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border-strong); }
 .lp-chat-progress { position: absolute; inset: 0; transform-origin: left; background: color-mix(in srgb, var(--text) 7%, transparent); animation: grow 9s linear both; }
-.lp-chat-ai { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 7px; background: #f6ece6; color: #c96442; font-size: 15px; }
 .lp-step { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .lp-step-visual { display: flex; align-items: center; height: 200px; padding: 20px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
 .lp-ask { margin-left: auto; max-width: 90%; padding: 10px 14px; border-radius: 12px 12px 3px 12px; background: var(--text); color: var(--bg); font-size: 13.5px; line-height: 1.7; }
