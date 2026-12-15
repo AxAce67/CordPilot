@@ -1,4 +1,4 @@
-import { safeFailure } from "@cordpilot/core";
+import { backgroundSettled, safeFailure } from "@cordpilot/core";
 import { automate } from "./automation";
 import { customCommand } from "./automation/commands";
 import { roomInteraction } from "./automation/voice";
@@ -112,6 +112,7 @@ client.on(Events.GuildDelete, async (g) => {
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, async () => {
     await client.destroy();
+    await backgroundSettled();
     await db.$client.end();
     process.exit(0);
   });

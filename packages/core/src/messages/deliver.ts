@@ -1,3 +1,4 @@
+import { inBackground } from "../background";
 import { deliveries, operations, posts } from "@cordpilot/db";
 import { Routes, type APIWebhook } from "discord-api-types/v10";
 import { and, eq, lte } from "drizzle-orm";
@@ -120,8 +121,10 @@ async function deliverDue(ctx: Ctx) {
 
 export function runDeliveries(ctx: Ctx, log: (message: string) => void) {
   const tick = () =>
-    deliverDue(ctx)
-      .catch(() => log("配信キューの処理に失敗しました"))
-      .finally(() => setTimeout(tick, 15000).unref());
-  void tick();
+    inBackground(
+      deliverDue(ctx)
+        .catch(() => log("配信キューの処理に失敗しました"))
+        .finally(() => setTimeout(tick, 15000).unref()),
+    );
+  tick();
 }

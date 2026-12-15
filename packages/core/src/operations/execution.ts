@@ -6,6 +6,7 @@ import { operations } from "@cordpilot/db";
 import { and, eq } from "drizzle-orm";
 import { AccessDenied, loadSnapshot, type Actor, type Ctx } from "../access";
 import { applyPlan } from "../apply";
+import { inBackground } from "../background";
 import {
   lockGuild,
   approverOf,
@@ -161,7 +162,7 @@ function runPlan(ctx: Ctx, actor: Actor, op: Operation, fresh: Plan) {
       .set({ ...set, updatedAt: new Date() })
       .where(and(eq(operations.id, op.id), eq(operations.status, "applying")));
   const heartbeat = setInterval(() => void touch().catch(() => {}), HEARTBEAT_MS);
-  void applyPlan(ctx.rest, fresh, {
+  const work = applyPlan(ctx.rest, fresh, {
     reason: `CordPilot operation ${op.id}`,
     notifyUserId: actor.userId,
     lockdown: (step) => applyLock(ctx, op.guildId, step),
@@ -198,6 +199,7 @@ function runPlan(ctx: Ctx, actor: Actor, op: Operation, fresh: Plan) {
     .catch((e: unknown) => touch({ status: "failed", error: safeFailure(e) }))
     .finally(() => clearInterval(heartbeat))
     .catch(() => console.error("操作結果を保存できませんでした", op.id));
+  inBackground(work);
 }
 
 type DecisionSource =

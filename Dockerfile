@@ -11,4 +11,4 @@ ENV NODE_ENV=production
 COPY --from=build --chown=node:node /app /app
 USER node
 EXPOSE 4310
-CMD ["pnpm", "api"]
+CMD ["node", "--import", "tsx", "apps/api/src/index.ts"]

@@ -7,6 +7,7 @@ export * from "./format";
 export * from "./spec-export";
 export * from "./service";
 export * from "./util";
+export { backgroundSettled } from "./background";
 export * from "./effective";
 export * from "./revert";
 export { isLooser, needsApproval } from "./approval";
