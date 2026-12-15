@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { parseReport, statusRoutes } from "../src/status";
+import { endOfJstDay, parseReport, statusRoutes } from "../src/status";
 
 const bar = (currentStatus: string, uptime = "99.5") => ({
   currentStatus,
@@ -17,6 +17,12 @@ it("reports the worst component and tolerates missing ones", () => {
   expect(report.overall).toBe("down");
   expect(report.components.find((c) => c.id === "bot")).toMatchObject({ state: "down", uptime: null });
   expect(parseReport({}, "s")).toMatchObject({ overall: "unknown", components: [{ days: [] }, {}, {}, {}] });
+});
+
+it("ends the day at midnight in Japan", () => {
+  const end = Date.parse("2026-12-16T00:00:00+09:00") / 1000;
+  expect(endOfJstDay(Date.parse("2026-12-15T00:00:00+09:00"))).toBe(end);
+  expect(endOfJstDay(Date.parse("2026-12-15T23:59:59+09:00"))).toBe(end);
 });
 
 it("answers health checks from the database", async () => {

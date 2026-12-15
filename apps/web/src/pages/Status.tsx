@@ -13,7 +13,11 @@ const SEGMENTS = ["up", "maintenance", "degraded", "down"] as const;
 function Bars({ days }: { days: StatusDay[] }) {
   const { t, lang } = useI18n();
   const describe = (d: StatusDay) => {
-    const date = new Date(d.ts * 1000).toLocaleDateString(lang, { month: "short", day: "numeric", timeZone: "UTC" });
+    const date = new Date(d.ts * 1000).toLocaleDateString(lang, {
+      month: "short",
+      day: "numeric",
+      timeZone: "Asia/Tokyo",
+    });
     const trouble = SEGMENTS.filter((s) => s !== "up" && d[s]).map((s) =>
       t("status.minutes", { state: t(`status.state.${s}`), count: String(d[s]) }),
     );

@@ -3,6 +3,8 @@ import type { Pool } from "pg";
 
 const COMPONENTS = ["web", "mcp", "bot", "db"] as const;
 const DAYS = 90;
+const DAY_MS = 86_400_000;
+const JST_OFFSET_MS = 9 * 3_600_000;
 const TTL_MS = 60_000;
 const BOT_SILENT_SECONDS = 120;
 const SEVERITY = ["up", "maintenance", "unknown", "degraded", "down"] as const;
@@ -57,8 +59,11 @@ export function parseReport(bars: Record<string, KenerBar>, source: string): Sta
   return { overall: SEVERITY[worst]!, components, checkedAt: new Date().toISOString(), source };
 }
 
+export const endOfJstDay = (now: number) =>
+  (Math.floor((now + JST_OFFSET_MS) / DAY_MS + 1) * DAY_MS - JST_OFFSET_MS) / 1000;
+
 async function fetchReport(source: string) {
-  const endOfDay = Math.floor(Date.now() / 86_400_000) * 86_400 + 86_400;
+  const endOfDay = endOfJstDay(Date.now());
   const tags = COMPONENTS.map((id) => `cordpilot-${id}`).join(",");
   const res = await fetch(
     `${source}/dashboard-apis/monitor-bars?days=${DAYS}&endOfDayTodayAtTz=${endOfDay}&tags=${tags}`,
