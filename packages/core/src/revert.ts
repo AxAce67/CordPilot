@@ -280,6 +280,7 @@ export function buildRevert(kind: string, plan: Plan, result: ApplyResult, befor
    return {kind,input:{},notes:["予約は配信一覧から停止できます。"]};
   }
   if(kind==="ticket_assignment") return {kind,input:before,notes:[]};
+  if(kind==="member_review") return {kind,input:{},notes:["参加の判断は取り消せません。必要ならメンバーのロールを直接変更してください。"]};
   if (kind === "module_config") {
     const prev = before as { module: string; config: TicketsConfig | null };
     if (prev.module === "community") return {kind,input:prev,notes:[]};

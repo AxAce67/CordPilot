@@ -5,7 +5,7 @@ import { useI18n } from "../i18n";
 
 const groups = [
   ["サーバーの確認", "Inspect a server", "list_guilds get_server_structure inspect_permissions list_messages list_invites list_webhooks list_events list_templates list_threads"],
-  ["メンバーの確認", "Inspect members", "find_members list_members list_bans get_member list_member_reviews decide_member_review"],
+  ["メンバーの確認", "Inspect members", "find_members list_members list_bans get_member list_member_reviews plan_member_review"],
   ["ログ・警告・メモ", "Logs, warnings and notes", "get_staff plan_staff"],
   ["自動化・Bot設定","Automation and bot","get_automation plan_automation"],
   ["参加認証と入退室","Onboarding","get_community plan_community"],

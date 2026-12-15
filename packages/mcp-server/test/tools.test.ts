@@ -16,7 +16,7 @@ it("publishes an object input schema for every tool, including the dashboard-onl
       "plan_staff",
       "get_member",
       "list_member_reviews",
-      "decide_member_review",
+      "plan_member_review",
       "list_backups",
       "get_backup",
       "plan_ticket_assignment",

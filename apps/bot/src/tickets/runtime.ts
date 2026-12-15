@@ -458,7 +458,7 @@ export class TicketRuntime {
           .where(and(eq(tickets.id, info.id), sql`${tickets.firstResponseAt} is null`))
           .returning();
         if (updated) await this.refresh(updated, config);
-      });
+      }).catch((e) => console.error("first response failed", safeFailure(e)));
     }
     if (Date.now() - (this.lastActivity.get(message.channelId) ?? 0) < ACTIVITY_THROTTLE_MS) return;
     this.lastActivity.set(message.channelId, Date.now());

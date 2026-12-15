@@ -62,6 +62,9 @@ export async function revertOperation(ctx: Ctx, actor: Actor, ref: OperationRef)
 export const planAssignment = async (ctx: Ctx, actor: Actor, guildId: string, input: unknown) =>
   createOperation(ctx, actor, await loadSnapshot(ctx, actor, guildId), "ticket_assignment", input);
 
+export const planMemberReview = async (ctx: Ctx, actor: Actor, guildId: string, input: unknown) =>
+  createOperation(ctx, actor, await loadSnapshot(ctx, actor, guildId), "member_review", input);
+
 export const planCommunity = async (ctx: Ctx, actor: Actor, guildId: string, config: unknown, previous?: unknown) =>
   createOperation(ctx, actor, await loadSnapshot(ctx, actor, guildId), "module_config", { module: "community", config, previous });
 

@@ -25,7 +25,7 @@ AIはサーバーを直接操作しません。変更は必ず「プレビュー
 | `get_operation` / `list_operations` | 操作の進み具合・結果、操作履歴 |
 | `revert_operation` | 適用した操作を元に戻すプレビューを作る（その操作が変えたものだけを戻し、後から他の人が変えた部分には触らない） |
 | `get_member` | メンバー1人の記録（ロール、タイムアウト、警告ポイント、警告とメモ、検知履歴、開いたチケット、そのメンバーへの操作） |
-| `list_member_reviews` / `decide_member_review` | 参加認証で手動確認待ちのメンバーの一覧と、許可・拒否（DM承認を経ずにすぐ反映される） |
+| `list_member_reviews` / `plan_member_review` | 参加認証で手動確認待ちのメンバーの一覧と、許可・拒否の変更案 |
 | `get_staff` / `plan_staff` | ログの送信先・除外・警告ポイントのしきい値の確認と変更、メンバーへの警告・メモの記録と取り消し |
 | `plan_channel_copy` | 既存チャンネルを設定と権限ごと複製するプレビューを作る |
 | `list_backups` / `get_backup` | 構成バックアップの一覧と今すぐ保存、中身の取得（復元は `plan_server_changes` で必要な部分だけ戻す） |

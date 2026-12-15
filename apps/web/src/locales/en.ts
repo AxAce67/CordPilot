@@ -13,6 +13,7 @@ export const en: Messages = {
   "operations.server_actions": "Server actions",
   "operations.approval_mode": "Approval mode",
   "operations.ticket_assignment": "Assignment",
+  "operations.member_review": "Member review",
   "operations.module_config": "Module settings",
   "operations.planned": "Planned",
   "operations.awaiting_approval": "Pending approval",

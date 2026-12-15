@@ -1,7 +1,8 @@
 import { deliveries, operations, posts } from "@cordpilot/db";
 import { Routes, type APIWebhook } from "discord-api-types/v10";
 import { and, eq, lte } from "drizzle-orm";
-import { loadAccess, type Actor, type Ctx } from "../access";
+import { z } from "zod";
+import { AccessDenied, loadAccess, type Actor, type Ctx } from "../access";
 import type { Operation } from "../operations/history";
 import type { AccessSnapshot } from "../snapshot";
 import { validatePost } from "./plan";
@@ -35,14 +36,22 @@ export function nextRun(at: Date, repeat: Publication["repeat"], now: number) {
   return new Date(at.getTime() + Math.max(1, Math.floor((now - at.getTime()) / interval) + 1) * interval);
 }
 
+function transient(e: unknown) {
+  const status = (e as { status?: unknown }).status;
+  if (typeof status === "number") return status === 429 || status >= 500;
+  return !(e instanceof AccessDenied) && !(e instanceof z.ZodError);
+}
+
 async function dispatch(ctx: Ctx, op: Operation, at: Date) {
   const { id, guildId } = op;
   const where = and(eq(deliveries.id, id), eq(deliveries.state, "sending"));
+  let repeat: Publication["repeat"];
   try {
     const v = MessageSchema.parse(op.input);
+    repeat = v.repeat;
     const actor: Actor = { source: op.source, userId: op.actorUserId };
     const snap = await loadAccess(ctx, actor, guildId);
-    if ((await validatePost(ctx, snap, v)).length) throw new Error();
+    if ((await validatePost(ctx, snap, v)).length) throw new AccessDenied();
     const message = await send(ctx, v, snap, id);
     if (v.edit)
       await ctx.db
@@ -56,8 +65,12 @@ async function dispatch(ctx: Ctx, op: Operation, at: Date) {
       .set({ state: nextAt ? "queued" : "sent", nextAt: nextAt ?? at, updatedAt: new Date() })
       .where(where);
     return { id: message.id, output: "https://discord.com/channels/" + guildId + "/" + v.channel + "/" + message.id };
-  } catch {
-    await ctx.db.update(deliveries).set({ state: "failed", updatedAt: new Date() }).where(where);
+  } catch (e) {
+    const nextAt = transient(e) ? nextRun(at, repeat, Date.now()) : null;
+    await ctx.db
+      .update(deliveries)
+      .set(nextAt ? { state: "queued", nextAt, updatedAt: new Date() } : { state: "failed", updatedAt: new Date() })
+      .where(where);
     throw new Error("配信を完了できませんでした。権限と投稿先を確認してください。");
   }
 }
@@ -72,7 +85,7 @@ export async function publish(ctx: Ctx, op: Operation) {
   return dispatch(ctx, op, nextAt);
 }
 
-export async function deliverDue(ctx: Ctx) {
+async function deliverDue(ctx: Ctx) {
   await ctx.db
     .update(deliveries)
     .set({ state: "failed" })
@@ -96,4 +109,12 @@ export async function deliverDue(ctx: Ctx) {
     if (op) await dispatch(ctx, op, job.nextAt).catch(() => console.error("scheduled delivery failed", id));
     else await ctx.db.update(deliveries).set({ state: "failed" }).where(eq(deliveries.id, id));
   }
+}
+
+export function runDeliveries(ctx: Ctx, log: (message: string) => void) {
+  const tick = () =>
+    deliverDue(ctx)
+      .catch(() => log("配信キューの処理に失敗しました"))
+      .finally(() => setTimeout(tick, 15000).unref());
+  void tick();
 }

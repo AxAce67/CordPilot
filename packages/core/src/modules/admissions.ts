@@ -10,6 +10,8 @@ import { fetchAccessSnapshot, type AccessSnapshot } from "../snapshot";
 import { has } from "../permissions";
 import { intentStatus } from "../security/intents";
 import { readPolicy } from "../security";
+import { z } from "zod";
+import type { Plan } from "../plan/types";
 
 type Gate = NonNullable<NonNullable<Awaited<ReturnType<typeof readCommunity>>>["verification"]>;
 type Row = typeof a.$inferSelect;
@@ -140,18 +142,32 @@ export async function reviews(ctx: Ctx, actor: Actor, guild: string) {
     .orderBy(a.joined)
     .limit(100);
 }
-export async function decideMember(ctx: Ctx, actor: Actor, guild: string, id: string, approve: boolean) {
-  requireAdmin(await loadAccess(ctx, actor, guild));
+async function reviewRow(ctx: Ctx, guild: string, id: string, reviewer: string | null) {
+  if (!reviewer) throw new AccessDenied("判断した人を記録するため、リモート接続で使ってください");
   const row = await ctx.db.query.admissions.findFirst({ where: and(eq(a.guild, guild), eq(a.id, id), eq(a.status, "review")) });
-  if (!actor.userId) throw new AccessDenied("判断した人を記録するため、リモート接続で使ってください");
-  if (!row || row.user === actor.userId) throw new AccessDenied("確認待ちのメンバーが見つかりません");
+  if (!row || row.user === reviewer) throw new AccessDenied("確認待ちのメンバーが見つかりません");
+  return { row, reviewer };
+}
+export async function settleReview(ctx: Ctx, guild: string, by: string | null, id: string, approve: boolean) {
+  const { row, reviewer } = await reviewRow(ctx, guild, id, by);
   if (!approve) {
-    await transition(ctx, row, "denied", actor.userId);
+    await transition(ctx, row, "denied", reviewer);
     return;
   }
   const now = await current(ctx, guild, row.user);
   if (now.row.id !== id) throw new AccessDenied();
-  await grant(ctx, row, now.v, actor.userId);
+  await grant(ctx, row, now.v, reviewer);
+}
+export async function decideMember(ctx: Ctx, actor: Actor, guild: string, id: string, approve: boolean) {
+  requireAdmin(await loadAccess(ctx, actor, guild));
+  await settleReview(ctx, guild, actor.userId, id, approve);
+}
+export async function reviewPlan(ctx: Ctx, actor: Actor, snap: AccessSnapshot, raw: unknown) {
+  requireAdmin(snap);
+  const input = z.object({ id: z.string().min(1), approve: z.boolean() }).parse(raw);
+  const { row } = await reviewRow(ctx, snap.guild.id, input.id, actor.userId);
+  const plan: Plan = { guildId: snap.guild.id, issues: [], steps: [{ op: "review_member", id: row.id, user: row.user, approve: input.approve }] };
+  return { plan, input, before: {} };
 }
 export async function insights(ctx: Ctx, snap: AccessSnapshot) {
   const guild = snap.guild.id,

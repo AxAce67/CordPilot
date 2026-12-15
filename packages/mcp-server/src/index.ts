@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   planAutomation,automationChange,automationPage,management,planCommunity,CommunitySchema,planSecurity,securityChange,securityOverview,
   planPublication,MessageSchema,publicationHistory,stopPublication,
-  activityPage,categories,planStaff,staffChange,memberProfile,reviews,decideMember,backupList,backupDetail,planAssignment,planChannelCopy,
+  activityPage,categories,planStaff,staffChange,memberProfile,reviews,planMemberReview,backupList,backupDetail,planAssignment,planChannelCopy,
   AccessDenied,
   IntentRequired,
   listMembers,
@@ -486,18 +486,16 @@ export function createMcpServer(ctx: Ctx, actor: Actor, log: (e: unknown) => voi
   );
 
   server.registerTool(
-    "decide_member_review",
+    "plan_member_review",
     {
-      title: "Let in or turn away a reviewed member",
+      title: "Plan letting in or turning away a reviewed member",
       description:
-        "Administrator only. Needs the remote connection. Takes effect immediately without a DM approval: approve gives the verified role, deny keeps them out. " +
-        "Only call it after the user has named the member and explicitly decided.",
+        "Administrator only. Needs the remote connection. review_id comes from list_member_reviews. approve gives the verified role, " +
+        "deny keeps them out; neither can be undone. Show the preview and confirm before apply_changes.",
       inputSchema: { guild_id: guildId, review_id: z.string().min(1), approve: z.boolean() },
+      annotations: { readOnlyHint: true },
     },
-    tool(async ({ guild_id, review_id, approve }) => {
-      await decideMember(ctx, actor, guild_id, review_id, approve);
-      return text(approve ? "参加を許可しました。" : "参加を断りました。");
-    }),
+    tool(async ({ guild_id, review_id, approve }) => planned(await planMemberReview(ctx, actor, guild_id, { id: review_id, approve }))),
   );
 
   server.registerTool(

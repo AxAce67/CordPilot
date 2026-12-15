@@ -42,6 +42,7 @@ export async function applyPlan(
     publish?:()=>Promise<{id?:string;output:string}>;
     saveCase?:(step:Extract<Step,{op:"staff_case"}>)=>Promise<void>;
     assignTicket?: (step: Extract<Step,{op:"assign_ticket"}>)=>Promise<unknown>;
+    reviewMember?: (step: Extract<Step,{op:"review_member"}>)=>Promise<void>;
     writeModuleConfig?: (module: string, config: unknown) => Promise<void>;
   } = {},
 ): Promise<ApplyResult> {
@@ -410,6 +411,10 @@ export async function applyPlan(
       case "assign_ticket":
         if(!opts.assignTicket) throw new Error("担当を変更できません");
         await opts.assignTicket(step);
+        return;
+      case "review_member":
+        if(!opts.reviewMember) throw new Error("参加を確認できません");
+        await opts.reviewMember(step);
         return;
       case "post_panel": {
         const m = (await rest.post(Routes.channelMessages(step.channelId), { body: step.body })) as { id: string };

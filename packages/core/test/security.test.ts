@@ -34,3 +34,13 @@ it("keeps unrelated bits and refuses to restore over later changes", async () =>
   await expect(applyLock({ rest } as unknown as Ctx, "guild", { op: "lockdown", channelId, unlock: true, original })).rejects.toThrow("上書き");
   expect(rest.put).not.toHaveBeenCalled();
 });
+it("forgets the lock when Discord refuses it", async () => {
+  const del = vi.fn(() => ({ where: async () => {} }));
+  const db = { insert: () => ({ values: async () => {} }), delete: del };
+  const rest = {
+    get: async () => ({ guild_id: "guild", permission_overwrites: [] }),
+    put: async () => Promise.reject(new Error("Missing Permissions")),
+  };
+  await expect(applyLock({ rest, db } as unknown as Ctx, "guild", { op: "lockdown", channelId, unlock: false, original: null })).rejects.toThrow("Missing");
+  expect(del).toHaveBeenCalled();
+});

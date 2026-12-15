@@ -3,6 +3,7 @@ import {staffPlan} from "../staff/cases"
 import {securityPlan} from "../security"
 import {publicationPlan} from "../messages/plan";
 import { assignmentPlan } from "../modules/assignment";
+import { reviewPlan } from "../modules/admissions";
 import { stableStringify } from "../util";
 import { AccessDenied,requireAdmin } from "../access";
 import { CommunitySchema, communityPlan, readCommunity, staffRoles } from "../modules/community";
@@ -37,6 +38,7 @@ interface Planner {
 
 export const planners: Record<string, Planner> = {
   ticket_assignment: { build: (ctx, actor, snap, input) => assignmentPlan(ctx, actor, snap.guild.id, input) },
+  member_review: { build: reviewPlan },
   automation:{build:automationPlan},
   staff:{build:staffPlan},
   security:{build:securityPlan},

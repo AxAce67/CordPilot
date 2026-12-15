@@ -10,6 +10,7 @@ import { lockGuild, approverOf, markAwaiting, needsApproval, readApprovalMode, s
 import { formatPlan } from "../format";
 import { publish } from "../messages/deliver";
 import { assign } from "../modules/assignment";
+import { settleReview } from "../modules/admissions";
 import { saveModuleConfig } from "../modules/store";
 import { hasErrors, type Plan } from "../plan";
 import { redactSecrets, safeFailure, stableStringify } from "../util";
@@ -154,6 +155,7 @@ function runPlan(ctx: Ctx, actor: Actor, op: Operation, fresh: Plan) {
         }).catch(() => console.error("moderation log failed"));
     },
     assignTicket: (step) => assign(ctx.db, op.guildId, step),
+    reviewMember: (step) => settleReview(ctx, op.guildId, actor.userId, step.id, step.approve),
     writeModuleConfig: (module, config) =>
       module === "automation" ? saveAutomation(ctx, op.guildId, config) : saveModuleConfig(ctx, op.guildId, module, config),
     onProgress: (results) => touch({ result: { ok: true, results } }).then(() => {}),

@@ -6,6 +6,15 @@ import { Button } from "../components/ui";
 import { useI18n } from "../i18n";
 import { AuthShell } from "./Login";
 
+// Desktop MCP clients register custom schemes such as cursor://, so only script-capable schemes are refused.
+const followable = (url: string) => {
+  try {
+    return !["javascript:", "data:", "vbscript:", "file:", "blob:"].includes(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+};
+
 export function Consent() {
   const { t } = useI18n();
   const [params] = useSearchParams();
@@ -32,7 +41,7 @@ export function Consent() {
     api.auth.consent(accept, location.search.slice(1)).then(
       (r) => {
         const url = r.url ?? r.redirect_uri ?? r.redirectURI;
-        if (url && /^https?:\/\//i.test(url)) return location.assign(url);
+        if (url && followable(url)) return location.assign(url);
         setBusy(false);setError(true);
       },
       () => {

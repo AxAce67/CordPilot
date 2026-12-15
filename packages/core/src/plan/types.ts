@@ -119,6 +119,7 @@ export type Step =
   | {op:"trap_notice";channelId:string}
   | { op:"publish";channelId:string;summary:string }
   | { op: "assign_ticket"; number:number; from:string|null; to:string|null }
+  | { op: "review_member"; id: string; user: string; approve: boolean }
   | { op: "post_panel"; panelKey: string; channelId: string; body: ApiBody }
   | { op: "update_panel"; panelKey: string; channelId: string; messageId: string; body: ApiBody }
   | { op: "delete_panel_message"; panelKey: string; channelId: string; messageId: string }

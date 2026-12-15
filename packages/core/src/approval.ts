@@ -40,6 +40,7 @@ export function isDangerous(step: Step, snap: Snapshot): boolean {
     case "publish":
       return true;
     case "staff_case":
+    case "review_member":
       return true;
     case "set_module_config":
       return ["community", "security", "staff", "automation"].includes(step.module);

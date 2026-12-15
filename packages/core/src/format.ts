@@ -289,6 +289,7 @@ export function formatPlan(plan: Plan, snap: Snapshot, opts: { compact?: boolean
         if(e.action==="note")return ["スタッフメモを追加 "+e.user]
         return ["警告 "+e.user+" +"+e.points+" → "+s.total+"点",e.reason,s.days?s.days+"日間":"無期限",...(s.dm?["本人へDM"]:[]),...(s.review?["BAN審査（自動BANなし）"]:[])]
       }
+      case "review_member": return [`参加の確認 ${s.user}: ${s.approve ? "許可する" : "断る"}`];
       case "assign_ticket": return [`#${s.number} 担当: ${s.from ?? "未割当"} → ${s.to ?? "未割当"}`];
       case "post_panel":
         return [`+ パネルを投稿「${s.panelKey}」in #${channelNames.get(s.channelId) ?? s.channelId}`];

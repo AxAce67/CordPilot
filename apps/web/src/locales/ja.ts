@@ -11,6 +11,7 @@ export const ja = {
   "operations.server_actions": "サーバー操作",
   "operations.approval_mode": "承認モード",
   "operations.ticket_assignment": "担当変更",
+  "operations.member_review": "参加の確認",
   "operations.module_config": "機能設定",
   "operations.planned": "確認待ち",
   "operations.awaiting_approval": "承認待ち",

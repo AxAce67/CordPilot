@@ -23,7 +23,7 @@ export { CommunitySchema, management, readCommunity, changeCommunityRole } from 
 export { assign } from "./modules/assignment";
 export { renderNotice } from "./modules/community-text";
 export {MessageSchema} from "./messages/schema";
-export {deliverDue} from "./messages/deliver";
+export {runDeliveries} from "./messages/deliver";
 export {publicationHistory,stopPublication,postControl} from "./messages/store";
 
 export {securityChange,type Rule,type Policy} from "./security/schema"

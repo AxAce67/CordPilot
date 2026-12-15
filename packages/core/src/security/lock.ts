@@ -46,7 +46,12 @@ export async function applyLock(ctx: Ctx, guildId: string, step: Extract<Step, {
   const path = Routes.channelPermission(channelId, guildId);
   if (!unlock) {
     await ctx.db.insert(lockdowns).values({ guildId, channelId, original });
-    await ctx.rest.put(path, { body: { type: 0, ...locked }, reason: "CordPilot lockdown" });
+    try {
+      await ctx.rest.put(path, { body: { type: 0, ...locked }, reason: "CordPilot lockdown" });
+    } catch (e) {
+      await ctx.db.delete(lockdowns).where(and(eq(lockdowns.guildId, guildId), eq(lockdowns.channelId, channelId)));
+      throw e;
+    }
     return;
   }
   if (!equals(original)) {

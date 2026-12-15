@@ -53,6 +53,7 @@ export async function publicationPlan(ctx: Ctx, actor: Actor, snap: AccessSnapsh
   const guildId = snap.guild.id;
   const issues = await validatePost(ctx, snap, input);
   if (input.at && Date.parse(input.at) <= Date.now()) issues.push({ level: "error", message: "予約日時を過ぎています" });
+  if (input.at && !actor.userId) issues.push({ level: "warning", message: "予約投稿は、このMCPサーバーかAPIサーバーが起動している間に送られます" });
   let before: Publication | null = null;
   if (input.edit) {
     const old = await ownedPost(ctx, actor, guildId, input.edit);
