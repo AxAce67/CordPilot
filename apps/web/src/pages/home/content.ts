@@ -9,23 +9,20 @@ export type ExampleResult =
   | { kind: "members"; count: string; actions: string[]; sample: string[]; more: string }
   | { kind: "ticket"; title: string; description: string; buttons: string[] };
 
+export type ToolCall = { tool: string; args: string; out: string; ms: number; approved?: boolean };
+
 export interface HomeContent {
   nav: { examples: string; tickets: string; setup: string; faq: string };
   hero: { title: string; lead: string; invite: string; dashboard: string };
   demo: {
     prompt: string;
-    reply: string;
-    history: { title: string; status: string; ok: boolean; when: string }[];
-    declined: string;
-    reset: string;
-    applied: string;
     before: SidebarCategory[];
     added: SidebarCategory;
     dm: { approve: string; decline: string };
-    discord: { server: string; member: string; question: string; done: string };
   };
+  chat: { approved: string; items: { tab: string; ask: string; calls: ToolCall[]; answer: string }[] };
   flow: { label: string; title: string; steps: { title: string; body: string }[]; client: string; plan: { title: string; rows: Change[] } };
-  dashboard: { label: string; title: string; lead: string; points: { title: string; body: string }[]; mock: { nav: string[]; heading: string; start: string; steps: string[]; set: string; features: [string, string][] } };
+  dashboard: { label: string; title: string; lead: string; points: { title: string; body: string }[]; mock: { server: string; mode: string; search: string; stats: [string, string][]; set: string } };
   examples: { label: string; title: string; lead: string; items: { tab: string; prompt: string; reply: string; result: ExampleResult; note: string }[] };
   tickets: {
     label: string;
@@ -71,22 +68,56 @@ const ja: HomeContent = {
   },
   demo: {
     prompt: "問い合わせ窓口を作って。ログはStaffだけに見せたい。",
-    reply: "変更案を作りました。進めますか？",
-    history: [
-      { title: "サポート窓口の作成", status: "適用済み", ok: true, when: "たった今" },
-      { title: "ロールの並び替え", status: "適用済み", ok: true, when: "昨日" },
-      { title: "ボイスチャンネル名の変更", status: "元に戻した", ok: false, when: "3日前" },
-    ],
-    applied: "サポート窓口を作成しました。",
-    declined: "サーバーは変更されていません。",
-    reset: "もう一度",
     before: [
       { name: "インフォメーション", channels: [{ name: "ルール" }, { name: "お知らせ" }] },
       { name: "雑談", channels: [{ name: "雑談" }, { name: "スクショ" }, { name: "ボイス", voice: true }] },
     ],
     added: { name: "サポート", added: true, channels: [{ name: "お問い合わせ", added: true }, { name: "対応ログ", added: true, locked: true }] },
     dm: { approve: "承認", decline: "却下" },
-    discord: { server: "ゲーム部", member: "haru", question: "問い合わせってどこでできますか？", done: "#お問い合わせ を作りました。困ったことはここで聞いてください。" },
+  },
+  chat: {
+    approved: "承認済み",
+    items: [
+      {
+        tab: "問い合わせ窓口",
+        ask: "問い合わせ窓口を作って。ログはStaffだけに見せたい。",
+        calls: [
+          { tool: "get_server_structure", args: "", out: "カテゴリ 4 · チャンネル 18 · ロール Staff あり", ms: 210 },
+          { tool: "plan_server_changes", args: "サポート窓口", out: "+ サポート  + #お問い合わせ  + #対応ログ（Staffのみ）", ms: 64 },
+          { tool: "apply_changes", args: "op_7f3a", out: "3件を反映しました", ms: 1840, approved: true },
+        ],
+        answer: "#お問い合わせ と #対応ログ を作りました。#対応ログ は Staff だけが見られます。",
+      },
+      {
+        tab: "荒らし対策",
+        ask: "スパム対策をオンにして。リンクを連投した人は10分タイムアウトで。",
+        calls: [
+          { tool: "get_security", args: "", out: "スパム対策: オフ · 危険なリンク: オフ", ms: 38 },
+          { tool: "plan_security", args: "links → timeout 10m", out: "スパム対策をオン · リンク連投は10分タイムアウト", ms: 22 },
+          { tool: "apply_changes", args: "op_91c2", out: "2件を反映しました", ms: 960, approved: true },
+        ],
+        answer: "スパム対策をオンにしました。リンクを連投した人は10分間タイムアウトになります。",
+      },
+      {
+        tab: "歓迎メッセージ",
+        ask: "新しく入った人に、#ルール を案内するDMを送るようにして。",
+        calls: [
+          { tool: "get_community", args: "", out: "入退室通知: オフ · 歓迎DM: オフ", ms: 31 },
+          { tool: "plan_community", args: "welcome dm", out: "歓迎DMをオン · #ルール への案内付き", ms: 19 },
+          { tool: "apply_changes", args: "op_2b8d", out: "1件を反映しました", ms: 420, approved: true },
+        ],
+        answer: "参加した人に、#ルール を案内するDMが届くようにしました。",
+      },
+      {
+        tab: "定期投稿",
+        ask: "毎週月曜の9時に、#お知らせ で今週の予定を投稿して。",
+        calls: [
+          { tool: "plan_automation", args: "毎週月曜 9:00 · #お知らせ", out: "定期投稿を追加 · 次回は月曜 9:00", ms: 27 },
+          { tool: "apply_changes", args: "op_c40e", out: "1件を反映しました", ms: 380, approved: true },
+        ],
+        answer: "毎週月曜の9時に #お知らせ へ投稿します。内容はダッシュボードからも変えられます。",
+      },
+    ],
   },
   flow: {
     label: "仕組み",
@@ -116,12 +147,11 @@ const ja: HomeContent = {
       { title: "変更の履歴", body: "誰がいつ何を変えたかが残り、ボタン一つで元に戻せます。" },
     ],
     mock: {
-      nav: ["概要", "サーバー構成", "メンバー", "セキュリティ", "チケット"],
-      heading: "はじめの設定",
-      start: "おすすめの順番です。3個中1個が完了しています。",
-      steps: ["スパム・荒らし対策をオンにする", "ログの送信先を決める", "定期バックアップを有効にする"],
+      server: "ゲーム部",
+      mode: "承認モード: 影響の大きい操作のみ",
+      search: "機能・チャンネルを検索",
+      stats: [["チャンネル", "29"], ["ロール", "12"], ["対応中のチケット", "3"], ["承認待ち", "1"]],
       set: "設定する",
-      features: [["自動ロール", "オン"], ["参加認証", "未設定"], ["チケット", "2件"]],
     },
   },
   examples: {
@@ -304,22 +334,56 @@ const en: HomeContent = {
   },
   demo: {
     prompt: "Set up a support desk. Only Staff should see the logs.",
-    reply: "Here is the plan. Shall I go ahead?",
-    history: [
-      { title: "Set up support desk", status: "Applied", ok: true, when: "just now" },
-      { title: "Reorder roles", status: "Applied", ok: true, when: "yesterday" },
-      { title: "Rename voice channels", status: "Reverted", ok: false, when: "3 days ago" },
-    ],
-    applied: "Support desk created.",
-    declined: "Server unchanged.",
-    reset: "Try again",
     before: [
       { name: "Information", channels: [{ name: "rules" }, { name: "announcements" }] },
       { name: "Hangout", channels: [{ name: "general" }, { name: "screenshots" }, { name: "Lounge", voice: true }] },
     ],
     added: { name: "Support", added: true, channels: [{ name: "contact", added: true }, { name: "desk-log", added: true, locked: true }] },
     dm: { approve: "Approve", decline: "Decline" },
-    discord: { server: "Game Club", member: "haru", question: "Where do I ask for help?", done: "#contact is open. Ask here whenever you need help." },
+  },
+  chat: {
+    approved: "Approved",
+    items: [
+      {
+        tab: "Support desk",
+        ask: "Set up a support desk. Only Staff should see the logs.",
+        calls: [
+          { tool: "get_server_structure", args: "", out: "4 categories · 18 channels · Staff role found", ms: 210 },
+          { tool: "plan_server_changes", args: "support desk", out: "+ Support  + #contact  + #desk-log (Staff only)", ms: 64 },
+          { tool: "apply_changes", args: "op_7f3a", out: "Applied 3 changes", ms: 1840, approved: true },
+        ],
+        answer: "Created #contact and #desk-log. Only Staff can see #desk-log.",
+      },
+      {
+        tab: "Spam",
+        ask: "Turn on spam protection. Time out link spammers for 10 minutes.",
+        calls: [
+          { tool: "get_security", args: "", out: "Spam protection: off · Dangerous links: off", ms: 38 },
+          { tool: "plan_security", args: "links → timeout 10m", out: "Spam protection on · link floods time out for 10m", ms: 22 },
+          { tool: "apply_changes", args: "op_91c2", out: "Applied 2 changes", ms: 960, approved: true },
+        ],
+        answer: "Spam protection is on. Anyone who floods links is timed out for 10 minutes.",
+      },
+      {
+        tab: "Welcome",
+        ask: "DM new members a pointer to #rules when they join.",
+        calls: [
+          { tool: "get_community", args: "", out: "Join messages: off · Welcome DM: off", ms: 31 },
+          { tool: "plan_community", args: "welcome dm", out: "Welcome DM on · links to #rules", ms: 19 },
+          { tool: "apply_changes", args: "op_2b8d", out: "Applied 1 change", ms: 420, approved: true },
+        ],
+        answer: "New members now get a DM pointing them to #rules.",
+      },
+      {
+        tab: "Scheduled post",
+        ask: "Every Monday at 9am, post this week's schedule in #announcements.",
+        calls: [
+          { tool: "plan_automation", args: "Mon 09:00 · #announcements", out: "Add scheduled post · next run Monday 9:00", ms: 27 },
+          { tool: "apply_changes", args: "op_c40e", out: "Applied 1 change", ms: 380, approved: true },
+        ],
+        answer: "I'll post in #announcements every Monday at 9am. You can edit it from the dashboard too.",
+      },
+    ],
   },
   flow: {
     label: "How it works",
@@ -349,12 +413,11 @@ const en: HomeContent = {
       { title: "Change history", body: "See who changed what and when, and undo it with one click." },
     ],
     mock: {
-      nav: ["Overview", "Structure", "Members", "Security", "Tickets"],
-      heading: "Getting started",
-      start: "Recommended order. 1 of 3 done.",
-      steps: ["Turn on spam protection", "Choose where logs go", "Enable scheduled backups"],
+      server: "Game Club",
+      mode: "Approval mode: High-impact actions only",
+      search: "Search tools or channels",
+      stats: [["Channels", "29"], ["Roles", "12"], ["Open tickets", "3"], ["Pending approval", "1"]],
       set: "Set up",
-      features: [["Auto roles", "On"], ["Verification", "Off"], ["Tickets", "2"]],
     },
   },
   examples: {

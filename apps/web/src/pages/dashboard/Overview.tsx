@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import type { Mode, Overview } from "../../api";
 import { Rows, useLabels } from "./Operations";
-import { sections } from "./sections";
+import { sections, startSteps } from "./sections";
 
 function Features({ features, base, ja }: { features: Overview["features"]; base: string; ja: boolean }) {
   const items = sections.filter(([key]) => key in features);
@@ -39,26 +39,18 @@ function Features({ features, base, ja }: { features: Overview["features"]; base
   );
 }
 
-const steps = [
-  ["security", "スパム・荒らし対策をオンにする", "Turn on spam protection", "連投や危険なリンクを自動で検知します。", "Detect floods and dangerous links automatically."],
-  ["logs", "ログの送信先を決める", "Choose where logs go", "削除されたメッセージや入退室を後から確認できます。", "Review deleted messages and joins later."],
-  ["backups", "定期バックアップを有効にする", "Enable scheduled backups", "壊れたときに、チャンネルやロールの構成を戻せます。", "Restore channels and roles if something breaks."],
-  ["welcome", "参加したメンバーを歓迎する", "Welcome new members", "参加時にチャンネルやDMで案内を送ります。", "Greet members in a channel or by DM."],
-  ["roles", "自動ロールを設定する", "Set up auto roles", "参加時のロール付与や、自分で選べるロールを用意します。", "Give roles on join or let members pick their own."],
-] as const;
-
 function GettingStarted({ features, base, ja, id }: { features: Overview["features"]; base: string; ja: boolean; id: string }) {
   const key = "cordpilot:start-hidden:" + id;
   const [hidden, hide] = useState(() => localStorage.getItem(key) === "1");
-  const done = steps.filter(([k]) => !!features[k]).length;
-  if (hidden || done === steps.length) return null;
-  const next = steps.find(([k]) => !features[k])![0];
+  const done = startSteps.filter(([k]) => !!features[k]).length;
+  if (hidden || done === startSteps.length) return null;
+  const next = startSteps.find(([k]) => !features[k])![0];
   return (
     <section className="start mt-8">
       <div className="start-head">
         <div>
           <h2>{ja ? "はじめの設定" : "Getting started"}</h2>
-          <p>{ja ? `おすすめの順番です。${steps.length}個中${done}個が完了しています。` : `Recommended order. ${done} of ${steps.length} done.`}</p>
+          <p>{ja ? `おすすめの順番です。${startSteps.length}個中${done}個が完了しています。` : `Recommended order. ${done} of ${startSteps.length} done.`}</p>
         </div>
         <button
           type="button"
@@ -72,9 +64,9 @@ function GettingStarted({ features, base, ja, id }: { features: Overview["featur
           <X size={15} />
         </button>
       </div>
-      <div className="start-progress" style={{ ["--done" as string]: done / steps.length }} />
+      <div className="start-progress" style={{ ["--done" as string]: done / startSteps.length }} />
       <ol>
-        {steps.map(([k, name, en, about, aboutEn]) => {
+        {startSteps.map(([k, name, en, about, aboutEn]) => {
           const on = !!features[k];
           return (
             <li key={k} data-done={on || undefined} data-next={k === next || undefined}>

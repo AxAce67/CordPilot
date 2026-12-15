@@ -1,6 +1,9 @@
-import { ArrowRight, Check, ChevronsUpDown, Hash, LayoutGrid, Lock, Send, Shield, Ticket, Users } from "lucide-react";
+import { Check, ChevronRight, ChevronsUpDown, Hash, Lock, Search } from "lucide-react";
 import type { ReactNode } from "react";
-import { BotMessage, Buttons, ChannelSidebar, D, DButton, Embed } from "../../components/discord";
+import { BotMessage, Buttons, ChannelSidebar, D, DButton, Embed, type SidebarCategory } from "../../components/discord";
+import { Mark } from "../../components/ui";
+import { useI18n } from "../../i18n";
+import { navGroups, sections, startSteps } from "../dashboard/sections";
 import type { HomeContent } from "./content";
 
 export function DiscordFrame({ children }: { children: ReactNode }) {
@@ -11,7 +14,7 @@ export function DiscordFrame({ children }: { children: ReactNode }) {
   );
 }
 
-export function PlanCard({ plan, children }: { plan: HomeContent["flow"]["plan"]; children?: ReactNode }) {
+function PlanCard({ plan }: { plan: HomeContent["flow"]["plan"] }) {
   return (
     <div className="lp-plan">
       <strong>{plan.title}</strong>
@@ -23,50 +26,47 @@ export function PlanCard({ plan, children }: { plan: HomeContent["flow"]["plan"]
           {r.note && <em>{r.note}</em>}
         </div>
       ))}
-      {children}
+    </div>
+  );
+}
+
+function ChannelList({ categories }: { categories: SidebarCategory[] }) {
+  return (
+    <div className="lp-channels">
+      {categories.map((cat) => (
+        <div key={cat.name}>
+          <p data-added={cat.added || undefined}>{cat.name}</p>
+          {cat.channels.map((ch) => (
+            <span key={ch.name} data-added={ch.added || undefined}>
+              <Hash size={13} />
+              {ch.name}
+              {ch.locked && <Lock size={11} className="ml-auto opacity-60" />}
+            </span>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
 
 export function FlowDiagram({ flow, demo }: { flow: HomeContent["flow"]; demo: HomeContent["demo"] }) {
   const scenes = [
-    <div className="lp-term">
-      <div className="lp-term-bar">
-        <span />
-        <span />
-        <span />
-        <em>{flow.client}</em>
-      </div>
-      <p>
-        <b>&gt;</b> {demo.prompt}
-      </p>
-      <p className="lp-term-dim">● cordpilot · plan_server_changes</p>
-    </div>,
-    <PlanCard plan={flow.plan}>
-      <span className="lp-plan-go">
-        <Check size={12} strokeWidth={3} />
-        {demo.dm.approve}
-      </span>
-    </PlanCard>,
-    <div className="w-full overflow-hidden rounded-xl shadow-lg">
-      <ChannelSidebar categories={[demo.before[0]!, demo.added]} />
-    </div>,
+    <p className="lp-ask">{demo.prompt}</p>,
+    <PlanCard plan={flow.plan} />,
+    <ChannelList categories={[demo.before[0]!, demo.added]} />,
   ];
   return (
-    <ol className="lp-flow">
+    <ol className="grid gap-4 md:grid-cols-3">
       {flow.steps.map((step, i) => (
-        <li key={step.title}>
-          <div className="lp-scene">{scenes[i]}</div>
-          {i < scenes.length - 1 && (
-            <span className="lp-flow-arrow" aria-hidden>
-              <ArrowRight size={14} />
-            </span>
-          )}
-          <h3 className="mt-6 text-lg font-semibold">
-            <span className="mr-2 font-mono text-sm text-muted">0{i + 1}</span>
-            {step.title}
-          </h3>
-          <p className="mt-2 text-[15.5px] leading-[1.85] text-muted">{step.body}</p>
+        <li key={step.title} className="lp-step">
+          <div className="lp-step-visual">{scenes[i]}</div>
+          <div className="p-6">
+            <h3 className="font-semibold">
+              <span className="mr-1.5 text-muted">{i + 1}.</span>
+              {step.title}
+            </h3>
+            <p className="mt-1.5 text-[15px] leading-[1.8] text-muted">{step.body}</p>
+          </div>
         </li>
       ))}
     </ol>
@@ -127,64 +127,82 @@ export function ApprovalDm({ dm, demo }: { dm: HomeContent["safety"]["dm"]; demo
   );
 }
 
-const NAV_ICONS = [LayoutGrid, Hash, Users, Shield, Ticket];
-
-export function DashboardMock({ mock, server }: { mock: HomeContent["dashboard"]["mock"]; server: string }) {
+export function DashboardMock({ mock }: { mock: HomeContent["dashboard"]["mock"] }) {
+  const ja = useI18n().lang === "ja";
+  const letter = Array.from(mock.server)[0];
   return (
-    <div className="lp-dash" aria-hidden>
-      <div className="lp-dash-chrome">
-        <span />
-        <span />
-        <span />
-        <em>
-          <Lock size={10} />
-          cordpilot.aki.sh/dashboard
-        </em>
+    <div className="lp-app" aria-hidden>
+      <div className="lp-app-side">
+        <span className="lp-app-logo">
+          <Mark className="size-6" />
+          CordPilot
+        </span>
+        <span className="lp-app-server">
+          <i>{letter}</i>
+          <span className="min-w-0 flex-1">
+            <small>{ja ? navGroups[0][0] : navGroups[0][1]}</small>
+            {mock.server}
+          </span>
+          <ChevronsUpDown size={14} className="text-muted" />
+        </span>
+        <span className="lp-app-search">
+          <Search size={14} />
+          <span className="flex-1 truncate">{mock.search}</span>
+          <kbd>⌘K</kbd>
+        </span>
+        {navGroups.slice(0, 3).map(([j, e, keys]) => (
+          <div key={e} className="lp-app-nav">
+            <p>{ja ? j : e}</p>
+            {keys.map((key) => {
+              const [, name, en, Icon] = sections.find((s) => s[0] === key)!;
+              return (
+                <span key={key} data-active={key === "" || undefined}>
+                  <Icon size={15} />
+                  {ja ? name : en}
+                </span>
+              );
+            })}
+          </div>
+        ))}
       </div>
-      <div className="lp-dash-body">
-        <div className="lp-dash-side">
-          <span className="lp-dash-logo">
-            <Send size={12} />
-            CordPilot
-          </span>
-          <span className="lp-dash-server">
-            <i>{server[0]}</i>
-            <span className="min-w-0 flex-1 truncate">{server}</span>
-            <ChevronsUpDown size={12} />
-          </span>
-          {mock.nav.map((n, i) => {
-            const Icon = NAV_ICONS[i]!;
-            return (
-              <span key={n} className="lp-dash-nav" data-active={i === 0 || undefined}>
-                <Icon size={13} />
-                {n}
-              </span>
-            );
-          })}
-        </div>
-        <div className="lp-dash-main">
-          <p className="lp-dash-title">{mock.nav[0]}</p>
-          <div className="lp-dash-card">
-            <strong>{mock.heading}</strong>
-            <small>{mock.start}</small>
-            <div className="lp-dash-progress" />
-            {mock.steps.map((t, i) => (
-              <div key={t} className="lp-dash-step" data-done={i === 0 || undefined} data-next={i === 1 || undefined}>
-                <span className="lp-dash-mark">{i === 0 && <Check size={10} strokeWidth={3} />}</span>
-                <span className="min-w-0 flex-1 truncate">{t}</span>
-                {i === 1 && <span className="lp-dash-go">{mock.set}</span>}
-              </div>
-            ))}
-          </div>
-          <div className="lp-dash-features">
-            {mock.features.map(([name, state], i) => (
-              <div key={name}>
-                <span>{name}</span>
-                <em data-on={i !== 1 || undefined}>{state}</em>
-              </div>
-            ))}
+      <div className="lp-app-main">
+        <div className="flex items-center gap-3">
+          <i className="lp-app-letter">{letter}</i>
+          <div>
+            <p className="text-[22px] font-semibold tracking-tight">{mock.server}</p>
           </div>
         </div>
+        <p className="mt-1.5 flex items-center gap-1 text-[13px] text-muted">
+          {mock.mode}
+          <ChevronRight size={13} />
+        </p>
+        <dl className="lp-app-stats">
+          {mock.stats.map(([name, value]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <section className="lp-app-start">
+          <div className="px-5 pt-4 pb-3">
+            <h4>{ja ? "はじめの設定" : "Getting started"}</h4>
+            <p>{ja ? `おすすめの順番です。${startSteps.length}個中1個が完了しています。` : `Recommended order. 1 of ${startSteps.length} done.`}</p>
+          </div>
+          <div className="lp-app-progress" style={{ ["--done" as string]: 1 / startSteps.length }} />
+          <ol>
+            {startSteps.map(([k, name, en, about, aboutEn], i) => (
+              <li key={k} data-done={i === 0 || undefined} data-next={i === 1 || undefined}>
+                <span className="lp-app-mark">{i === 0 && <Check size={13} strokeWidth={3} />}</span>
+                <span className="min-w-0">
+                  <strong>{ja ? name : en}</strong>
+                  <small>{ja ? about : aboutEn}</small>
+                </span>
+                {i > 0 && <span className={i === 1 ? "lp-app-go" : "link"}>{mock.set}</span>}
+              </li>
+            ))}
+          </ol>
+        </section>
       </div>
     </div>
   );

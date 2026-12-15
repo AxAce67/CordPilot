@@ -65,7 +65,7 @@ export function Home() {
     <div className="lp">
       <Page links={links}>
         <section className="hero">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-16 pb-20 sm:px-8 lg:grid-cols-[1fr_1.15fr] lg:pt-24 lg:pb-28">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-16 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:gap-14 lg:pt-24 lg:pb-28">
             <div>
               <h1>
                 <Lines text={c.hero.title} />
@@ -76,7 +76,7 @@ export function Home() {
                 {lang === "ja" ? "無料・APIキー不要。Claude Code、Codex、Claudeアプリで使えます。" : "Free, no API key. Works with Claude Code, Codex and the Claude app."}
               </p>
             </div>
-            <HeroDemo demo={c.demo} plan={c.flow.plan} />
+            <HeroDemo chat={c.chat} />
           </div>
         </section>
 
@@ -89,17 +89,15 @@ export function Home() {
         </Section>
 
         <Section title={c.dashboard.title} lead={c.dashboard.lead}>
-          <div className="grid items-center gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
-            <dl className="lp-points">
-              {c.dashboard.points.map((p) => (
-                <div key={p.title}>
-                  <dt>{p.title}</dt>
-                  <dd>{p.body}</dd>
-                </div>
-              ))}
-            </dl>
-            <DashboardMock mock={c.dashboard.mock} server={c.demo.discord.server} />
-          </div>
+          <DashboardMock mock={c.dashboard.mock} />
+          <dl className="lp-points mt-12 md:grid-cols-3">
+            {c.dashboard.points.map((p) => (
+              <div key={p.title}>
+                <dt>{p.title}</dt>
+                <dd>{p.body}</dd>
+              </div>
+            ))}
+          </dl>
         </Section>
 
         <Section id="tickets" title={c.tickets.title} lead={c.tickets.lead}>

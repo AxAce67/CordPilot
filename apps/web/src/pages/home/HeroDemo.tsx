@@ -1,120 +1,83 @@
-import { Check, Hash, History, RotateCcw } from "lucide-react";
-import { useState } from "react";
-import { BotMessage, ChannelSidebar, D, Embed } from "../../components/discord";
-import { Button } from "../../components/ui";
-import { useI18n } from "../../i18n";
-import { Chat } from "./Chat";
-import type { HomeContent } from "./content";
-import { PlanCard } from "./Scenes";
+import { Check } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { HomeContent, ToolCall } from "./content";
 
-function DiscordWindow({ demo, applied }: { demo: HomeContent["demo"]; applied: boolean }) {
-  const channel = demo.before[1]!.channels[0]!.name;
+const STEP = 0.45;
+
+const duration = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
+
+function Call({ call, approved, delay }: { call: ToolCall; approved: string; delay: number }) {
   return (
-    <div className="hero-discord" aria-hidden>
-      <div className="hero-discord-bar">
-        <span className="hero-discord-server">{demo.discord.server}</span>
-        <span className="flex items-center gap-1.5">
-          <Hash size={15} className="opacity-60" />
-          {channel}
+    <div className="rise rounded-lg border border-border bg-surface-2/60 px-3 py-2" style={{ animationDelay: `${delay}s` }}>
+      <div className="flex items-center gap-2 text-[11px]">
+        <span className="rounded border border-border bg-surface px-1.5 py-px font-mono font-medium">{call.tool}</span>
+        <span className="min-w-0 truncate font-mono text-muted">{call.args}</span>
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          {call.approved && (
+            <span className="flex items-center gap-1 rounded bg-warn-soft px-1.5 py-px font-medium text-warn">
+              <Check className="size-3" />
+              {approved}
+            </span>
+          )}
+          <span className="font-mono text-muted tabular-nums">{duration(call.ms)}</span>
         </span>
       </div>
-      <div className="hero-discord-body">
-        <ChannelSidebar categories={applied ? [demo.added, ...demo.before] : demo.before} />
-        <div className="hero-discord-chat" style={{ background: D.bg }}>
-          <div className="flex gap-3 text-sm leading-[1.45]" style={{ color: D.text }}>
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e0a640] font-semibold text-[#2b2d31]">
-              {demo.discord.member[0]!.toUpperCase()}
-            </span>
-            <div>
-              <p className="font-medium" style={{ color: D.strong }}>
-                {demo.discord.member}
-              </p>
-              <p className="mt-1">{demo.discord.question}</p>
-            </div>
-          </div>
-          {applied && (
-            <div className="animate-[appear_.4s_ease-out]">
-              <BotMessage time="">
-                <Embed color={D.added} description={demo.discord.done} />
-              </BotMessage>
-            </div>
-          )}
-        </div>
-      </div>
+      <p className="mt-1 truncate text-[12.5px] text-text/80">{call.out}</p>
     </div>
   );
 }
 
-export function HeroDemo({ demo, plan }: { demo: HomeContent["demo"]; plan: HomeContent["flow"]["plan"] }) {
-  const ja = useI18n().lang === "ja";
-  const [decision, decide] = useState<"approve" | "decline" | null>(null);
-  const [history, showHistory] = useState(false);
-  const applied = decision === "approve";
+export function HeroDemo({ chat }: { chat: HomeContent["chat"] }) {
+  const [index, setIndex] = useState(0);
+  const [auto, setAuto] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [picked, setPicked] = useState(0);
+  useEffect(() => {
+    if (auto) return;
+    const id = setTimeout(() => setAuto(true), 10_000);
+    return () => clearTimeout(id);
+  }, [auto, picked]);
+  const item = chat.items[index]!;
   return (
-    <div id="demo" className="hero-stage">
-      <DiscordWindow demo={demo} applied={applied} />
-      <div className="hero-ai window">
-        <div className="window-bar" aria-hidden>
-          <span />
-          <span />
-          <span />
-          <em>Claude Code</em>
-        </div>
-        <Chat prompt={demo.prompt}>
-          <div aria-live="polite">
-            {decision ? (
-              <>
-                <p>{applied ? demo.applied : demo.declined}</p>
-                {history && (
-                  <ul className="my-3 space-y-2 text-sm">
-                    {demo.history.map((entry) => (
-                      <li key={entry.title} className="flex flex-wrap gap-x-2">
-                        <span>{entry.title}</span>
-                        <span className={entry.ok ? "text-ok" : "text-muted"}>{entry.status}</span>
-                        <span className="ml-auto text-muted">{entry.when}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {applied && (
-                    <Button variant="secondary" aria-pressed={history} onClick={() => showHistory(!history)}>
-                      <History size={16} />
-                      {ja ? "操作履歴" : "History"}
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      decide(null);
-                      showHistory(false);
-                    }}
-                  >
-                    <RotateCcw size={15} />
-                    {demo.reset}
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <p>{demo.reply}</p>
-                <div className="mt-3">
-                  <PlanCard plan={plan} />
-                </div>
-                <div className="mt-4 flex gap-2">
-                  <Button onClick={() => decide("approve")}>
-                    <Check size={16} />
-                    {demo.dm.approve}
-                  </Button>
-                  <Button variant="secondary" onClick={() => decide("decline")}>
-                    {demo.dm.decline}
-                  </Button>
-                </div>
-              </>
+    <div className="lp-chat" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+      <div role="tablist" className="lp-chat-tabs">
+        {chat.items.map((it, i) => (
+          <button
+            key={it.tab}
+            role="tab"
+            aria-selected={i === index}
+            onClick={() => {
+              setIndex(i);
+              setAuto(false);
+              setPicked((n) => n + 1);
+            }}
+          >
+            {i === index && auto && (
+              <span
+                key={index}
+                aria-hidden
+                className="lp-chat-progress"
+                style={{ animationPlayState: paused ? "paused" : "running" }}
+                onAnimationEnd={() => setIndex((n) => (n + 1) % chat.items.length)}
+              />
             )}
-          </div>
-        </Chat>
-        <p className="mt-4 text-[13px] text-muted sm:ml-9">{ja ? "操作デモです。実際のサーバーには反映されません。" : "Demo only. No changes are made to your server."}</p>
+            <span className="relative">{it.tab}</span>
+          </button>
+        ))}
+      </div>
+      <div key={index} className="flex min-h-[380px] flex-col gap-3 p-4 sm:p-5" aria-live="polite">
+        <p className="rise ml-auto max-w-[85%] rounded-xl rounded-br-sm bg-text px-3.5 py-2.5 text-[13.5px] leading-relaxed text-bg">{item.ask}</p>
+        <div className="space-y-1.5">
+          {item.calls.map((call, i) => (
+            <Call key={call.tool + i} call={call} approved={chat.approved} delay={(i + 1) * STEP} />
+          ))}
+        </div>
+        <div className="rise mt-auto flex gap-3" style={{ animationDelay: `${(item.calls.length + 1) * STEP}s` }}>
+          <span className="lp-chat-ai" aria-hidden>
+            ✳
+          </span>
+          <p className="text-[13.5px] leading-relaxed">{item.answer}</p>
+        </div>
       </div>
     </div>
   );

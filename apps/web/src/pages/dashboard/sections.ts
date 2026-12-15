@@ -41,3 +41,18 @@ export const sections = [
 export function isEditor(section: string) {
   return !["", "tickets", "approvals", "history", "settings"].includes(section);
 }
+
+export const navGroups = [
+  ["サーバー", "Server", ["", "server", "permissions", "members", "messages"]],
+  ["コミュニティ", "Community", ["welcome", "roles", "verification", "tickets", "automation"]],
+  ["安全管理", "Safety", ["security", "moderation", "logs"]],
+  ["管理", "Administration", ["approvals", "history", "backups", "settings"]],
+] as const;
+
+export const startSteps = [
+  ["security", "スパム・荒らし対策をオンにする", "Turn on spam protection", "連投や危険なリンクを自動で検知します。", "Detect floods and dangerous links automatically."],
+  ["logs", "ログの送信先を決める", "Choose where logs go", "削除されたメッセージや入退室を後から確認できます。", "Review deleted messages and joins later."],
+  ["backups", "定期バックアップを有効にする", "Enable scheduled backups", "壊れたときに、チャンネルやロールの構成を戻せます。", "Restore channels and roles if something breaks."],
+  ["welcome", "参加したメンバーを歓迎する", "Welcome new members", "参加時にチャンネルやDMで案内を送ります。", "Greet members in a channel or by DM."],
+  ["roles", "自動ロールを設定する", "Set up auto roles", "参加時のロール付与や、自分で選べるロールを用意します。", "Give roles on join or let members pick their own."],
+] as const;

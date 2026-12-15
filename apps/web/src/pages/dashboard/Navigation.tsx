@@ -8,13 +8,7 @@ import { Logo, Mark } from "../../components/ui";
 import { useI18n } from "../../i18n";
 import { ChannelIcon, channelGroups, Dialog, Filter } from "./Channels";
 import { prepareEditor } from "./Management";
-import { sections, isEditor } from "./sections";
-const groups = [
-  ["サーバー", "Server", ["", "server", "permissions", "members", "messages"]],
-  ["コミュニティ", "Community", ["welcome", "roles", "verification", "tickets", "automation"]],
-  ["安全管理", "Safety", ["security", "moderation", "logs"]],
-  ["管理", "Administration", ["approvals", "history", "backups", "settings"]],
-] as const;
+import { isEditor, navGroups, sections } from "./sections";
 export function ServerIcon({ guild }: { guild: Guild }) {
   return guild.icon ? (
     <img className="server-letter" alt="" src={"https://cdn.discordapp.com/icons/" + guild.id + "/" + guild.icon + ".png?size=64"} />
@@ -98,7 +92,7 @@ function GuildNav({ guild, active, pending, close }: { guild: Guild; active?: st
   };
   return (
     <nav className="cp-nav">
-      {groups.map(([j, e, keys]) => (
+      {navGroups.map(([j, e, keys]) => (
         <div key={e}>
           <p>{ja ? j : e}</p>
           {keys.map((key) => {
