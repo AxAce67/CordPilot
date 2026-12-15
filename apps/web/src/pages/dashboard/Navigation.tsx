@@ -78,6 +78,21 @@ function AccountMenu({ me, logout }: { me: Me; logout: () => void }) {
   );
 }
 
+function scrollHint(nav: HTMLElement | null) {
+  if (!nav) return;
+  const update = () => {
+    nav.dataset.above = String(nav.scrollTop > 1);
+    nav.dataset.below = String(nav.scrollTop + nav.clientHeight < nav.scrollHeight - 1);
+  };
+  const observer = new ResizeObserver(update);
+  observer.observe(nav);
+  for (const child of nav.children) observer.observe(child);
+  nav.addEventListener("scroll", update, { passive: true });
+  return () => {
+    observer.disconnect();
+    nav.removeEventListener("scroll", update);
+  };
+}
 function GuildNav({ guild, active, pending, close }: { guild: Guild; active?: string; pending?: number; close: () => void }) {
   const ja = useI18n().lang === "ja";
   const reads = useGuildReads();
@@ -93,7 +108,7 @@ function GuildNav({ guild, active, pending, close }: { guild: Guild; active?: st
     }, 150);
   };
   return (
-    <nav className="cp-nav">
+    <nav className="cp-nav" ref={scrollHint}>
       {navGroups.map(([j, e, keys]) => (
         <div key={e}>
           <p>{ja ? j : e}</p>
@@ -129,7 +144,7 @@ function ServerNav({ close }: { close: () => void }) {
   const { t } = useI18n();
   const { data: guilds } = useServers();
   return (
-    <nav className="cp-nav">
+    <nav className="cp-nav" ref={scrollHint}>
       <div>
         <p>{t("dash.servers")}</p>
         {guilds?.map((g) => (
