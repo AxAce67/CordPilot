@@ -1,16 +1,27 @@
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, Check, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { inviteUrl } from "../api";
 import { BotMessage, Buttons, DButton, Embed } from "../components/discord";
 import { Page, useConfig } from "../components/layout";
-import { DiscordIcon } from "../components/ui";
+import { DiscordIcon, Mark } from "../components/ui";
+import { BrandMark, type BrandName } from "../components/brands";
 import { useI18n } from "../i18n";
 import { HOME } from "./home/content";
 import { ApprovalDm, CapabilityCards, DashboardMock, DiscordFrame, FlowDiagram } from "./home/Scenes";
-import { Examples } from "./home/Examples";
 import { Setup } from "./home/Setup";
 import { HeroDemo } from "./home/HeroDemo";
+
+const CLIENTS: [BrandName, string][] = [
+  ["claude", "Claude Code"],
+  ["codex", "Codex"],
+  ["claude", "Claude"],
+  ["openai", "ChatGPT"],
+  ["cursor", "Cursor"],
+  ["vscode", "VS Code"],
+  ["windsurf", "Windsurf"],
+  ["gemini", "Gemini CLI"],
+];
 
 const FALLBACK_MCP_URL = "https://cordpilot.aki.sh/mcp";
 
@@ -42,7 +53,7 @@ export function Home() {
   const config = useConfig();
   const invite = config ? inviteUrl(config.discordClientId) : undefined;
   const links = [
-    { href: "#examples", label: c.nav.examples },
+    { href: "#features", label: c.nav.features },
     { href: "#tickets", label: c.nav.tickets },
     { href: "#setup", label: c.nav.setup },
     { href: "#faq", label: c.nav.faq },
@@ -80,24 +91,38 @@ export function Home() {
           </div>
         </section>
 
-        <Section title={c.flow.title}>
-          <FlowDiagram flow={c.flow} demo={c.demo} />
-        </Section>
-
-        <Section id="examples" title={c.examples.title} lead={c.examples.lead}>
-          <Examples content={c.examples} />
-        </Section>
-
-        <Section title={c.dashboard.title} lead={c.dashboard.lead}>
-          <DashboardMock mock={c.dashboard.mock} />
-          <dl className="lp-points mt-12 md:grid-cols-3">
-            {c.dashboard.points.map((p) => (
-              <div key={p.title}>
-                <dt>{p.title}</dt>
-                <dd>{p.body}</dd>
-              </div>
+        <section className="lp-clients">
+          <p>{c.clients}</p>
+          <ul>
+            {CLIENTS.map(([brand, name]) => (
+              <li key={name}>
+                <BrandMark name={brand} className="size-5" />
+                {name}
+              </li>
             ))}
-          </dl>
+          </ul>
+        </section>
+
+        <Section title={c.flow.title}>
+          <FlowDiagram flow={c.flow} />
+        </Section>
+
+        <Section title={c.safety.title}>
+          <div className="grid items-center gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
+            <ApprovalDm dm={c.safety.dm} demo={c.demo} />
+            <dl className="lp-points sm:grid-cols-2">
+              {c.safety.items.map((item) => (
+                <div key={item.title}>
+                  <dt>{item.title}</dt>
+                  <dd>{item.body}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </Section>
+
+        <Section id="features" title={c.capabilities.title}>
+          <CapabilityCards content={c.capabilities} demo={c.demo} />
         </Section>
 
         <Section id="tickets" title={c.tickets.title} lead={c.tickets.lead}>
@@ -144,26 +169,53 @@ export function Home() {
           </div>
         </Section>
 
-        <Section title={c.capabilities.title}>
-          <CapabilityCards content={c.capabilities} demo={c.demo} />
+        <Section title={c.dashboard.title} lead={c.dashboard.lead}>
+          <DashboardMock mock={c.dashboard.mock} />
+          <dl className="lp-points mt-12 md:grid-cols-3">
+            {c.dashboard.points.map((p) => (
+              <div key={p.title}>
+                <dt>{p.title}</dt>
+                <dd>{p.body}</dd>
+              </div>
+            ))}
+          </dl>
+        </Section>
+
+        <Section title={c.compare.title} lead={c.compare.lead}>
+          <div className="lp-compare">
+            <table>
+              <thead>
+                <tr>
+                  <th />
+                  <th>{c.compare.columns[0]}</th>
+                  <th>
+                    <span className="flex items-center gap-2">
+                      <Mark className="size-5" />
+                      {c.compare.columns[1]}
+                    </span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {c.compare.rows.map(([topic, others, ours]) => (
+                  <tr key={topic}>
+                    <th scope="row">{topic}</th>
+                    <td data-label={c.compare.columns[0]}>{others}</td>
+                    <td data-label={c.compare.columns[1]}>
+                      <span className="flex items-start gap-2">
+                        <Check className="mt-1 size-4 shrink-0 text-ok" />
+                        {ours}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Section>
 
         <Section id="setup" title={c.setup.title} lead={c.setup.lead}>
           <Setup content={c.setup} mcpUrl={config?.mcpUrl ?? FALLBACK_MCP_URL} invite={invite} inviteLabel={c.hero.invite} />
-        </Section>
-
-        <Section title={c.safety.title}>
-          <div className="grid items-center gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
-            <ApprovalDm dm={c.safety.dm} demo={c.demo} />
-            <dl className="lp-points sm:grid-cols-2">
-              {c.safety.items.map((item) => (
-                <div key={item.title}>
-                  <dt>{item.title}</dt>
-                  <dd>{item.body}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
         </Section>
 
         <Section id="faq" title={c.faq.title}>

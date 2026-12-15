@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BotMessage, ChannelSidebar, D, Embed } from "../../components/discord";
 import type { HomeContent, Preview, ToolCall } from "./content";
@@ -8,6 +8,22 @@ const STEP = 0.45;
 const duration = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
 
 function PreviewCard({ preview }: { preview: Preview }) {
+  if (preview.kind === "list") {
+    return (
+      <div className="overflow-hidden rounded-lg border border-border">
+        <p className="border-b border-border bg-surface-2 px-3 py-2 text-[12.5px] font-medium">{preview.title}</p>
+        <ul className="divide-y divide-border text-[13px]">
+          {preview.rows.map((row) => (
+            <li key={row.label} className="flex items-center gap-2 px-3 py-1.5">
+              {row.ok ? <Check className="size-3.5 text-ok" /> : <X className="size-3.5 text-muted" />}
+              <span className="font-medium">{row.label}</span>
+              <span className="ml-auto text-muted">{row.value}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
   if (preview.kind === "channels") {
     return (
       <div className="w-48 overflow-hidden rounded-lg">

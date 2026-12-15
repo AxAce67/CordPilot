@@ -1,6 +1,6 @@
-import { Check, ChevronRight, ChevronsUpDown, Hash, Lock, Search } from "lucide-react";
+import { Check, ChevronRight, ChevronsUpDown, Search } from "lucide-react";
 import type { ReactNode } from "react";
-import { BotMessage, Buttons, ChannelSidebar, D, DButton, Embed, type SidebarCategory } from "../../components/discord";
+import { BotMessage, Buttons, ChannelSidebar, D, DButton, Embed } from "../../components/discord";
 import { Mark } from "../../components/ui";
 import { useI18n } from "../../i18n";
 import { navGroups, sections, startSteps } from "../dashboard/sections";
@@ -20,7 +20,7 @@ function PlanCard({ plan }: { plan: HomeContent["flow"]["plan"] }) {
       <strong>{plan.title}</strong>
       {plan.rows.map((r) => (
         <div key={r.name}>
-          <b>{r.sign}</b>
+          <b className={r.sign === "~" ? "text-warn" : r.sign === "-" ? "text-danger" : "text-ok"}>{r.sign}</b>
           <span className="text-muted">{r.kind}</span>
           <span className="font-medium">{r.name}</span>
           {r.note && <em>{r.note}</em>}
@@ -30,30 +30,18 @@ function PlanCard({ plan }: { plan: HomeContent["flow"]["plan"] }) {
   );
 }
 
-function ChannelList({ categories }: { categories: SidebarCategory[] }) {
-  return (
-    <div className="lp-channels">
-      {categories.map((cat) => (
-        <div key={cat.name}>
-          <p data-added={cat.added || undefined}>{cat.name}</p>
-          {cat.channels.map((ch) => (
-            <span key={ch.name} data-added={ch.added || undefined}>
-              <Hash size={13} />
-              {ch.name}
-              {ch.locked && <Lock size={11} className="ml-auto opacity-60" />}
-            </span>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function FlowDiagram({ flow, demo }: { flow: HomeContent["flow"]; demo: HomeContent["demo"] }) {
+export function FlowDiagram({ flow }: { flow: HomeContent["flow"] }) {
   const scenes = [
-    <p className="lp-ask">{demo.prompt}</p>,
+    <p className="lp-ask">{flow.ask}</p>,
     <PlanCard plan={flow.plan} />,
-    <ChannelList categories={[demo.before[0]!, demo.added]} />,
+    <div className="w-full rounded-xl p-3" style={{ background: D.bg }}>
+      <BotMessage time="">
+        <Embed color="#5865f2" title={flow.result.title} description={flow.result.body} />
+        <Buttons>
+          <DButton style="success">{flow.result.button}</DButton>
+        </Buttons>
+      </BotMessage>
+    </div>,
   ];
   return (
     <ol className="grid gap-4 md:grid-cols-3">

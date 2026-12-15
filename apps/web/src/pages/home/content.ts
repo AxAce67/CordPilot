@@ -3,31 +3,21 @@ import type { Lang } from "../../i18n";
 
 export type Change = { sign: "+" | "~" | "-"; kind: string; name: string; note?: string };
 
-export type ExampleResult =
-  | { kind: "plan"; changes: Change[] }
-  | { kind: "inspect"; headers: [string, string, string]; rows: { who: string; can: boolean; why: string }[] }
-  | { kind: "members"; count: string; actions: string[]; sample: string[]; more: string }
-  | { kind: "ticket"; title: string; description: string; buttons: string[] };
-
 export type ToolCall = { tool: string; args: string; out: string; ms: number; approved?: boolean };
 
 export type Preview =
   | { kind: "channels"; categories: SidebarCategory[] }
-  | { kind: "message"; time: string; color: string; title: string; body: string };
+  | { kind: "message"; time: string; color: string; title: string; body: string }
+  | { kind: "list"; title: string; rows: { label: string; value: string; ok: boolean }[] };
 
 export interface HomeContent {
-  nav: { examples: string; tickets: string; setup: string; faq: string };
+  nav: { features: string; tickets: string; setup: string; faq: string };
   hero: { title: string; lead: string; invite: string; dashboard: string };
-  demo: {
-    prompt: string;
-    before: SidebarCategory[];
-    added: SidebarCategory;
-    dm: { approve: string; decline: string };
-  };
+  demo: { added: SidebarCategory; dm: { approve: string; decline: string } };
+  clients: string;
   chat: { approved: string; items: { tab: string; ask: string; calls: ToolCall[]; answer: string; preview: Preview }[] };
-  flow: { label: string; title: string; steps: { title: string; body: string }[]; client: string; plan: { title: string; rows: Change[] } };
+  flow: { label: string; title: string; steps: { title: string; body: string }[]; ask: string; plan: { title: string; rows: Change[] }; result: { title: string; body: string; button: string } };
   dashboard: { label: string; title: string; lead: string; points: { title: string; body: string }[]; mock: { server: string; mode: string; search: string; stats: [string, string][]; set: string } };
-  examples: { label: string; title: string; lead: string; items: { tab: string; prompt: string; reply: string; result: ExampleResult; note: string }[] };
   tickets: {
     label: string;
     title: string;
@@ -54,6 +44,7 @@ export interface HomeContent {
     prompts: string[];
   };
   safety: { label: string; title: string; items: { title: string; body: string }[]; dm: { time: string; title: string; description: string; fields: EmbedField[] } };
+  compare: { title: string; lead: string; columns: [string, string]; rows: [string, string, string][] };
   faq: { label: string; title: string; items: { q: string; a: string }[] };
   final: { title: string; body: string };
 }
@@ -63,7 +54,7 @@ const codex = (url: string) => `codex mcp add cordpilot --url ${url}`;
 const json = (url: string) => JSON.stringify({ mcpServers: { cordpilot: { type: "http", url } } }, null, 2);
 
 const ja: HomeContent = {
-  nav: { examples: "使用例", tickets: "チケット", setup: "はじめ方", faq: "よくある質問" },
+  nav: { features: "機能", tickets: "チケット", setup: "はじめ方", faq: "よくある質問" },
   hero: {
     title: "Discordの管理を、\nAIに頼めるBot",
     lead: "Claude CodeやCodexに頼むと、CordPilotが変更案を作ります。サーバーに反映されるのは、あなたが内容を確かめて承認したときだけです。",
@@ -71,14 +62,10 @@ const ja: HomeContent = {
     dashboard: "ダッシュボード",
   },
   demo: {
-    prompt: "問い合わせ窓口を作って。ログはStaffだけに見せたい。",
-    before: [
-      { name: "インフォメーション", channels: [{ name: "ルール" }, { name: "お知らせ" }] },
-      { name: "雑談", channels: [{ name: "雑談" }, { name: "スクショ" }, { name: "ボイス", voice: true }] },
-    ],
     added: { name: "サポート", added: true, channels: [{ name: "お問い合わせ", added: true }, { name: "対応ログ", added: true, locked: true }] },
     dm: { approve: "承認", decline: "却下" },
   },
+  clients: "リモートMCPに対応したAIなら、いつものAIからそのまま使えます",
   chat: {
     approved: "DMで承認",
     items: [
@@ -94,6 +81,15 @@ const ja: HomeContent = {
         preview: { kind: "channels", categories: [{ name: "サポート", added: true, channels: [{ name: "お問い合わせ", added: true }, { name: "対応ログ", added: true, locked: true }] }] },
       },
       {
+        tab: "権限の確認",
+        ask: "#運営 を見られる人を教えて。",
+        calls: [
+          { tool: "inspect_permissions", args: "#運営", out: "閲覧できる: 運営, Admin · できない: @everyone, メンバー", ms: 86 },
+        ],
+        answer: "#運営 を見られるのは、運営 と Admin のロールだけです。変更はしていません。",
+        preview: { kind: "list", title: "#運営 を見られる人", rows: [{ label: "運営", value: "ロールで許可", ok: true }, { label: "Admin", value: "管理者", ok: true }, { label: "メンバー", value: "許可なし", ok: false }, { label: "@everyone", value: "閲覧を拒否", ok: false }] },
+      },
+      {
         tab: "荒らし対策",
         ask: "スパム対策をオンにして。リンクを連投した人は10分タイムアウトで。",
         calls: [
@@ -103,6 +99,17 @@ const ja: HomeContent = {
         ],
         answer: "スパム対策をオンにしました。リンクを連投した人は10分間タイムアウトになります。",
         preview: { kind: "message", time: "#管理ログ", color: "#da373c", title: "スパムを検知しました", body: "@spam_bot の投稿5件を削除し、10分間のタイムアウトにしました。" },
+      },
+      {
+        tab: "メンバーの整理",
+        ask: "30日以上発言していない人から、アクティブロールを外して。",
+        calls: [
+          { tool: "find_members", args: "role=アクティブ · 30日発言なし", out: "該当 37人", ms: 640 },
+          { tool: "plan_member_actions", args: "−アクティブ × 37", out: "37人からロールを外す案", ms: 41 },
+          { tool: "apply_changes", args: "op_5d19", out: "37人を更新しました", ms: 2310, approved: true },
+        ],
+        answer: "37人からアクティブロールを外しました。履歴からいつでも元に戻せます。",
+        preview: { kind: "list", title: "アクティブロールを外した人", rows: [{ label: "haru", value: "最後の発言 42日前", ok: false }, { label: "mio", value: "最後の発言 35日前", ok: false }, { label: "kei", value: "最後の発言 31日前", ok: false }, { label: "ほか34人", value: "", ok: false }] },
       },
       {
         tab: "歓迎メッセージ",
@@ -115,35 +122,26 @@ const ja: HomeContent = {
         answer: "参加した人に、#ルール を案内するDMが届くようにしました。",
         preview: { kind: "message", time: "DM", color: "#5865f2", title: "ゲーム部へようこそ！", body: "まずは #ルール を読んで、好きなロールを選んでください。" },
       },
-      {
-        tab: "定期投稿",
-        ask: "毎週月曜の9時に、#お知らせ で今週の予定を投稿して。",
-        calls: [
-          { tool: "plan_automation", args: "毎週月曜 9:00 · #お知らせ", out: "定期投稿を追加 · 次回は月曜 9:00", ms: 27 },
-          { tool: "apply_changes", args: "op_c40e", out: "1件を反映しました", ms: 380, approved: true },
-        ],
-        answer: "毎週月曜の9時に #お知らせ へ投稿します。内容はダッシュボードからも変えられます。",
-        preview: { kind: "message", time: "#お知らせ・月曜 9:00", color: "#4fd394", title: "今週の予定", body: "水曜21時から、ボイスチャンネルでゲーム大会をします。" },
-      },
     ],
   },
   flow: {
     label: "仕組み",
     title: "頼む、確かめる、反映する。",
     steps: [
-      { title: "AIに頼む", body: "「問い合わせ窓口を作って」のように、やりたいことを普段の言葉で伝えます。" },
+      { title: "AIに頼む", body: "「参加認証を入れて」のように、やりたいことを普段の言葉で伝えます。" },
       { title: "変更案を確かめる", body: "何が追加・変更・削除されるかを一覧で確認します。この時点では、まだ何も変わりません。" },
       { title: "承認して反映", body: "承認すると反映されます。あとで問題に気づいても、履歴からいつでも元に戻せます。" },
     ],
-    client: "Claude Code",
+    ask: "参加認証を入れて。ボタンを押したらメンバーロールを付けて。",
     plan: {
       title: "変更案・3件",
       rows: [
-        { sign: "+", kind: "カテゴリ", name: "サポート" },
-        { sign: "+", kind: "チャンネル", name: "#お問い合わせ", note: "全員" },
-        { sign: "+", kind: "チャンネル", name: "#対応ログ", note: "Staffのみ" },
+        { sign: "+", kind: "チャンネル", name: "#認証" },
+        { sign: "~", kind: "権限", name: "@everyone", note: "#認証 だけ" },
+        { sign: "+", kind: "パネル", name: "認証ボタン", note: "メンバー付与" },
       ],
     },
+    result: { title: "ゲーム部へようこそ", body: "下のボタンを押すと、すべてのチャンネルが見えるようになります。", button: "認証する" },
   },
   dashboard: {
     label: "ダッシュボード",
@@ -161,74 +159,6 @@ const ja: HomeContent = {
       stats: [["チャンネル", "29"], ["ロール", "12"], ["対応中のチケット", "3"], ["承認待ち", "1"]],
       set: "設定する",
     },
-  },
-  examples: {
-    label: "使用例",
-    title: "たとえば、こう頼めます",
-    lead: "依頼すると、何かを変える前に、変更案や調べた結果が返ってきます。",
-    items: [
-      {
-        tab: "サーバー構築",
-        prompt: "通話部屋が3つある配信用サーバーを作って。お知らせは運営だけが投稿できるようにして。",
-        reply: "ロールを2つ、カテゴリを4つ、チャンネルを11個追加します。",
-        result: {
-          kind: "plan",
-          changes: [
-            { sign: "+", kind: "ロール", name: "運営", note: "メッセージの管理" },
-            { sign: "+", kind: "ロール", name: "メンバー" },
-            { sign: "+", kind: "カテゴリ", name: "はじめに" },
-            { sign: "+", kind: "チャンネル", name: "#ルール", note: "閲覧のみ" },
-            { sign: "+", kind: "チャンネル", name: "#お知らせ", note: "運営だけが投稿" },
-            { sign: "+", kind: "カテゴリ", name: "雑談", note: "#雑談 #配信の告知 #スクショ" },
-            { sign: "+", kind: "カテゴリ", name: "ゲーム", note: "#マイクラ #スプラ #ヴァロ" },
-            { sign: "+", kind: "カテゴリ", name: "通話", note: "VC-1 VC-2 VC-3" },
-          ],
-        },
-        note: "既存のチャンネルはそのまま残します。",
-      },
-      {
-        tab: "権限の確認",
-        prompt: "#運営会議 を見られるのは誰？理由も教えて",
-        reply: "運営、モデレーター、Bot開発の3つのロールが閲覧できます。",
-        result: {
-          kind: "inspect",
-          headers: ["対象", "閲覧", "理由"],
-          rows: [
-            { who: "@運営", can: true, why: "カテゴリ「運営」で閲覧を許可" },
-            { who: "@モデレーター", can: true, why: "このチャンネルで閲覧を許可" },
-            { who: "@Bot開発", can: true, why: "ロールに管理者権限がある" },
-            { who: "@メンバー", can: false, why: "許可の設定がない" },
-            { who: "@everyone", can: false, why: "カテゴリ「運営」で閲覧を拒否" },
-          ],
-        },
-        note: "ロール、カテゴリ、チャンネルの設定を、Discordと同じ順番で重ねて計算します。",
-      },
-      {
-        tab: "メンバーの整理",
-        prompt: "参加して30日以上経っているのに「新人」のままの人を「メンバー」にして",
-        reply: "142人が該当します。「新人」を外し、「メンバー」を付ける変更案を用意しました。",
-        result: {
-          kind: "members",
-          count: "142人",
-          actions: ["+ メンバー を付ける", "- 新人 を外す"],
-          sample: ["haru", "mint_tea", "kuro.dev", "sora", "nagi"],
-          more: "ほか137人",
-        },
-        note: "人数が多くても、Discordの制限に合わせて順番に進めます。途中経過も確認できます。",
-      },
-      {
-        tab: "チケット",
-        prompt: "購入者向けのサポート窓口を作って。最初に注文番号と内容を聞いて、Staffだけが対応できるようにして",
-        reply: "#サポート にパネルを置き、問い合わせごとに専用のチャンネルを作ります。",
-        result: {
-          kind: "ticket",
-          title: "サポート",
-          description: "ご購入に関するお問い合わせはこちらから。\n内容に合うボタンを押してください。",
-          buttons: ["注文について", "不具合の報告", "その他"],
-        },
-        note: "パネルやメッセージの文言、色、ボタンはダッシュボードで変更できます。",
-      },
-    ],
   },
   tickets: {
     label: "チケット",
@@ -311,10 +241,22 @@ const ja: HomeContent = {
       description: "Claude Code から、次の変更が依頼されました。",
       fields: [
         { name: "サーバー", value: "ゲーム部", inline: true },
-        { name: "変更", value: "チャンネルを2件追加", inline: true },
-        { name: "依頼内容", value: "問い合わせ窓口を作って。ログはStaffだけに見せたい。" },
+        { name: "変更", value: "3件（チャンネル・権限・パネル）", inline: true },
+        { name: "依頼内容", value: "参加認証を入れて。ボタンを押したらメンバーロールを付けて。" },
       ],
     },
+  },
+  compare: {
+    title: "ほかの管理Botとの違い",
+    lead: "機能を足すたびにBotを増やしたり、設定画面を覚えたりする必要はありません。",
+    columns: ["多くの管理Bot", "CordPilot"],
+    rows: [
+      ["設定のしかた", "コマンドや設定画面を覚える", "普段の言葉で頼む"],
+      ["反映する前に", "そのまま反映される", "変更案を確かめて承認する"],
+      ["元に戻すとき", "手作業で直す", "履歴からまとめて取り消す"],
+      ["機能ごとに", "別のBotを追加する", "ひとつのBotで完結"],
+      ["料金", "一部の機能は有料のことが多い", "すべて無料・コードも公開"],
+    ],
   },
   faq: {
     label: "FAQ",
@@ -333,7 +275,7 @@ const ja: HomeContent = {
 };
 
 const en: HomeContent = {
-  nav: { examples: "Examples", tickets: "Tickets", setup: "Get started", faq: "FAQ" },
+  nav: { features: "Features", tickets: "Tickets", setup: "Get started", faq: "FAQ" },
   hero: {
     title: "The Discord bot\nyour AI can run.",
     lead: "Ask Claude Code or Codex for a change. CordPilot drafts it, and nothing touches your server until you have reviewed and approved it.",
@@ -341,14 +283,10 @@ const en: HomeContent = {
     dashboard: "Dashboard",
   },
   demo: {
-    prompt: "Set up a support desk. Only Staff should see the logs.",
-    before: [
-      { name: "Information", channels: [{ name: "rules" }, { name: "announcements" }] },
-      { name: "Hangout", channels: [{ name: "general" }, { name: "screenshots" }, { name: "Lounge", voice: true }] },
-    ],
     added: { name: "Support", added: true, channels: [{ name: "contact", added: true }, { name: "desk-log", added: true, locked: true }] },
     dm: { approve: "Approve", decline: "Decline" },
   },
+  clients: "Works from any AI that supports remote MCP",
   chat: {
     approved: "Approved in DM",
     items: [
@@ -364,6 +302,15 @@ const en: HomeContent = {
         preview: { kind: "channels", categories: [{ name: "Support", added: true, channels: [{ name: "contact", added: true }, { name: "desk-log", added: true, locked: true }] }] },
       },
       {
+        tab: "Permissions",
+        ask: "Who can see #staff?",
+        calls: [
+          { tool: "inspect_permissions", args: "#staff", out: "Can view: Staff, Admin · Cannot: @everyone, Member", ms: 86 },
+        ],
+        answer: "Only the Staff and Admin roles can see #staff. Nothing was changed.",
+        preview: { kind: "list", title: "Who can see #staff", rows: [{ label: "Staff", value: "Allowed by role", ok: true }, { label: "Admin", value: "Administrator", ok: true }, { label: "Member", value: "Not allowed", ok: false }, { label: "@everyone", value: "View denied", ok: false }] },
+      },
+      {
         tab: "Spam",
         ask: "Turn on spam protection. Time out link spammers for 10 minutes.",
         calls: [
@@ -373,6 +320,17 @@ const en: HomeContent = {
         ],
         answer: "Spam protection is on. Anyone who floods links is timed out for 10 minutes.",
         preview: { kind: "message", time: "#mod-log", color: "#da373c", title: "Spam detected", body: "Deleted 5 messages from @spam_bot and timed them out for 10 minutes." },
+      },
+      {
+        tab: "Tidy members",
+        ask: "Remove the Active role from anyone who hasn't spoken in 30 days.",
+        calls: [
+          { tool: "find_members", args: "role=Active · quiet 30d", out: "37 members match", ms: 640 },
+          { tool: "plan_member_actions", args: "−Active × 37", out: "Remove the role from 37 members", ms: 41 },
+          { tool: "apply_changes", args: "op_5d19", out: "Updated 37 members", ms: 2310, approved: true },
+        ],
+        answer: "Removed the Active role from 37 members. You can undo it from the history anytime.",
+        preview: { kind: "list", title: "Active role removed", rows: [{ label: "haru", value: "Last spoke 42 days ago", ok: false }, { label: "mio", value: "Last spoke 35 days ago", ok: false }, { label: "kei", value: "Last spoke 31 days ago", ok: false }, { label: "34 more", value: "", ok: false }] },
       },
       {
         tab: "Welcome",
@@ -385,35 +343,26 @@ const en: HomeContent = {
         answer: "New members now get a DM pointing them to #rules.",
         preview: { kind: "message", time: "DM", color: "#5865f2", title: "Welcome to Game Club!", body: "Start with #rules, then pick your roles." },
       },
-      {
-        tab: "Scheduled post",
-        ask: "Every Monday at 9am, post this week's schedule in #announcements.",
-        calls: [
-          { tool: "plan_automation", args: "Mon 09:00 · #announcements", out: "Add scheduled post · next run Monday 9:00", ms: 27 },
-          { tool: "apply_changes", args: "op_c40e", out: "Applied 1 change", ms: 380, approved: true },
-        ],
-        answer: "I'll post in #announcements every Monday at 9am. You can edit it from the dashboard too.",
-        preview: { kind: "message", time: "#announcements · Mon 9:00 AM", color: "#4fd394", title: "This week", body: "Game night in voice on Wednesday at 9 PM." },
-      },
     ],
   },
   flow: {
     label: "How it works",
     title: "Ask, review, apply.",
     steps: [
-      { title: "Ask your AI", body: "Describe what you want in plain words, like “set up a support desk”." },
+      { title: "Ask your AI", body: "Describe what you want in plain words, like “add verification”." },
       { title: "Review the plan", body: "See exactly what will be added, changed or removed. Nothing has changed yet." },
       { title: "Approve and apply", body: "Changes go live when you approve. If something is off later, revert it from history." },
     ],
-    client: "Claude Code",
+    ask: "Add verification. Give the Member role when they press a button.",
     plan: {
       title: "Plan · 3 changes",
       rows: [
-        { sign: "+", kind: "Category", name: "Support" },
-        { sign: "+", kind: "Channel", name: "#contact", note: "Everyone" },
-        { sign: "+", kind: "Channel", name: "#desk-log", note: "Staff only" },
+        { sign: "+", kind: "Channel", name: "#verify" },
+        { sign: "~", kind: "Permission", name: "@everyone", note: "#verify only" },
+        { sign: "+", kind: "Panel", name: "Verify button", note: "gives Member" },
       ],
     },
+    result: { title: "Welcome to Game Club", body: "Press the button below to see every channel.", button: "Verify" },
   },
   dashboard: {
     label: "Dashboard",
@@ -431,74 +380,6 @@ const en: HomeContent = {
       stats: [["Channels", "29"], ["Roles", "12"], ["Open tickets", "3"], ["Pending approval", "1"]],
       set: "Set up",
     },
-  },
-  examples: {
-    label: "Examples",
-    title: "Things you can ask",
-    lead: "Every request comes back as a plan or a report before anything changes.",
-    items: [
-      {
-        tab: "Build a server",
-        prompt: "Set up a streaming server with three voice channels. Only staff can post announcements.",
-        reply: "Creating 2 roles, 4 categories and 11 channels.",
-        result: {
-          kind: "plan",
-          changes: [
-            { sign: "+", kind: "role", name: "Staff", note: "manage messages" },
-            { sign: "+", kind: "role", name: "Member" },
-            { sign: "+", kind: "category", name: "Start here" },
-            { sign: "+", kind: "channel", name: "#rules", note: "read only" },
-            { sign: "+", kind: "channel", name: "#announcements", note: "Staff post only" },
-            { sign: "+", kind: "category", name: "Chat", note: "#general #going-live #clips" },
-            { sign: "+", kind: "category", name: "Games", note: "#minecraft #splatoon #valorant" },
-            { sign: "+", kind: "category", name: "Voice", note: "VC-1 VC-2 VC-3" },
-          ],
-        },
-        note: "Anything that already exists stays as it is; only what is missing gets created.",
-      },
-      {
-        tab: "Check permissions",
-        prompt: "Who can see #staff-meeting, and why?",
-        reply: "Three roles can. @everyone is blocked by the category.",
-        result: {
-          kind: "inspect",
-          headers: ["Who", "View", "Why"],
-          rows: [
-            { who: "@Staff", can: true, why: "Allowed by the Staff category" },
-            { who: "@Moderator", can: true, why: "Allowed on this channel" },
-            { who: "@Bot Dev", can: true, why: "Role has Administrator" },
-            { who: "@Member", can: false, why: "Nothing allows it" },
-            { who: "@everyone", can: false, why: "Denied by the Staff category" },
-          ],
-        },
-        note: "Roles, category and channel settings are layered in the same order Discord uses.",
-      },
-      {
-        tab: "Tidy up members",
-        prompt: "Anyone who joined 30+ days ago but still has Newcomer should become Member",
-        reply: "142 members match.",
-        result: {
-          kind: "members",
-          count: "142 members",
-          actions: ["+ add Member", "- remove Newcomer"],
-          sample: ["haru", "mint_tea", "kuro.dev", "sora", "nagi"],
-          more: "and 137 more",
-        },
-        note: "Large batches run in order within Discord's limits, and you can follow the progress.",
-      },
-      {
-        tab: "Tickets",
-        prompt: "Make a support desk for buyers. Ask for the order number and the issue first, and let only Staff handle it",
-        reply: "Posting a panel in #support; each request gets its own channel.",
-        result: {
-          kind: "ticket",
-          title: "Support",
-          description: "Questions about your purchase start here.\nPick the button that fits.",
-          buttons: ["Orders", "Report a bug", "Other"],
-        },
-        note: "Every message, color and button can be changed later.",
-      },
-    ],
   },
   tickets: {
     label: "Tickets",
@@ -581,10 +462,22 @@ const en: HomeContent = {
       description: "Claude Code asked for the following change.",
       fields: [
         { name: "Server", value: "Game Club", inline: true },
-        { name: "Changes", value: "Add 2 channels", inline: true },
-        { name: "Request", value: "Set up a support desk. Only Staff should see the logs." },
+        { name: "Changes", value: "3 (channel, permission, panel)", inline: true },
+        { name: "Request", value: "Add verification. Give the Member role when they press a button." },
       ],
     },
+  },
+  compare: {
+    title: "How it differs from other admin bots",
+    lead: "No more adding a bot for every feature or learning another settings page.",
+    columns: ["Most admin bots", "CordPilot"],
+    rows: [
+      ["Setting things up", "Learn commands and settings pages", "Ask in plain words"],
+      ["Before it applies", "Changes apply right away", "Review the plan and approve"],
+      ["Undoing", "Fix it by hand", "Revert from the history"],
+      ["More features", "Add another bot", "One bot does it all"],
+      ["Price", "Often paid for some features", "Free, and the code is open"],
+    ],
   },
   faq: {
     label: "FAQ",
