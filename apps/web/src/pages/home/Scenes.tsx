@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Send } from "lucide-react";
+import { ArrowRight, Check, ChevronsUpDown, Hash, LayoutGrid, Lock, Send, Shield, Ticket, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { BotMessage, Buttons, ChannelSidebar, D, DButton, Embed } from "../../components/discord";
 import type { HomeContent } from "./content";
@@ -6,6 +6,23 @@ import type { HomeContent } from "./content";
 export function DiscordFrame({ children }: { children: ReactNode }) {
   return (
     <div className="lp-discord space-y-5 p-5" style={{ background: D.bg }}>
+      {children}
+    </div>
+  );
+}
+
+export function PlanCard({ plan, children }: { plan: HomeContent["flow"]["plan"]; children?: ReactNode }) {
+  return (
+    <div className="lp-plan">
+      <strong>{plan.title}</strong>
+      {plan.rows.map((r) => (
+        <div key={r.name}>
+          <b>{r.sign}</b>
+          <span className="text-muted">{r.kind}</span>
+          <span className="font-medium">{r.name}</span>
+          {r.note && <em>{r.note}</em>}
+        </div>
+      ))}
       {children}
     </div>
   );
@@ -25,21 +42,12 @@ export function FlowDiagram({ flow, demo }: { flow: HomeContent["flow"]; demo: H
       </p>
       <p className="lp-term-dim">● cordpilot · plan_server_changes</p>
     </div>,
-    <div className="lp-plan">
-      <strong>{flow.plan.title}</strong>
-      {flow.plan.rows.map((r) => (
-        <div key={r.name}>
-          <b>{r.sign}</b>
-          <span className="text-muted">{r.kind}</span>
-          <span className="font-medium">{r.name}</span>
-          {r.note && <em>{r.note}</em>}
-        </div>
-      ))}
+    <PlanCard plan={flow.plan}>
       <span className="lp-plan-go">
         <Check size={12} strokeWidth={3} />
         {demo.dm.approve}
       </span>
-    </div>,
+    </PlanCard>,
     <div className="w-full overflow-hidden rounded-xl shadow-lg">
       <ChannelSidebar categories={[demo.before[0]!, demo.added]} />
     </div>,
@@ -119,40 +127,63 @@ export function ApprovalDm({ dm, demo }: { dm: HomeContent["safety"]["dm"]; demo
   );
 }
 
-export function DashboardMock({ mock }: { mock: HomeContent["dashboard"]["mock"] }) {
+const NAV_ICONS = [LayoutGrid, Hash, Users, Shield, Ticket];
+
+export function DashboardMock({ mock, server }: { mock: HomeContent["dashboard"]["mock"]; server: string }) {
   return (
     <div className="lp-dash" aria-hidden>
-      <div className="lp-dash-side">
-        <span className="lp-dash-logo">
-          <Send size={12} />
-          CordPilot
-        </span>
-        {mock.nav.map((n, i) => (
-          <span key={n} data-active={i === 0 || undefined}>
-            {n}
-          </span>
-        ))}
+      <div className="lp-dash-chrome">
+        <span />
+        <span />
+        <span />
+        <em>
+          <Lock size={10} />
+          cordpilot.aki.sh/dashboard
+        </em>
       </div>
-      <div className="lp-dash-main">
-        <div className="lp-dash-card">
-          <strong>{mock.heading}</strong>
-          <small>{mock.start}</small>
-          <div className="lp-dash-progress" />
-          {mock.steps.map((t, i) => (
-            <div key={t} className="lp-dash-step" data-done={i === 0 || undefined} data-next={i === 1 || undefined}>
-              <span className="lp-dash-mark">{i === 0 && <Check size={10} strokeWidth={3} />}</span>
-              <span className="min-w-0 flex-1 truncate">{t}</span>
-              {i === 1 && <span className="lp-dash-go">{mock.set}</span>}
-            </div>
-          ))}
+      <div className="lp-dash-body">
+        <div className="lp-dash-side">
+          <span className="lp-dash-logo">
+            <Send size={12} />
+            CordPilot
+          </span>
+          <span className="lp-dash-server">
+            <i>{server[0]}</i>
+            <span className="min-w-0 flex-1 truncate">{server}</span>
+            <ChevronsUpDown size={12} />
+          </span>
+          {mock.nav.map((n, i) => {
+            const Icon = NAV_ICONS[i]!;
+            return (
+              <span key={n} className="lp-dash-nav" data-active={i === 0 || undefined}>
+                <Icon size={13} />
+                {n}
+              </span>
+            );
+          })}
         </div>
-        <div className="lp-dash-features">
-          {mock.features.map(([name, state], i) => (
-            <div key={name}>
-              <span>{name}</span>
-              <em data-on={i !== 1 || undefined}>{state}</em>
-            </div>
-          ))}
+        <div className="lp-dash-main">
+          <p className="lp-dash-title">{mock.nav[0]}</p>
+          <div className="lp-dash-card">
+            <strong>{mock.heading}</strong>
+            <small>{mock.start}</small>
+            <div className="lp-dash-progress" />
+            {mock.steps.map((t, i) => (
+              <div key={t} className="lp-dash-step" data-done={i === 0 || undefined} data-next={i === 1 || undefined}>
+                <span className="lp-dash-mark">{i === 0 && <Check size={10} strokeWidth={3} />}</span>
+                <span className="min-w-0 flex-1 truncate">{t}</span>
+                {i === 1 && <span className="lp-dash-go">{mock.set}</span>}
+              </div>
+            ))}
+          </div>
+          <div className="lp-dash-features">
+            {mock.features.map(([name, state], i) => (
+              <div key={name}>
+                <span>{name}</span>
+                <em data-on={i !== 1 || undefined}>{state}</em>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

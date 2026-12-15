@@ -22,6 +22,7 @@ export interface HomeContent {
     before: SidebarCategory[];
     added: SidebarCategory;
     dm: { approve: string; decline: string };
+    discord: { server: string; member: string; question: string; done: string };
   };
   flow: { label: string; title: string; steps: { title: string; body: string }[]; client: string; plan: { title: string; rows: Change[] } };
   dashboard: { label: string; title: string; lead: string; points: { title: string; body: string }[]; mock: { nav: string[]; heading: string; start: string; steps: string[]; set: string; features: [string, string][] } };
@@ -70,7 +71,7 @@ const ja: HomeContent = {
   },
   demo: {
     prompt: "問い合わせ窓口を作って。ログはStaffだけに見せたい。",
-    reply: "全員が使える #お問い合わせ と、Staff だけが読める #対応ログ を作成します。進めますか？",
+    reply: "変更案を作りました。進めますか？",
     history: [
       { title: "サポート窓口の作成", status: "適用済み", ok: true, when: "たった今" },
       { title: "ロールの並び替え", status: "適用済み", ok: true, when: "昨日" },
@@ -85,6 +86,7 @@ const ja: HomeContent = {
     ],
     added: { name: "サポート", added: true, channels: [{ name: "お問い合わせ", added: true }, { name: "対応ログ", added: true, locked: true }] },
     dm: { approve: "承認", decline: "却下" },
+    discord: { server: "ゲーム部", member: "haru", question: "問い合わせってどこでできますか？", done: "#お問い合わせ を作りました。困ったことはここで聞いてください。" },
   },
   flow: {
     label: "仕組み",
@@ -302,7 +304,7 @@ const en: HomeContent = {
   },
   demo: {
     prompt: "Set up a support desk. Only Staff should see the logs.",
-    reply: "I’ll create #contact and #desk-log under Support. Everyone can use #contact, but only Staff can read the log. Shall I go ahead?",
+    reply: "Here is the plan. Shall I go ahead?",
     history: [
       { title: "Set up support desk", status: "Applied", ok: true, when: "just now" },
       { title: "Reorder roles", status: "Applied", ok: true, when: "yesterday" },
@@ -317,6 +319,7 @@ const en: HomeContent = {
     ],
     added: { name: "Support", added: true, channels: [{ name: "contact", added: true }, { name: "desk-log", added: true, locked: true }] },
     dm: { approve: "Approve", decline: "Decline" },
+    discord: { server: "Game Club", member: "haru", question: "Where do I ask for help?", done: "#contact is open. Ask here whenever you need help." },
   },
   flow: {
     label: "How it works",

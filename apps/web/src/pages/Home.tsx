@@ -65,7 +65,7 @@ export function Home() {
     <div className="lp">
       <Page links={links}>
         <section className="hero">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-16 pb-20 sm:px-8 lg:grid-cols-[1fr_1.05fr] lg:pt-24 lg:pb-28">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-16 pb-20 sm:px-8 lg:grid-cols-[1fr_1.15fr] lg:pt-24 lg:pb-28">
             <div>
               <h1>
                 <Lines text={c.hero.title} />
@@ -76,14 +76,7 @@ export function Home() {
                 {lang === "ja" ? "無料・APIキー不要。Claude Code、Codex、Claudeアプリで使えます。" : "Free, no API key. Works with Claude Code, Codex and the Claude app."}
               </p>
             </div>
-            <div className="window">
-              <div className="window-bar" aria-hidden>
-                <span />
-                <span />
-                <span />
-              </div>
-              <HeroDemo demo={c.demo} />
-            </div>
+            <HeroDemo demo={c.demo} plan={c.flow.plan} />
           </div>
         </section>
 
@@ -105,7 +98,7 @@ export function Home() {
                 </div>
               ))}
             </dl>
-            <DashboardMock mock={c.dashboard.mock} />
+            <DashboardMock mock={c.dashboard.mock} server={c.demo.discord.server} />
           </div>
         </Section>
 
