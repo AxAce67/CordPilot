@@ -11,8 +11,8 @@ const ICONS = { up: CircleCheck, degraded: CircleAlert, down: CircleX, maintenan
 function dayState(d: StatusDay): StatusState {
   if (d.down >= 5) return "down";
   if (d.down || d.degraded) return "degraded";
-  if (d.up) return "up";
-  return d.maintenance ? "maintenance" : "unknown";
+  if (d.maintenance) return "maintenance";
+  return d.up ? "up" : "unknown";
 }
 
 function Bars({ days }: { days: StatusDay[] }) {
@@ -83,6 +83,13 @@ function Report({ report }: { report: StatusReport }) {
             </li>
           );
         })}
+      </ul>
+      <ul className="status-legend">
+        {(["up", "degraded", "down", "maintenance", "unknown"] as const).map((state) => (
+          <li key={state} data-state={state}>
+            {t(`status.legend.${state}`)}
+          </li>
+        ))}
       </ul>
       <p className="mt-6 text-[13px] leading-relaxed text-muted">
         {t("status.note")}{" "}

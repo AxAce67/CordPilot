@@ -715,26 +715,37 @@ button:enabled {
 }
 .status-overall,
 .status-state,
-.status-bars span {
+.status-bars span,
+.status-legend li {
   --state: var(--muted);
 }
 .status-overall[data-state="up"],
 .status-state[data-state="up"],
-.status-bars [data-state="up"] {
+.status-bars [data-state="up"],
+.status-legend [data-state="up"] {
   --state: var(--ok);
 }
 .status-overall[data-state="degraded"],
 .status-state[data-state="degraded"],
-.status-bars [data-state="degraded"] {
+.status-bars [data-state="degraded"],
+.status-legend [data-state="degraded"] {
   --state: var(--warn);
 }
 .status-overall[data-state="down"],
 .status-state[data-state="down"],
-.status-bars [data-state="down"] {
+.status-bars [data-state="down"],
+.status-legend [data-state="down"] {
   --state: var(--danger);
 }
-.status-bars [data-state="unknown"] {
+.status-bars [data-state="unknown"],
+.status-legend [data-state="unknown"] {
   --state: var(--border);
+}
+.status-overall[data-state="maintenance"],
+.status-state[data-state="maintenance"],
+.status-bars [data-state="maintenance"],
+.status-legend [data-state="maintenance"] {
+  --state: var(--brand);
 }
 .status-overall {
   display: flex;
@@ -764,6 +775,26 @@ button:enabled {
   flex: 1;
   border-radius: 2px;
   background: var(--state);
+}
+.status-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.status-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.status-legend li::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--state);
+  content: "";
 }
 .status-bars span:hover {
   opacity: 0.6;
