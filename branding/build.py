@@ -127,33 +127,52 @@ def wide_logo(name, color):
     return opening + '>' + rest, box[2] / box[3]
 
 
-def share_image(width, height, path):
-    """The picture shown when a link is shared (and the GitHub social preview)."""
+def render_page(width, height, css, body, path):
     fonts = ROOT / 'apps' / 'web' / 'node_modules' / '@fontsource-variable'
-    logo = (OUT / 'logo.svg').as_uri()
-    glyph = (OUT / 'glyph.svg').as_uri()
-    pad = round(width * 0.075)
     html = f'''<html><head>
 <link rel="stylesheet" href="{(fonts / 'inter' / 'index.css').as_uri()}">
 <link rel="stylesheet" href="{(fonts / 'noto-sans-jp' / 'index.css').as_uri()}">
 <style>
-  body {{ margin:0; width:{width}px; height:{height}px; background:#fff; position:relative; overflow:hidden;
-         font-family:'Inter Variable','Noto Sans JP Variable',sans-serif; color:{INK}; }}
-  .grid {{ position:absolute; inset:0; background-image:linear-gradient(#0000000a 1px,transparent 1px),linear-gradient(90deg,#0000000a 1px,transparent 1px);
-          background-size:48px 48px; mask-image:linear-gradient(90deg,transparent 35%,#000); }}
+  body {{ margin:0; width:{width}px; height:{height}px; position:relative; overflow:hidden;
+         font-family:'Inter Variable','Noto Sans JP Variable',sans-serif; }}
+  .grid {{ position:absolute; inset:0; background-size:48px 48px; }}
+  {css}
+</style></head><body>{body}</body></html>'''
+    with tempfile.TemporaryDirectory() as tmp:
+        im = chrome_png(html, width, height, Path(tmp) / 'a.png')
+    im.convert('RGB').save(path, optimize=True)
+
+
+def share_image(width, height, path):
+    """The picture shown when a link is shared (and the GitHub social preview)."""
+    pad = round(width * 0.075)
+    css = f'''body {{ background:#fff; color:{INK}; }}
+  .grid {{ background-image:linear-gradient(#0000000a 1px,transparent 1px),linear-gradient(90deg,#0000000a 1px,transparent 1px);
+          mask-image:linear-gradient(90deg,transparent 35%,#000); }}
   .glyph {{ position:absolute; right:{-round(height * 0.14)}px; top:50%; transform:translateY(-50%); width:{round(height * 0.86)}px; opacity:.07; }}
   .logo {{ position:absolute; left:{pad}px; top:{pad}px; height:{round(height * 0.1)}px; }}
   .text {{ position:absolute; left:{pad}px; bottom:{pad}px; width:{round(width * 0.8)}px; }}
   h1 {{ margin:0; font-size:{round(height * 0.1)}px; line-height:1.15; font-weight:700; letter-spacing:-0.01em; }}
-  p {{ margin:{round(height * 0.035)}px 0 0; font-size:{round(height * 0.042)}px; color:#5c5c5c; font-weight:500; }}
-</style></head><body>
-<div class="grid"></div><img class="glyph" src="{glyph}"><img class="logo" src="{logo}">
+  p {{ margin:{round(height * 0.035)}px 0 0; font-size:{round(height * 0.042)}px; color:#5c5c5c; font-weight:500; }}'''
+    body = f'''<div class="grid"></div><img class="glyph" src="{(OUT / 'glyph.svg').as_uri()}"><img class="logo" src="{(OUT / 'logo.svg').as_uri()}">
 <div class="text"><h1>Discordの管理を、<br>AIに頼めるBot</h1>
-<p>Ask AI to run your Discord server. Every change is previewed and approved.</p></div>
-</body></html>'''
-    with tempfile.TemporaryDirectory() as tmp:
-        im = chrome_png(html, width, height, Path(tmp) / 'a.png')
-    im.convert('RGB').save(path, optimize=True)
+<p>Ask AI to run your Discord server. Every change is previewed and approved.</p></div>'''
+    render_page(width, height, css, body, path)
+
+
+def bot_banner(width, height, path):
+    """The bot's profile banner. Discord puts the avatar over the lower left, so everything sits to the right."""
+    u = height / 240
+    css = f'''body {{ background:{INK}; color:#fff; }}
+  .grid {{ background-image:linear-gradient(#ffffff0d 1px,transparent 1px),linear-gradient(90deg,#ffffff0d 1px,transparent 1px);
+          background-size:{round(40 * u)}px {round(40 * u)}px; mask-image:radial-gradient(ellipse at 70% 50%,#000,transparent 75%); }}
+  .glyph {{ position:absolute; left:{round(-40 * u)}px; top:50%; transform:translateY(-50%); width:{round(300 * u)}px; opacity:.06; }}
+  .text {{ position:absolute; right:{round(48 * u)}px; top:50%; transform:translateY(-50%); text-align:right; }}
+  .logo {{ height:{round(34 * u)}px; }}
+  p {{ margin:{round(12 * u)}px 0 0; font-size:{round(15 * u)}px; font-weight:500; color:#a3a3a3; }}'''
+    body = f'''<div class="grid"></div><img class="glyph" src="{(OUT / 'glyph-white.svg').as_uri()}">
+<div class="text"><img class="logo" src="{(OUT / 'logo-white.svg').as_uri()}"><p>Discordの管理を、AIに頼めるBot</p></div>'''
+    render_page(width, height, css, body, path)
 
 
 def main():
@@ -163,7 +182,8 @@ def main():
         d.mkdir(parents=True, exist_ok=True)
 
     tile = tile_svg()
-    flat = tile_svg(radius=0)                   # iOS and Discord round or circle it themselves
+    flat = tile_svg(radius=0)                   # iOS rounds it itself
+    discord = tile_svg(radius=0, scale=0.78)    # Discord cuts it to a circle, which would touch the glyph's corners
     maskable = tile_svg(radius=0, scale=0.9)    # Android may cut it to a circle of 80%
     (OUT / 'mark.svg').write_text(tile, encoding='utf-8')
     (OUT / 'glyph.svg').write_text(glyph_svg(INK), encoding='utf-8')
@@ -192,7 +212,9 @@ def main():
 
     share_image(1200, 630, WEB / 'og.png')
     share_image(1280, 640, upload / 'github-social-preview-1280x640.png')
-    draw_svg(flat, 1024, 1024, upload / 'discord-app-icon-1024.png')
+    draw_svg(discord, 1024, 1024, upload / 'discord-app-icon-1024.png')
+    bot_banner(680, 240, upload / 'discord-bot-banner-680x240.png')
+    bot_banner(1360, 480, upload / 'discord-bot-banner-1360x480.png')
 
     (WEB / 'site.webmanifest').write_text(json.dumps({
         'name': 'CordPilot',
