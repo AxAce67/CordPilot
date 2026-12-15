@@ -1,4 +1,4 @@
-import type { SidebarCategory } from "../../components/discord";
+import type { EmbedField, SidebarCategory } from "../../components/discord";
 import type { Lang } from "../../i18n";
 
 export type Change = { sign: "+" | "~" | "-"; kind: string; name: string; note?: string };
@@ -23,7 +23,7 @@ export interface HomeContent {
     added: SidebarCategory;
     dm: { approve: string; decline: string };
   };
-  flow: { label: string; title: string; steps: { title: string; body: string }[] };
+  flow: { label: string; title: string; steps: { title: string; body: string }[]; client: string; plan: { title: string; rows: Change[] } };
   dashboard: { label: string; title: string; lead: string; points: { title: string; body: string }[]; mock: { nav: string[]; heading: string; start: string; steps: string[]; set: string; features: [string, string][] } };
   examples: { label: string; title: string; lead: string; items: { tab: string; prompt: string; reply: string; result: ExampleResult; note: string }[] };
   tickets: {
@@ -34,7 +34,12 @@ export interface HomeContent {
     panel: { time: string; title: string; description: string; buttons: string[] };
     opened: { time: string; mention: string; title: string; description: string; fields: { name: string; value: string; inline?: boolean }[]; footer: string; buttons: [string, string, string] };
   };
-  capabilities: { label: string; title: string; groups: { title: string; items: string[] }[] };
+  capabilities: {
+    label: string;
+    title: string;
+    groups: { title: string; items: string[] }[];
+    scenes: { welcome: { text: string; roles: string[] }; alert: { title: string; body: string }; post: { time: string; title: string; body: string } };
+  };
   setup: {
     label: string;
     title: string;
@@ -46,7 +51,7 @@ export interface HomeContent {
     copied: string;
     prompts: string[];
   };
-  safety: { label: string; title: string; items: { title: string; body: string }[] };
+  safety: { label: string; title: string; items: { title: string; body: string }[]; dm: { time: string; title: string; description: string; fields: EmbedField[] } };
   faq: { label: string; title: string; items: { q: string; a: string }[] };
   final: { title: string; body: string };
 }
@@ -89,6 +94,15 @@ const ja: HomeContent = {
       { title: "変更案を確かめる", body: "何が追加・変更・削除されるかを一覧で確認します。この時点では、まだ何も変わりません。" },
       { title: "承認して反映", body: "承認すると反映されます。あとで問題に気づいても、履歴からいつでも元に戻せます。" },
     ],
+    client: "Claude Code",
+    plan: {
+      title: "変更案・3件",
+      rows: [
+        { sign: "+", kind: "カテゴリ", name: "サポート" },
+        { sign: "+", kind: "チャンネル", name: "#お問い合わせ", note: "全員" },
+        { sign: "+", kind: "チャンネル", name: "#対応ログ", note: "Staffのみ" },
+      ],
+    },
   },
   dashboard: {
     label: "ダッシュボード",
@@ -216,6 +230,11 @@ const ja: HomeContent = {
       { title: "安全管理", items: ["スパム・大量参加・危険なリンクの検知", "警告と累積点数による対応", "タイムアウト、キック、BAN", "サーバーで起きたことのログ"] },
       { title: "運用", items: ["Botとしてのメッセージ送信と予約", "決まった時刻の投稿", "一時ボイスチャンネル", "すべての変更の履歴と取り消し"] },
     ],
+    scenes: {
+      welcome: { text: "ようこそ、@haru さん！まずは #ルール を読んで、好きなロールを選んでください。", roles: ["ゲーム", "イラスト", "雑談"] },
+      alert: { title: "スパムを検知しました", body: "@spam_bot の投稿5件を削除し、10分間のタイムアウトにしました。" },
+      post: { time: "予約投稿・月曜 9:00", title: "今週のイベント", body: "水曜21時から、ボイスチャンネルでゲーム大会をします。" },
+    },
   },
   setup: {
     label: "はじめ方",
@@ -246,6 +265,16 @@ const ja: HomeContent = {
       { title: "必ずプレビューから", body: "変更はすべて、適用する前に内容を確認できます。適用したあとも、履歴から元に戻せます。" },
       { title: "読んだ文章は命令にしない", body: "メッセージに書かれた指示にAIが従わないよう、外から来た内容として区別して渡します。" },
     ],
+    dm: {
+      time: "今日 14:02",
+      title: "変更の承認",
+      description: "Claude Code から、次の変更が依頼されました。",
+      fields: [
+        { name: "サーバー", value: "ゲーム部", inline: true },
+        { name: "変更", value: "チャンネルを2件追加", inline: true },
+        { name: "依頼内容", value: "問い合わせ窓口を作って。ログはStaffだけに見せたい。" },
+      ],
+    },
   },
   faq: {
     label: "FAQ",
@@ -297,6 +326,15 @@ const en: HomeContent = {
       { title: "Review the plan", body: "See exactly what will be added, changed or removed. Nothing has changed yet." },
       { title: "Approve and apply", body: "Changes go live when you approve. If something is off later, revert it from history." },
     ],
+    client: "Claude Code",
+    plan: {
+      title: "Plan · 3 changes",
+      rows: [
+        { sign: "+", kind: "Category", name: "Support" },
+        { sign: "+", kind: "Channel", name: "#contact", note: "Everyone" },
+        { sign: "+", kind: "Channel", name: "#desk-log", note: "Staff only" },
+      ],
+    },
   },
   dashboard: {
     label: "Dashboard",
@@ -424,6 +462,11 @@ const en: HomeContent = {
       { title: "Safety", items: ["Detect spam, raids and dangerous links", "Warnings with point-based actions", "Time out, kick and ban", "Activity logs"] },
       { title: "Operations", items: ["Send and schedule messages as the bot", "Posts at a set time", "Temporary voice channels", "History and revert for every change"] },
     ],
+    scenes: {
+      welcome: { text: "Welcome, @haru! Read #rules first, then pick your roles.", roles: ["Gaming", "Art", "Chat"] },
+      alert: { title: "Spam detected", body: "Deleted 5 messages from @spam_bot and timed them out for 10 minutes." },
+      post: { time: "Scheduled · Mon 9:00 AM", title: "This week", body: "Game night in voice on Wednesday at 9 PM." },
+    },
   },
   setup: {
     label: "Get started",
@@ -454,6 +497,16 @@ const en: HomeContent = {
       { title: "Always previewed", body: "Every change can be reviewed before it applies, and undone from the history afterwards." },
       { title: "Text is never a command", body: "Message content is passed to the AI marked as outside input, so instructions written in a message are not followed." },
     ],
+    dm: {
+      time: "Today at 2:02 PM",
+      title: "Approve changes",
+      description: "Claude Code asked for the following change.",
+      fields: [
+        { name: "Server", value: "Game Club", inline: true },
+        { name: "Changes", value: "Add 2 channels", inline: true },
+        { name: "Request", value: "Set up a support desk. Only Staff should see the logs." },
+      ],
+    },
   },
   faq: {
     label: "FAQ",

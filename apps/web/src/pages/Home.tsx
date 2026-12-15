@@ -1,12 +1,13 @@
-import { ArrowRight, Check, Plus, Send } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { inviteUrl } from "../api";
-import { BotMessage, Buttons, D, DButton, Embed } from "../components/discord";
+import { BotMessage, Buttons, DButton, Embed } from "../components/discord";
 import { Page, useConfig } from "../components/layout";
 import { DiscordIcon } from "../components/ui";
 import { useI18n } from "../i18n";
-import { HOME, type HomeContent } from "./home/content";
+import { HOME } from "./home/content";
+import { ApprovalDm, CapabilityCards, DashboardMock, DiscordFrame, FlowDiagram } from "./home/Scenes";
 import { Examples } from "./home/Examples";
 import { Setup } from "./home/Setup";
 import { HeroDemo } from "./home/HeroDemo";
@@ -32,54 +33,6 @@ function Section({ id, title, lead, children }: { id?: string; title: string; le
         <div className="mt-10 sm:mt-12">{children}</div>
       </div>
     </section>
-  );
-}
-
-function DiscordFrame({ children }: { children: ReactNode }) {
-  return (
-    <div className="lp-discord space-y-5 p-5" style={{ background: D.bg }}>
-      {children}
-    </div>
-  );
-}
-
-function DashboardMock({ mock }: { mock: HomeContent["dashboard"]["mock"] }) {
-  return (
-    <div className="lp-dash" aria-hidden>
-      <div className="lp-dash-side">
-        <span className="lp-dash-logo">
-          <Send size={12} />
-          CordPilot
-        </span>
-        {mock.nav.map((n, i) => (
-          <span key={n} data-active={i === 0 || undefined}>
-            {n}
-          </span>
-        ))}
-      </div>
-      <div className="lp-dash-main">
-        <div className="lp-dash-card">
-          <strong>{mock.heading}</strong>
-          <small>{mock.start}</small>
-          <div className="lp-dash-progress" />
-          {mock.steps.map((t, i) => (
-            <div key={t} className="lp-dash-step" data-done={i === 0 || undefined} data-next={i === 1 || undefined}>
-              <span className="lp-dash-mark">{i === 0 && <Check size={10} strokeWidth={3} />}</span>
-              <span className="min-w-0 flex-1 truncate">{t}</span>
-              {i === 1 && <span className="lp-dash-go">{mock.set}</span>}
-            </div>
-          ))}
-        </div>
-        <div className="lp-dash-features">
-          {mock.features.map(([name, state], i) => (
-            <div key={name}>
-              <span>{name}</span>
-              <em data-on={i !== 1 || undefined}>{state}</em>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -135,15 +88,7 @@ export function Home() {
         </section>
 
         <Section title={c.flow.title}>
-          <ol className="lp-grid sm:grid-cols-3">
-            {c.flow.steps.map((step, i) => (
-              <li key={step.title}>
-                <span className="font-mono text-sm text-muted">0{i + 1}</span>
-                <h3 className="mt-3 text-lg font-semibold">{step.title}</h3>
-                <p className="mt-2">{step.body}</p>
-              </li>
-            ))}
-          </ol>
+          <FlowDiagram flow={c.flow} demo={c.demo} />
         </Section>
 
         <Section id="examples" title={c.examples.title} lead={c.examples.lead}>
@@ -151,8 +96,8 @@ export function Home() {
         </Section>
 
         <Section title={c.dashboard.title} lead={c.dashboard.lead}>
-          <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-14">
-            <dl className="lp-list">
+          <div className="grid items-center gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
+            <dl className="lp-points">
               {c.dashboard.points.map((p) => (
                 <div key={p.title}>
                   <dt>{p.title}</dt>
@@ -165,8 +110,8 @@ export function Home() {
         </Section>
 
         <Section id="tickets" title={c.tickets.title} lead={c.tickets.lead}>
-          <div className="grid items-start gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-14">
-            <dl className="lp-list">
+          <div className="grid items-start gap-12 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
+            <dl className="lp-points sm:grid-cols-2 lg:grid-cols-1">
               {c.tickets.points.map((p) => (
                 <div key={p.title}>
                   <dt>{p.title}</dt>
@@ -209,18 +154,7 @@ export function Home() {
         </Section>
 
         <Section title={c.capabilities.title}>
-          <div className="lp-grid sm:grid-cols-2 lg:grid-cols-4">
-            {c.capabilities.groups.map((g) => (
-              <div key={g.title}>
-                <h3 className="text-lg font-semibold">{g.title}</h3>
-                <ul className="mt-4 grid gap-2.5">
-                  {g.items.map((it) => (
-                    <li key={it}>{it}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <CapabilityCards content={c.capabilities} demo={c.demo} />
         </Section>
 
         <Section id="setup" title={c.setup.title} lead={c.setup.lead}>
@@ -228,13 +162,16 @@ export function Home() {
         </Section>
 
         <Section title={c.safety.title}>
-          <div className="lp-grid sm:grid-cols-2">
-            {c.safety.items.map((item) => (
-              <div key={item.title}>
-                <h3 className="text-lg font-semibold">{item.title}</h3>
-                <p className="mt-2">{item.body}</p>
-              </div>
-            ))}
+          <div className="grid items-center gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-14">
+            <ApprovalDm dm={c.safety.dm} demo={c.demo} />
+            <dl className="lp-points sm:grid-cols-2">
+              {c.safety.items.map((item) => (
+                <div key={item.title}>
+                  <dt>{item.title}</dt>
+                  <dd>{item.body}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </Section>
 
