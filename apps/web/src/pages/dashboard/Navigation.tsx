@@ -1,5 +1,5 @@
 import { useGuildReads, useRead, useServers } from "./reads";
-import { BookOpen, Check, ChevronsUpDown, Inbox, LogOut, Menu, Search } from "lucide-react";
+import { BookOpen, Check, ChevronsUpDown, Inbox, LogOut, Menu, Search, Server } from "lucide-react";
 import { Link } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import { type Guild, type Me } from "../../api";
@@ -65,8 +65,10 @@ function AccountMenu({ me, logout }: { me: Me; logout: () => void }) {
         <ChevronsUpDown size={14} className="text-muted" />
       </summary>
       <div>
-        <Link to="/dashboard">{t("dash.servers")}</Link>
-        <Link to="/docs">{t("nav.docs")}</Link>
+        <Link to="/dashboard">
+          <Server size={14} />
+          {t("dash.servers")}
+        </Link>
         <button onClick={logout}>
           <LogOut size={14} />
           {t("nav.logout")}
@@ -183,11 +185,11 @@ export function Sidebar({ guild, active, pending, me, logout }: { guild?: Guild;
       )}
       {guild ? <GuildNav guild={guild} active={active} pending={pending} close={close} /> : <ServerNav close={close} />}
       <div className="rail-bottom">
-        <Link to="/docs" className="rail-link">
-          <BookOpen size={16} strokeWidth={1.75} />
-          {t("nav.docs")}
-        </Link>
-        <div className="flex items-center gap-1 px-1">
+        <div className="rail-tools">
+          <Link to="/docs" className="rail-link">
+            <BookOpen size={16} strokeWidth={1.75} />
+            {t("nav.docs")}
+          </Link>
           <LangSwitch />
           <ThemeSwitch />
         </div>
