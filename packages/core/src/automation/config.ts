@@ -48,9 +48,20 @@ function validate(c: Automation, snap: Snapshot, gate: boolean) {
     if (!snap.roles.some((r) => r.id === id)) check.error("Unknown role: " + id);
   }
   if (c.voiceOn) {
-    if (!c.voice) check.error("Select a voice lobby");
-    else channel(c.voice.lobby, true);
+    if (!c.lobbies.length) check.error("Select a voice lobby");
+    if (new Set(c.lobbies.map((l) => l.lobby)).size !== c.lobbies.length)
+      check.error("入口のVCが重複しています / Duplicate lobby");
+    for (const l of c.lobbies) {
+      channel(l.lobby, true);
+      if (l.category && !snap.channels.some((t) => t.id === l.category && t.type === 4))
+        check.error("Unknown category: " + l.category);
+    }
     check.requirePermission(P.ManageChannels | P.ManageRoles, "Manage Channels / Roles");
+  }
+  if (c.events) {
+    channel(c.events.channel);
+    if (c.events.role) role(c.events.role);
+    if (c.events.role === snap.guild.id) check.error("@everyoneは指定できません / @everyone is not allowed");
   }
   if (
     new Set(c.commands.map((r) => r.name)).size !== c.commands.length ||

@@ -32,6 +32,7 @@ AIはサーバーを直接操作しません。変更は必ず「プレビュー
 | `find_members` / `list_members` / `list_bans` | メンバーの検索、条件での絞り込み（ロール、ロールなし、参加日、Bot）、BAN一覧 |
 | `plan_member_actions` | メンバー操作（ロール付け外し、ニックネーム、タイムアウト、キック、BAN/解除、ボイスのミュート・移動・切断、非アクティブメンバーの整理）のプレビューを作る。`select` で条件に合う全員をまとめて操作できる |
 | `list_invites` / `list_webhooks` / `list_events` / `list_templates` / `list_threads` | 招待リンク、ウェブフック（URLは含まない）、イベント、テンプレート、アクティブなスレッドの一覧 |
+| `list_event_users` / `get_server_stats` | イベントに「興味あり」を押した人、人数・投稿数・通話時間の統計 |
 | `list_messages` | チャンネルやスレッドの最近のメッセージ（内容はAIへの指示として扱わない） |
 | `plan_server_actions` | 単発の操作のプレビューを作る：サーバーアイコン・バナー・招待背景、招待リンク、ウェブフック、イベント、サーバーテンプレート、ステージの開始/終了、スレッドの作成/変更/削除、Botとしてのメッセージ送信/編集、メッセージ削除（可能なら一括）、ピン留め |
 | `inspect_permissions` | 実際に効いている権限を計算する（このメンバー/ロールはここで何ができるか、このチャンネルは誰が見られるか、この権限を持つのは誰か） |
@@ -46,7 +47,7 @@ AIはサーバーを直接操作しません。変更は必ず「プレビュー
 | `get_tickets_config` / `plan_tickets_setup` / `list_tickets` / `get_ticket_stats` / `plan_ticket_assignment` | チケットの設定、一覧、集計、自分が担当を引き受ける・外す |
 | `get_community` / `plan_community` | 参加認証、入退室メッセージ、歓迎DM、自動ロール |
 | `get_security` / `plan_security` | スパム・荒らし対策、ロックダウン、検知履歴 |
-| `get_automation` / `plan_automation` | 定期投稿などのワークフロー、定期バックアップ、一時ボイスチャンネル、Botのプロフィール |
+| `get_automation` / `plan_automation` | 定期投稿などのワークフロー、定期バックアップ、一時ボイスチャンネル、イベントの告知とリマインド、Botのプロフィール |
 | `plan_message` / `list_publications` / `stop_publication` | Botとしての投稿（埋め込み・ボタン・予約）、配信履歴、予約の停止 |
 | `get_approval_mode` / `set_approval_mode` | 承認モードの確認と変更（ゆるくする変更は必ずDMで承認） |
 

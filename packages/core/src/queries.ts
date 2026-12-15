@@ -4,6 +4,7 @@ import {
   type APIBan,
   type APIExtendedInvite,
   type APIGuildScheduledEvent,
+  type APIGuildScheduledEventUser,
   type APIGuildMember,
   type APIMessage,
   type APITemplate,
@@ -77,8 +78,11 @@ export async function listWebhooks(ctx: Ctx, actor: Actor, guildId: string) {
 }
 
 export async function listEvents(ctx: Ctx, actor: Actor, guildId: string) {
-  await loadAccess(ctx, actor, guildId);
-  const events = (await ctx.rest.get(Routes.guildScheduledEvents(guildId))) as APIGuildScheduledEvent[];
+  const snap = await loadAccess(ctx, actor, guildId);
+  const all = (await ctx.rest.get(Routes.guildScheduledEvents(guildId), {
+    query: new URLSearchParams({ with_user_count: "true" }),
+  })) as APIGuildScheduledEvent[];
+  const events = all.filter((e) => !e.channel_id || canUseChannel(snap, e.channel_id));
   const status = ["", "scheduled", "active", "completed", "canceled"];
   return events.map((e) => ({
     id: e.id,
@@ -88,7 +92,28 @@ export async function listEvents(ctx: Ctx, actor: Actor, guildId: string) {
     status: status[e.status],
     channelId: e.channel_id,
     location: e.entity_metadata?.location,
+    description: e.description,
+    repeats: !!e.recurrence_rule,
+    interested: e.user_count ?? 0,
   }));
+}
+
+export async function listEventUsers(ctx: Ctx, actor: Actor, guildId: string, eventId: string) {
+  const snap = await loadAccess(ctx, actor, guildId);
+  const event = (await ctx.rest.get(Routes.guildScheduledEvent(guildId, eventId))) as APIGuildScheduledEvent;
+  if (event.channel_id && !canUseChannel(snap, event.channel_id))
+    throw new AccessDenied("このイベントのチャンネルを見る権限がありません");
+  const users = (await ctx.rest.get(Routes.guildScheduledEventUsers(guildId, eventId), {
+    query: new URLSearchParams({ limit: "100", with_member: "true" }),
+  })) as APIGuildScheduledEventUser[];
+  return {
+    event: event.name,
+    users: users.map(({ user, member }) => ({
+      id: user.id,
+      name: member?.nick ?? user.global_name ?? user.username,
+    })),
+    more: users.length === 100,
+  };
 }
 
 export async function listTemplates(ctx: Ctx, actor: Actor, guildId: string) {

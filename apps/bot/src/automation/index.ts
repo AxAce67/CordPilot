@@ -2,6 +2,7 @@ import { readAutomation, scheduledBackup, type Automation, type Ctx } from "@cor
 import { executions, moduleConfigs } from "@cordpilot/db";
 import { and, eq, lt } from "drizzle-orm";
 import { Events, type Client } from "discord.js";
+import { notifyEvents } from "./events";
 import { cleanRooms, voiceChange } from "./voice";
 import { syncCommands } from "./commands";
 import { onKeyword, onMember, scheduled } from "./workflows";
@@ -43,6 +44,7 @@ export function automate(ctx: Ctx, client: Client) {
         versions.set(guild, +updated);
         cache.set(guild, c);
         await scheduled(ctx, g, c, now).catch(fail);
+        await notifyEvents(ctx, g, c, now).catch(fail);
         if (maintenance || changed) await syncCommands(ctx, g, c).catch(fail);
         if (maintenance || changed) {
           await cleanRooms(ctx, g).catch(fail);

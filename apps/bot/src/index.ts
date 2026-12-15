@@ -12,6 +12,7 @@ import { eq } from "drizzle-orm";
 import { handleApproval } from "./approvals";
 import { registerCommands } from "./commands";
 import { heartbeat } from "./heartbeat";
+import { measure } from "./stats";
 import { detectCapabilities } from "./intents";
 import { handleTicketInteraction } from "./tickets/interactions";
 import { TicketRuntime } from "./tickets/runtime";
@@ -31,6 +32,7 @@ const client = new Client({ intents: caps.intents, partials: [Partials.Message] 
 protect(client, core, (m, raid) => communityEvent(core, m, "welcome", raid));
 observe(client, core);
 automate(core, client);
+const flushCounts = measure(core, client);
 const ticketRuntime = new TicketRuntime(client, db, caps);
 
 client.on(Events.InteractionCreate, (interaction) => {
@@ -112,6 +114,7 @@ client.on(Events.GuildDelete, async (g) => {
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
   process.on(sig, async () => {
     await client.destroy();
+    await flushCounts();
     await backgroundSettled();
     await db.$client.end();
     process.exit(0);

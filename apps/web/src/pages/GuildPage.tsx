@@ -12,6 +12,7 @@ import { sections, isEditor } from "./dashboard/sections";
 import { PageHeader, Shell } from "./dashboard/Shell";
 import { ServerIcon } from "./dashboard/Navigation";
 import { Management } from "./dashboard/Management";
+import { Stats } from "./dashboard/Stats";
 import { Tickets } from "./dashboard/Tickets";
 
 export function GuildPage() {
@@ -252,6 +253,7 @@ function Section({
       <Pending />
     );
   if (section === "tickets") return <Tickets id={id} version={state.version} onPlan={state.planned} />;
+  if (section === "stats") return <Stats version={state.version} />;
   if (isEditor(section))
     return <Management key={section} section={section} id={id} version={state.version} go={state.planned} />;
   if (!data) return <Pending />;

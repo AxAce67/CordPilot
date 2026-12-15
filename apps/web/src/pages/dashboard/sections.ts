@@ -1,5 +1,7 @@
 import {
   BadgeCheck,
+  CalendarDays,
+  ChartColumn,
   Database,
   Gavel,
   Hash,
@@ -27,6 +29,22 @@ export const sections = [
     MessageSquare,
     "Botとしてメッセージを送信・予約します",
     "Send or schedule messages as the bot",
+  ],
+  [
+    "stats",
+    "統計",
+    "Statistics",
+    ChartColumn,
+    "人数・発言・通話の動きを確かめます",
+    "See how members, messages and voice change",
+  ],
+  [
+    "events",
+    "イベント",
+    "Events",
+    CalendarDays,
+    "イベントの予定と、告知・リマインドの設定",
+    "Scheduled events, announcements and reminders",
   ],
   [
     "server",
@@ -123,12 +141,12 @@ export const sections = [
 ] as const;
 
 export function isEditor(section: string) {
-  return !["", "tickets", "approvals", "history", "settings"].includes(section);
+  return !["", "stats", "tickets", "approvals", "history", "settings"].includes(section);
 }
 
 export const navGroups = [
-  ["サーバー", "Server", ["", "server", "permissions", "members", "messages"]],
-  ["コミュニティ", "Community", ["welcome", "roles", "verification", "tickets", "automation"]],
+  ["サーバー", "Server", ["", "stats", "server", "permissions", "members", "messages"]],
+  ["コミュニティ", "Community", ["events", "welcome", "roles", "verification", "tickets", "automation"]],
   ["安全管理", "Safety", ["security", "moderation", "logs"]],
   ["管理", "Administration", ["approvals", "history", "backups", "settings"]],
 ] as const;

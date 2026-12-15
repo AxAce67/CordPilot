@@ -16,6 +16,7 @@ export async function detectCapabilities(rest: Ctx["rest"]): Promise<Capabilitie
       GatewayIntentBits.GuildMessages,
       GatewayIntentBits.GuildVoiceStates,
       GatewayIntentBits.GuildModeration,
+      GatewayIntentBits.GuildScheduledEvents,
       ...(members ? [GatewayIntentBits.GuildMembers] : []),
       ...(messageContent ? [GatewayIntentBits.MessageContent] : []),
     ],

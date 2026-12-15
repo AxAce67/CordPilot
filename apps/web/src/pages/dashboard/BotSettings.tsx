@@ -1,9 +1,16 @@
 import { useState } from "react";
 import type { Editor } from "./Workflows";
-import { Toggle } from "./Fields";
+import { Group, Toggle } from "./Fields";
 import { Button } from "../../components/ui";
+const MAX_LOBBIES = 5;
 export function Voice({ c, data, patch, ja }: Editor) {
-  const v = c.voice ?? { lobby: "", limit: 0, name: ja ? "{user} の部屋" : "{user}'s room" };
+  type Lobby = (typeof c.lobbies)[number];
+  const blank: Lobby = { lobby: "", limit: 0, name: ja ? "{user} の部屋" : "{user}'s room" };
+  const edit = (at: number, value: Partial<Lobby>) =>
+    patch({ lobbies: c.lobbies.map((l, i) => (i === at ? { ...l, ...value } : l)) });
+  const voice = [...data.channels, ...data.categories.flatMap((x) => x.channels ?? [])].filter(
+    (x) => x.type === "voice",
+  );
   return (
     <>
       <Toggle
@@ -11,51 +18,76 @@ export function Voice({ c, data, patch, ja }: Editor) {
         description={
           ja
             ? "入口のボイスチャンネルに入ると、その人専用の部屋を作って移動させます。全員が抜けると部屋は削除されます。"
-            : "Joining the lobby creates a personal room and moves the member there. Empty rooms are deleted."
+            : "Joining a lobby creates a personal room and moves the member there. Empty rooms are deleted."
         }
         checked={c.voiceOn}
-        change={(voiceOn) => patch({ voiceOn, voice: voiceOn || v.lobby ? v : undefined })}
+        change={(voiceOn) => patch({ voiceOn, lobbies: voiceOn && !c.lobbies.length ? [blank] : c.lobbies })}
       />
-      <label>
-        {ja ? "入口のVC" : "Lobby"}
-        <select
-          required={c.voiceOn}
-          value={v.lobby}
-          onChange={(e) => patch({ voice: { ...v, lobby: e.target.value } })}
+      {c.lobbies.map((l, i) => (
+        <Group
+          key={i}
+          title={
+            <span className="flex items-center justify-between gap-3">
+              {ja ? `入口 ${i + 1}` : `Lobby ${i + 1}`}
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => patch({ lobbies: c.lobbies.filter((_, k) => k !== i) })}
+              >
+                {ja ? "削除" : "Remove"}
+              </Button>
+            </span>
+          }
         >
-          <option value="">—</option>
-          {[...data.channels, ...data.categories.flatMap((x) => x.channels ?? [])]
-            .filter((x) => x.type === "voice")
-            .map((x) => (
-              <option value={x.id} key={x.id}>
-                {x.name}
-              </option>
-            ))}
-        </select>
-      </label>
-      <label>
-        {ja ? "部屋名" : "Room name"}
-        <input
-          required
-          maxLength={80}
-          value={v.name}
-          onChange={(e) => patch({ voice: { ...v, name: e.target.value } })}
-        />
-      </label>
-      <label>
-        {ja ? "人数制限（0は無制限）" : "User limit (0 = unlimited)"}
-        <input
-          type="number"
-          min={0}
-          max={99}
-          value={v.limit}
-          onChange={(e) => patch({ voice: { ...v, limit: Number(e.target.value) } })}
-        />
-      </label>
+          <div className="grid w-full gap-4 sm:grid-cols-2">
+            <label>
+              {ja ? "入口のVC" : "Lobby"}
+              <select required value={l.lobby} onChange={(e) => edit(i, { lobby: e.target.value })}>
+                <option value="">—</option>
+                {voice.map((x) => (
+                  <option value={x.id} key={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {ja ? "部屋を作るカテゴリ" : "Category for rooms"}
+              <select value={l.category ?? ""} onChange={(e) => edit(i, { category: e.target.value || undefined })}>
+                <option value="">{ja ? "入口と同じ" : "Same as the lobby"}</option>
+                {data.categories.map((x) => (
+                  <option value={x.id} key={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {ja ? "部屋名（{user} は作った人の名前）" : "Room name ({user} is the owner)"}
+              <input required maxLength={80} value={l.name} onChange={(e) => edit(i, { name: e.target.value })} />
+            </label>
+            <label>
+              {ja ? "人数制限（0は無制限）" : "User limit (0 = unlimited)"}
+              <input
+                type="number"
+                min={0}
+                max={99}
+                value={l.limit}
+                onChange={(e) => edit(i, { limit: Number(e.target.value) })}
+              />
+            </label>
+          </div>
+        </Group>
+      ))}
+      {c.lobbies.length > 0 && c.lobbies.length < MAX_LOBBIES && (
+        <Button type="button" variant="ghost" onClick={() => patch({ lobbies: [...c.lobbies, blank] })}>
+          {ja ? "入口を追加" : "Add a lobby"}
+        </Button>
+      )}
       <p>
         {ja
-          ? "入口の権限を引き継いで同じカテゴリに作成し、全員が退出すると削除します。部屋のチャットで名前、人数、入室制限、オーナーを変更できます。"
-          : "Rooms copy lobby permissions and category and are deleted when empty. Use voice chat to rename, set limits, lock or transfer."}
+          ? "部屋は入口の権限を引き継ぎます。部屋のオーナーは、部屋のチャットで名前・人数・入室制限・表示の切り替え、招待、退出、オーナーの移譲ができます。オーナーが抜けると、残っている人に引き継がれます。"
+          : "Rooms copy the lobby's permissions. In the room's chat the owner can rename it, set a limit, lock or hide it, invite or remove people, and transfer it. When the owner leaves, someone still inside takes over."}
       </p>
     </>
   );

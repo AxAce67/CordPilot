@@ -51,3 +51,28 @@ it("reserves ticket commands, blocks unsafe links and caps retention", () => {
   ).toBe(false);
   expect(automation.safeParse({ ...initial, keep: 31 }).success).toBe(false);
 });
+it("accepts settings saved before lobbies and event notices existed", () => {
+  const { lobbies: _, ...old } = initial;
+  expect(automation.parse(old)).toEqual(initial);
+});
+it("refuses the same lobby twice and mentioning everyone", async () => {
+  const lobby = { lobby: "100000000000000002", name: "{user}", limit: 0 };
+  const notices = { channel: "100000000000000003", role: guild, announce: true, reminders: [60] };
+  const snap = {
+    guild: { id: guild },
+    actor: { permissions: "8" },
+    bot: { permissions: "8", roleIds: [] },
+    roles: [{ id: guild, name: "@everyone", permissions: "0" }],
+    channels: [
+      { id: lobby.lobby, name: "lobby", type: 2, overwrites: [] },
+      { id: notices.channel, name: "news", type: 0, overwrites: [] },
+    ],
+  } as unknown as Snapshot;
+  const { plan } = await automationPlan(ctx, { userId: "u", source: "dashboard" }, snap, {
+    previous: initial,
+    config: { ...initial, voiceOn: true, lobbies: [lobby, lobby], events: notices },
+  });
+  const issues = plan.issues.map((i) => i.message).join();
+  expect(issues).toContain("Duplicate lobby");
+  expect(issues).toContain("@everyone is not allowed");
+});

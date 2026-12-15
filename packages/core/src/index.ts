@@ -14,6 +14,7 @@ export { isLooser, needsApproval } from "./approval";
 export { approvalModes } from "@cordpilot/db";
 export { AccessDenied, LOCAL_ACTOR, createRest, listGuilds, type Actor, type Ctx, type UserGuild } from "./access";
 export * from "./queries";
+export { recordCounts, pruneCounts, serverStats, type ActivityCount } from "./stats";
 export { listTickets, getTicketsConfig, getTicketStats } from "./modules/store";
 export { moderationLog, getOperation, listOperations, operationOverview, waitForOperation } from "./operations/history";
 export { decideApproval, discardOperation, startApply } from "./operations/execution";

@@ -64,7 +64,26 @@ export const automation = z
     keep: z.number().int().min(1).max(30),
     rules: z.array(rule).max(25),
     commands: z.array(command).max(25),
-    voice: z.object({ lobby: id, limit: z.number().int().min(0).max(99), name: text(80) }).optional(),
+    lobbies: z
+      .array(
+        z.object({
+          lobby: id.describe("Voice channel members join to get their own room"),
+          name: text(80).describe("{user} is the owner's name"),
+          limit: z.number().int().min(0).max(99).describe("0 = unlimited"),
+          category: id.optional().describe("Where rooms are created; default: the lobby's category"),
+        }),
+      )
+      .max(5)
+      .default([]),
+    events: z
+      .object({
+        channel: id,
+        role: id.optional().describe("Role to mention"),
+        announce: z.boolean().describe("Post when an event is created"),
+        reminders: z.array(z.number().int().min(5).max(10080)).max(3).describe("Minutes before the start"),
+      })
+      .optional()
+      .describe("Announcements and reminders of scheduled events; omit to turn off"),
     profile: z.object({
       nick: text(32).optional(),
       avatar: z
@@ -89,6 +108,7 @@ export const initial: Automation = {
   keep: 7,
   rules: [],
   commands: [],
+  lobbies: [],
   profile: {
     language: "ja",
     color: "#555555",

@@ -71,6 +71,18 @@ describe("buildActionPlan", () => {
     ).toContain("過去");
   });
 
+  it("repeats events on the weekday Discord counts in UTC", () => {
+    const start = "2099-01-10T05:00:00+09:00"; // Friday, January 9 in UTC
+    const rule = (repeat: string) =>
+      plan([{ action: "create_event", name: "Game night", start, channel: "Lounge", repeat }]).steps[0];
+    expect(rule("biweekly")).toMatchObject({
+      body: { recurrence_rule: { frequency: 2, interval: 2, by_weekday: [4], start: "2099-01-09T20:00:00.000Z" } },
+    });
+    expect(rule("monthly")).toMatchObject({
+      body: { recurrence_rule: { frequency: 1, interval: 1, by_n_weekday: [{ n: 2, day: 4 }] } },
+    });
+  });
+
   describe("threads and messages", () => {
     const old = new Date(Date.now() - 20 * 86_400_000).toISOString();
     const recent = new Date().toISOString();

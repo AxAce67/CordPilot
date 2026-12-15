@@ -88,7 +88,7 @@ export async function fetchResources(rest: REST, snap: Snapshot, actions: Server
     webhooks: webhooks
       .filter((w) => w.channel_id && canUseChannel(snap, w.channel_id, P.ManageWebhooks))
       .map((w) => ({ id: w.id, name: w.name ?? "" })),
-    events: events.map((e) => ({ id: e.id, name: e.name, status: e.status })),
+    events: events.map((e) => ({ id: e.id, name: e.name, status: e.status, start: e.scheduled_start_time })),
     templates: templates.map((t) => ({ code: t.code, name: t.name })),
     threads,
     messages,

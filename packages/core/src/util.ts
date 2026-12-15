@@ -52,3 +52,9 @@ export function revalidating<V>(freshMs: number, staleMs: number, size = 500) {
 }
 
 export const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
+
+export const HOUR_MS = 3_600_000;
+export const DAY_MS = 24 * HOUR_MS;
+const JST_MS = 9 * HOUR_MS;
+export const jstDay = (time: number) => new Date(time + JST_MS).toISOString().slice(0, 10);
+export const jstMidnight = (time: number) => new Date(Date.parse(jstDay(time)) - JST_MS);

@@ -10,13 +10,13 @@ import { fetchAccessSnapshot, type AccessSnapshot } from "../snapshot";
 import { has } from "../permissions";
 import { intentStatus } from "../security/intents";
 import { readPolicy } from "../security";
+import { jstDay, jstMidnight } from "../util";
 import { z } from "zod";
 import type { Plan } from "../plan/types";
 
 type Gate = NonNullable<NonNullable<Awaited<ReturnType<typeof readCommunity>>>["verification"]>;
 type Row = typeof a.$inferSelect;
 const day = 86400000;
-const date = (time: number) => new Date(time).toISOString().slice(0, 10);
 
 const active = (guild: string) => and(eq(a.guild, guild), gt(a.raidUntil, new Date()));
 const rank = ["button", "web", "manual"];
@@ -31,7 +31,7 @@ export async function census(ctx: Ctx, guild: string, size: number, event?: "wel
     leaves = Number(event === "leave");
   await ctx.db
     .insert(d)
-    .values({ guild, day: date(Date.now()), size, joins, leaves })
+    .values({ guild, day: jstDay(Date.now()), size, joins, leaves })
     .onConflictDoUpdate({
       target: [d.guild, d.day],
       set: { size, joins: sql`${d.joins} + ${joins}`, leaves: sql`${d.leaves} + ${leaves}` },
@@ -87,7 +87,7 @@ export async function expireAdmissions(ctx: Ctx) {
     .set({ status: sql`case when ${a.onExpiry} = 'review' then 'review' else 'expired' end` })
     .where(and(eq(a.status, "pending"), lt(a.expires, new Date(now))));
   await ctx.db.delete(a).where(lt(a.expires, new Date(now - 30 * day)));
-  await ctx.db.delete(d).where(lt(d.day, date(now - 90 * day)));
+  await ctx.db.delete(d).where(lt(d.day, jstDay(now - 180 * day)));
 }
 async function current(ctx: Ctx, guild: string, user: string) {
   const [config, member] = await Promise.all([
@@ -196,12 +196,12 @@ export async function reviewPlan(ctx: Ctx, actor: Actor, snap: AccessSnapshot, r
 }
 export async function insights(ctx: Ctx, snap: AccessSnapshot) {
   const guild = snap.guild.id,
-    from = new Date(date(Date.now() - 6 * day));
+    from = jstMidnight(Date.now() - 6 * day);
   const [days, [events], [stats], alarm, config, intents, policy] = await Promise.all([
     ctx.db
       .select()
       .from(d)
-      .where(and(eq(d.guild, guild), gte(d.day, date(+from))))
+      .where(and(eq(d.guild, guild), gte(d.day, jstDay(+from))))
       .orderBy(d.day),
     ctx.db
       .select({ total: count() })

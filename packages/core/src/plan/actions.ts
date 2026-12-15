@@ -11,6 +11,36 @@ const ChannelRef = z.string().describe("Channel name or ID");
 const ImageUrl = z.string().describe("https image URL");
 const Time = z.string().datetime({ offset: true }).describe("ISO 8601, e.g. 2026-12-01T20:00:00+09:00");
 
+const Repeat = z
+  .enum(["daily", "weekly", "biweekly", "monthly"])
+  .describe("From the start time; monthly keeps the week and weekday, e.g. every second Saturday");
+const eventActions = [
+  z.object({
+    action: z.literal("create_event"),
+    name: z.string().min(1).max(100),
+    description: z.string().max(1000).optional(),
+    start: Time,
+    end: Time.optional().describe("Required for external events"),
+    channel: ChannelRef.optional().describe("Voice or stage channel; omit and set location for an external event"),
+    location: z.string().max(100).optional(),
+    image: ImageUrl.optional(),
+    repeat: Repeat.optional(),
+  }),
+  z.object({
+    action: z.literal("update_event"),
+    id: z.string().regex(/^\d{17,20}$/),
+    name: z.string().min(1).max(100).optional(),
+    description: z.string().max(1000).optional(),
+    start: Time.optional(),
+    end: Time.optional(),
+    status: z.enum(["active", "completed", "canceled"]).optional(),
+    image: ImageUrl.nullable().optional(),
+    repeat: Repeat.nullable().optional().describe("null = stop repeating"),
+  }),
+  z.object({ action: z.literal("delete_event"), id: z.string().regex(/^\d{17,20}$/) }),
+] as const;
+export const EventActionSchema = z.discriminatedUnion("action", eventActions);
+
 const ServerActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("set_image"),
@@ -27,27 +57,7 @@ const ServerActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("delete_invite"), code: z.string() }),
   z.object({ action: z.literal("create_webhook"), channel: ChannelRef, name: z.string().min(1).max(80) }),
   z.object({ action: z.literal("delete_webhook"), id: z.string().regex(/^\d{17,20}$/) }),
-  z.object({
-    action: z.literal("create_event"),
-    name: z.string().min(1).max(100),
-    description: z.string().max(1000).optional(),
-    start: Time,
-    end: Time.optional().describe("Required for external events"),
-    channel: ChannelRef.optional().describe("Voice or stage channel; omit and set location for an external event"),
-    location: z.string().max(100).optional(),
-    image: ImageUrl.optional(),
-  }),
-  z.object({
-    action: z.literal("update_event"),
-    id: z.string().regex(/^\d{17,20}$/),
-    name: z.string().min(1).max(100).optional(),
-    description: z.string().max(1000).optional(),
-    start: Time.optional(),
-    end: Time.optional(),
-    status: z.enum(["active", "completed", "canceled"]).optional(),
-    image: ImageUrl.nullable().optional(),
-  }),
-  z.object({ action: z.literal("delete_event"), id: z.string().regex(/^\d{17,20}$/) }),
+  ...eventActions,
   z.object({
     action: z.literal("create_template"),
     name: z.string().min(1).max(100),
@@ -132,7 +142,7 @@ export type ServerAction = z.infer<typeof ServerActionSchema>;
 export interface ServerResources {
   invites: { code: string; channel: string }[];
   webhooks: { id: string; name: string }[];
-  events: { id: string; name: string; status: number }[];
+  events: { id: string; name: string; status: number; start: string }[];
   templates: { code: string; name: string }[];
   threads: { id: string; name: string; parentId: string | null }[];
   messages: Map<string, MessageInfo>;
@@ -337,6 +347,18 @@ function planResource(context: ActionContext, a: ServerAction) {
       return planEvent(context, a);
   }
 }
+
+// Discord counts weekdays in UTC, from Monday = 0.
+function recurrence(repeat: z.infer<typeof Repeat>, start: string) {
+  const at = new Date(start);
+  const day = (at.getUTCDay() + 6) % 7;
+  const rule = { start: at.toISOString(), interval: repeat === "biweekly" ? 2 : 1 };
+  if (repeat === "daily") return { ...rule, frequency: 3 };
+  if (repeat === "monthly")
+    return { ...rule, frequency: 1, by_n_weekday: [{ n: Math.ceil(at.getUTCDate() / 7), day }] };
+  return { ...rule, frequency: 2, by_weekday: [day] };
+}
+
 function planEvent(context: ActionContext, a: ServerAction) {
   const { ctx, steps, resources, need, channel, image } = context;
   switch (a.action) {
@@ -352,6 +374,7 @@ function planEvent(context: ActionContext, a: ServerAction) {
         scheduled_start_time: a.start,
         scheduled_end_time: a.end,
         privacy_level: 2,
+        ...(a.repeat ? { recurrence_rule: recurrence(a.repeat, a.start) } : {}),
       };
       if (a.channel) {
         const c = channel(a.channel, [ChannelType.GuildVoice, ChannelType.GuildStageVoice], "ボイスチャンネル");
@@ -376,6 +399,7 @@ function planEvent(context: ActionContext, a: ServerAction) {
         ...(a.start !== undefined ? { scheduled_start_time: a.start } : {}),
         ...(a.end !== undefined ? { scheduled_end_time: a.end } : {}),
         ...(a.status !== undefined ? { status: STATUS[a.status] } : {}),
+        ...(a.repeat !== undefined ? { recurrence_rule: a.repeat && recurrence(a.repeat, a.start ?? e.start) } : {}),
       };
       steps.push({
         op: "update_event",

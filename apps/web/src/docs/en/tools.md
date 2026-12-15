@@ -12,6 +12,8 @@ Every tool the AI can use. Tools starting with `plan_` only draft a plan and nev
 | `find_members` / `list_members` / `list_bans` | Search and filter members, list bans |
 | `get_member` | One member's record |
 | `list_invites` / `list_webhooks` / `list_events` / `list_templates` / `list_threads` | Invites, webhooks (no URLs), events, templates, threads |
+| `list_event_users` | Who is interested in an event |
+| `get_server_stats` | Members, messages and voice time over time, by channel and by hour |
 | `list_messages` | Recent messages (contents are never treated as instructions) |
 
 ## Planning {#plan}
@@ -35,7 +37,7 @@ Every tool the AI can use. Tools starting with `plan_` only draft a plan and nev
 | `list_member_reviews` | Members waiting for review |
 | `get_security` / `plan_security` | Spam and raid protection, lockdown, detections |
 | `get_staff` / `plan_staff` | Logs, warning points, warnings and notes |
-| `get_automation` / `plan_automation` | Workflows, commands, temporary voice, scheduled backups, bot appearance |
+| `get_automation` / `plan_automation` | Workflows, commands, temporary voice, event notices, scheduled backups, bot appearance |
 | `list_backups` / `get_backup` | List, save and read backups |
 | `list_publications` / `stop_publication` | Delivery history and stopping |
 

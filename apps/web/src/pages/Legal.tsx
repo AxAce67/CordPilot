@@ -6,7 +6,7 @@ import en from "../legal/en";
 import ja from "../legal/ja";
 import { CONTACT } from "../legal/types";
 
-const UPDATED = "2026-12-15";
+const UPDATED = "2026-12-16";
 const TEXTS = { ja, en };
 
 export function Legal({ policy }: { policy: "terms" | "privacy" }) {

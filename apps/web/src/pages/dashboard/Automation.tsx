@@ -60,7 +60,7 @@ export default function Automation(props: Props & { backups: boolean }) {
     patch = (v: Partial<Config>) => set((old) => ({ ...(old ?? page.config), ...v }));
   const parsed = automation.safeParse(c);
   const field = parsed.success ? null : String(parsed.error.issues[0]?.path[0]);
-  const invalid = field ? ["rules", "commands", "voice", "profile"].indexOf(field) : -1;
+  const invalid = field ? ["rules", "commands", "lobbies", "profile"].indexOf(field) : -1;
   const dirty = stableStringify(c) !== stableStringify(page.config);
   const editor = { ...props, c, patch };
   return (

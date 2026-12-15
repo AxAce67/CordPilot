@@ -117,6 +117,8 @@ const en: LegalText = {
             "Operation records: plans, input from AI clients or the dashboard, prior state, results and errors. These can include message contents, attachments and delivery schedules",
             "Feature records: tickets (opener, form answers, assignees, ratings, close reasons), verification (member and reviewer IDs, join time, method and result), detections (user and channel IDs, time, rule, response), warnings and staff notes, logs, workflow and command runs, structure backups",
             "Discord events the bot receives: depending on the features administrators enable, messages, joins and leaves, role and voice changes and so on",
+            "Usage totals: the number of messages and the time in voice per channel and hour, without who wrote them or their contents",
+            "Temporary voice channel records: the IDs of the room and its owner",
           ],
           "Drafts, templates, and language and theme preferences stay in your browser and are not sent to the Operator.",
         ],
@@ -158,7 +160,8 @@ const en: LegalText = {
           [
             "Sign-in sessions: 30 days from renewal",
             "Logs: the number of days administrators choose (1–365)",
-            "Verification records: until 30 days after the deadline; daily counts for about 90 days",
+            "Verification records: until 30 days after the deadline; daily member counts for about 180 days",
+            "Message and voice totals per channel: about 180 days",
             "User IDs for command cooldowns: about one day",
             "Workflow and command runs: 30 days",
             "Structure backups: up to the number of copies administrators choose",

@@ -11,6 +11,13 @@ const messageLines = (_: Namer, s: Step & { op: "send_message" | "edit_message" 
   ];
 };
 
+const repeatLabel = (rule: unknown) => {
+  const r = rule as { frequency: number; interval: number } | null;
+  if (!r) return "なし";
+  if (r.frequency === 2) return r.interval === 2 ? "隔週" : "毎週";
+  return r.frequency === 3 ? "毎日" : "毎月";
+};
+
 export const actionLines: Formatters<
   | "create_invite"
   | "delete_invite"
@@ -49,12 +56,15 @@ export const actionLines: Formatters<
     ...(s.body.channel_id
       ? [`      場所: #${channelNames.get(s.body.channel_id as string) ?? s.body.channel_id}`]
       : []),
+    ...(s.body.recurrence_rule ? [`      繰り返し: ${repeatLabel(s.body.recurrence_rule)}`] : []),
     ...(s.body.entity_metadata ? [`      場所: ${(s.body.entity_metadata as { location: string }).location}`] : []),
     ...(s.image ? [`      画像: ${s.image}`] : []),
   ],
   update_event: (_, s) => [
     `~ イベント変更「${s.name}」`,
-    ...Object.entries(s.body).map(([k, v]) => `      ${k}: ${v}`),
+    ...Object.entries(s.body).map(([k, v]) =>
+      k === "recurrence_rule" ? `      繰り返し: ${repeatLabel(v)}` : `      ${k}: ${v}`,
+    ),
     ...(s.image !== undefined ? [`      画像: ${s.image ?? "削除"}`] : []),
   ],
   delete_event: (_, s) => [`- イベント削除「${s.name}」`],

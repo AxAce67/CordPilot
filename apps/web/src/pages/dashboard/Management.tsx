@@ -9,10 +9,12 @@ import { Permissions } from "./Permissions";
 import { Structure } from "./Structure";
 import { Community } from "./Community";
 const automation = () => import("./Automation");
+const events = () => import("./Events").then((m) => ({ default: m.Events }));
 const staff = () => import("./Staff");
 const security = () => import("./Security");
 const messages = () => import("./messages/Messages").then((m) => ({ default: m.Messages }));
 const Automation = lazy(automation);
+const Events = lazy(events);
 const Staff = lazy(staff);
 const Security = lazy(security);
 const Messages = lazy(messages);
@@ -23,6 +25,7 @@ export function prepareEditor(reads: ReturnType<typeof useGuildReads>, section: 
   if (section === "automation" || section === "backups") requests.push(automation(), reads.automation.get());
   if (["logs", "members", "moderation"].includes(section)) requests.push(staff());
   if (section === "logs") requests.push(reads.activity.get(""));
+  if (section === "events") requests.push(events(), reads.events.get(), reads.automation.get());
   if (section === "messages") requests.push(messages());
   void Promise.allSettled(requests);
 }
@@ -90,6 +93,10 @@ function Editor({ id, section, go, data, refreshing }: PageProps & { data: Manag
         ) : section === "security" ? (
           <Suspense fallback={<Pending />}>
             <Security {...props} />
+          </Suspense>
+        ) : section === "events" ? (
+          <Suspense fallback={<Pending />}>
+            <Events {...props} />
           </Suspense>
         ) : section === "server" ? (
           <Structure {...props} />

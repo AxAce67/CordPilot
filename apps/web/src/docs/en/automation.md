@@ -24,7 +24,20 @@ Up to 25 slash commands such as `/rules` that reply with fixed content. Limit th
 
 ## Temporary voice channels {#voice}
 
-Joining the lobby voice channel creates a personal voice channel in the same category, removed when it empties. Set the name and member limit. The owner can lock the room (blocks `@everyone` from connecting; explicitly allowed members and admins can still join).
+Joining a lobby voice channel creates a personal room, removed when it empties. You can have up to five lobbies, each with its own room name, member limit and category.
+
+The room's chat gets buttons for its owner:
+
+| Button | What it does |
+|---|---|
+| Name & limit | Change the room's name and member limit |
+| Toggle lock | Stop `@everyone` from connecting; invited members and admins can still join |
+| Toggle visibility | Hide the room from the channel list, or show it again |
+| Invite | Let someone into a locked or hidden room, as long as they may enter the lobby |
+| Remove | Take someone out of the room; they cannot come back |
+| Transfer | Make someone else the owner |
+
+When the owner leaves, someone still in the room takes over.
 
 ## Bot appearance {#profile}
 

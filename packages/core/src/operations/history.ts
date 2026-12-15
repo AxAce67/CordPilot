@@ -136,6 +136,7 @@ function features(m: Record<string, Record<string, any> | undefined>) {
     logs: !!m.staff?.logs?.length,
     moderation: !!m.staff?.automatic,
     automation: !!(automation.workflowsOn || automation.commandsOn || automation.voiceOn),
+    events: !!automation.events,
     backups: !!automation.schedule && automation.schedule !== "off",
   };
 }

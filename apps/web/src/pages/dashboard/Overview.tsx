@@ -180,8 +180,8 @@ function Trends({ stats, base, ja }: { stats: NonNullable<Overview["insights"]>;
     <section className="mt-8">
       <div className="section-title">
         <h2>{ja ? "直近7日間" : "Last 7 days"}</h2>
-        <Link to={base + "/verification"}>
-          {ja ? "参加認証" : "Verification"}
+        <Link to={base + "/stats"}>
+          {ja ? "統計" : "Statistics"}
           <ArrowRight size={14} />
         </Link>
       </div>
@@ -193,7 +193,7 @@ function Trends({ stats, base, ja }: { stats: NonNullable<Overview["insights"]>;
       )}
       <div className="panel grid gap-8 p-6 md:grid-cols-[1.4fr_1fr]">
         <div>
-          <h3 className="text-[13px] text-muted">{ja ? "メンバー数（UTC）" : "Members (UTC)"}</h3>
+          <h3 className="text-[13px] text-muted">{ja ? "メンバー数" : "Members"}</h3>
           {days.length ? (
             <div className="mt-4 grid h-32 grid-cols-7 items-end gap-2">
               {days.map((d) => (

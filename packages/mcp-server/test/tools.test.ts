@@ -21,6 +21,8 @@ it("publishes an object input schema for every tool, including the dashboard-onl
       "get_backup",
       "plan_ticket_assignment",
       "plan_channel_copy",
+      "list_event_users",
+      "get_server_stats",
     ]),
   );
   for (const t of tools) expect(t.inputSchema.type, t.name).toBe("object");

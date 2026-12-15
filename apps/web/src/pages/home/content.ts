@@ -314,6 +314,7 @@ const ja: HomeContent = {
           "参加時のロールと、自分で選べるロール",
           "新しいメンバーの参加認証",
           "問い合わせチケット",
+          "イベントの作成と告知・リマインド",
         ],
       },
       {
@@ -323,6 +324,7 @@ const ja: HomeContent = {
           "警告と累積点数による対応",
           "タイムアウト、キック、BAN",
           "サーバーで起きたことのログ",
+          "発言数や通話時間の統計",
         ],
       },
       {
@@ -711,6 +713,7 @@ const en: HomeContent = {
           "Roles on join and self-assignable roles",
           "Verification for new members",
           "Support tickets",
+          "Events with announcements and reminders",
         ],
       },
       {
@@ -720,6 +723,7 @@ const en: HomeContent = {
           "Warnings with point-based actions",
           "Time out, kick and ban",
           "Activity logs",
+          "Message and voice stats",
         ],
       },
       {

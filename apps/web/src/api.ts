@@ -152,6 +152,12 @@ export function guildApi(id: string) {
       request<Awaited<ReturnType<typeof import("../../../packages/core/src/automation/config").automationPage>>>(
         base + "/automation",
       ),
+    serverStats: (days: number) => request<ServerStats>(base + "/stats?days=" + days),
+    events: () => request<EventList>(base + "/events"),
+    eventUsers: (event: string) =>
+      request<Awaited<ReturnType<typeof import("../../../packages/core/src/queries").listEventUsers>>>(
+        base + "/events/" + encodeURIComponent(event) + "/users",
+      ),
     backups: (create = false) =>
       request<{ id: string; created: string; slot: string }[]>(base + "/backups", create ? post() : {}),
     backup: (key: string) =>
@@ -213,6 +219,8 @@ export type SecurityData = {
 };
 
 type Wire<T> = T extends Date ? string : T extends object ? { [K in keyof T]: Wire<T[K]> } : T;
+export type ServerStats = import("../../../packages/core/src/stats").ServerStats;
+export type EventList = Awaited<ReturnType<typeof import("../../../packages/core/src/queries").listEvents>>;
 export type Directory = Wire<
   Awaited<ReturnType<typeof import("../../../packages/core/src/staff/cases").memberDirectory>>
 >;

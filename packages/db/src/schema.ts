@@ -255,6 +255,21 @@ export const dailyMembers = pgTable(
   (t) => [primaryKey({ columns: [t.guild, t.day] })],
 );
 
+/** Counts only: no member and no content. */
+export const hourlyActivity = pgTable(
+  "hourly_activity",
+  {
+    guild: text("guild")
+      .notNull()
+      .references(() => guilds.id, { onDelete: "cascade" }),
+    hour: timestamp("hour", { withTimezone: true }).notNull(),
+    channel: text("channel").notNull(),
+    messages: integer("messages").notNull().default(0),
+    voiceMinutes: integer("voice_minutes").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.guild, t.hour, t.channel] }), index("hourly_activity_hour").on(t.hour)],
+);
+
 const serverId = () =>
   text("guild_id")
     .notNull()
@@ -288,6 +303,8 @@ export const voiceRooms = pgTable(
     channel: text("channel").primaryKey(),
     owner: text("owner").notNull(),
     locked: boolean("locked").notNull().default(false),
+    hidden: boolean("hidden").notNull().default(false),
+    lobby: text("lobby"),
   },
   (t) => [uniqueIndex("vc_owner").on(t.guild, t.owner)],
 );
