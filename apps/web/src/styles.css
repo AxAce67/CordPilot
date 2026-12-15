@@ -190,7 +190,8 @@ button:enabled { cursor: pointer; }
 .docs-side nav { display: grid; gap: 26px; font-size: 13.5px; padding-bottom: 24px; }
 .docs-label { margin-bottom: 8px; font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--text) 50%, transparent); }
 .docs-side ul { display: grid; gap: 1px; }
-.docs-side li a { display: block; margin-inline: -10px; padding: 6px 10px; border-radius: 6px; color: var(--muted); }
+.docs-side .docs-label { padding-inline: 10px; }
+.docs-side li a { display: block; padding: 6px 10px; border-radius: 6px; color: var(--muted); }
 .docs-side li a:hover { color: var(--text); }
 .docs-side li a[aria-current] { background: var(--surface-2); color: var(--text); font-weight: 500; }
 .docs-toc { font-size: 12.5px; }
