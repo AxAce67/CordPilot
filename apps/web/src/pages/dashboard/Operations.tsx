@@ -191,6 +191,15 @@ export function OperationView({
   const confirm = async (q: Parameters<typeof ask>[0], fn: Parameters<Execute>[0]) => {
     if (await ask(q)) execute(fn);
   };
+  const revert = () =>
+    execute(async () => {
+      const result = await client.revert(op.id);
+      return {
+        status: "planned",
+        operationId: result.operationId ?? undefined,
+        reason: [!result.operationId && result.preview, ...result.notes].filter(Boolean).join("\n"),
+      };
+    });
   const action =
     pending && !expired ? (
       <div className="callout warn">
@@ -238,13 +247,21 @@ export function OperationView({
         <p>
           <strong className="block">{op.status === "applied" ? (ja ? "Discordに反映しました" : "Applied to Discord") : ja ? "変更案を破棄しました" : "Plan discarded"}</strong>
           {op.status === "applied"
-            ? ja ? "問題があれば、このページの下から取り消し案を作れます。" : "If something is wrong, prepare a revert at the bottom of this page."
+            ? ja ? "問題があれば「元に戻す」から取り消せます。取り消す内容を確認してから適用します。" : "Use Undo if something is wrong. You review the revert before it runs."
             : ja ? "サーバーには何も反映していません。" : "Nothing was changed on the server."}
         </p>
-        <Button variant="secondary" onClick={close}>
-          <ArrowLeft size={15} />
-          {back}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={close}>
+            <ArrowLeft size={15} />
+            {back}
+          </Button>
+          {op.status === "applied" && (
+            <Button variant="ghost" disabled={busy} onClick={revert}>
+              <Undo2 size={15} />
+              {ja ? "元に戻す" : "Undo"}
+            </Button>
+          )}
+        </div>
       </div>
     ) : null;
   return (
@@ -291,26 +308,13 @@ export function OperationView({
           ))}
         </ul>
       )}
-      {["applied", "failed"].includes(op.status) && (
+      {op.status === "failed" && (
         <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() =>
-              execute(async () => {
-                const result = await client.revert(op.id);
-                return {
-                  status: "planned",
-                  operationId: result.operationId ?? undefined,
-                  reason: [!result.operationId && result.preview, ...result.notes].filter(Boolean).join("\n"),
-                };
-              })
-            }
-          >
+          <Button variant="secondary" disabled={busy} onClick={revert}>
             <Undo2 size={15} />
             {ja ? "取り消し案を作る" : "Prepare a revert"}
           </Button>
-          <span className="text-[13px] text-muted">{ja ? "取り消しも、内容を確認してから適用します。" : "Reverts are previewed before they run."}</span>
+          <span className="text-[13px] text-muted">{ja ? "途中まで反映された変更を元に戻します。内容を確認してから適用します。" : "Undo the partly applied changes. You review it before it runs."}</span>
         </div>
       )}
     </div>
