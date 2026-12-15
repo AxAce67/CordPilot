@@ -1,13 +1,13 @@
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
-import { api, inviteUrl, type Me } from "../api";
+import { api, inviteUrl, type Me, type PublicConfig } from "../api";
 import { useI18n } from "../i18n";
 import { BrandMark } from "./brands";
 import { buttonClass, DiscordIcon, Logo } from "./ui";
 
 export function useConfig() {
-  const [config, setConfig] = useState<{ discordClientId: string; mcpUrl: string } | null>(null);
+  const [config, setConfig] = useState<PublicConfig | null>(null);
   useEffect(() => {
     api.config().then(setConfig, () => {});
   }, []);
@@ -86,7 +86,7 @@ function Header() {
     <header className="site-header">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-10 px-5 sm:px-8">
         <Logo />
-        <nav className="site-nav max-lg:hidden">
+        <nav className="site-nav">
           {links.map((l) => (
             <Link key={l.href} to={l.href} onClick={() => setOpen(false)}>
               {l.label}
@@ -123,7 +123,7 @@ function Header() {
         </div>
       </div>
       {open && (
-        <nav className="site-menu lg:hidden">
+        <nav className="site-menu">
           {links.map((l) => (
             <Link key={l.href} to={l.href} onClick={() => setOpen(false)}>
               {l.label}
@@ -157,6 +157,7 @@ function Footer() {
         [t("nav.docs"), "/docs"],
         [t("footer.tools"), "/docs/tools"],
         [t("footer.selfHost"), "/docs/self-hosting"],
+        ...(config?.status ? [[t("status.title"), "/status"]] : []),
         [t("footer.source"), GITHUB],
         [t("footer.issues"), `${GITHUB}/issues`],
       ],

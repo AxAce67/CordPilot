@@ -12,6 +12,7 @@ import type { Pool } from "pg";
 import type { Identity } from "./auth";
 import type { Config } from "./config";
 import { dashboard } from "./dashboard";
+import { statusRoutes } from "./status";
 import { serveWeb } from "./web";
 
 interface Deps {
@@ -113,7 +114,7 @@ export function createApp(deps: Deps) {
   const actorFor = actorResolver(deps);
   const mcp = remoteMcp(deps, core, actorFor);
   const limit = requestLimit();
-  app.get("/healthz", (c) => c.text("ok"));
+  app.route("/", statusRoutes(pool, config.statusUrl));
 
   const asMetadata = oauthProviderAuthServerMetadata(auth);
   for (const path of [
@@ -129,7 +130,9 @@ export function createApp(deps: Deps) {
 
   app.all("/mcp", (c) => mcp(c.req.raw));
 
-  app.get("/api/public/config", (c) => c.json({ discordClientId: config.discordClientId, mcpUrl: resource }));
+  app.get("/api/public/config", (c) =>
+    c.json({ discordClientId: config.discordClientId, mcpUrl: resource, status: Boolean(config.statusUrl) }),
+  );
   app.get("/api/public/oauth-client", async (c) => {
     const r = await pool.query<{ name: string | null; uri: string | null; icon: string | null }>(
       `select name, uri, icon from "oauthClient" where "clientId" = $1`,

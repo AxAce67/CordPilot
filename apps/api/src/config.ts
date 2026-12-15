@@ -6,6 +6,7 @@ export interface Config {
   discordClientId: string;
   discordClientSecret: string;
   webDist: string;
+  statusUrl?: string;
 }
 
 export function loadConfig(env = process.env): Config {
@@ -20,5 +21,6 @@ export function loadConfig(env = process.env): Config {
     discordClientId: required("DISCORD_CLIENT_ID"),
     discordClientSecret: required("DISCORD_CLIENT_SECRET"),
     webDist: env.WEB_DIST ?? fileURLToPath(new URL("../../web/dist", import.meta.url)),
+    statusUrl: env.STATUS_URL?.replace(/\/+$/, "") || undefined,
   };
 }

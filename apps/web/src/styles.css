@@ -301,6 +301,16 @@ button:enabled {
 .site-menu a:hover {
   color: var(--text);
 }
+@media (max-width: 1023.98px) {
+  .site-nav {
+    display: none;
+  }
+}
+@media (min-width: 1024px) {
+  .site-menu {
+    display: none;
+  }
+}
 .site-footer {
   position: relative;
   overflow: hidden;
@@ -702,6 +712,61 @@ button:enabled {
 .legal-nav a[aria-current] {
   border-color: var(--text);
   color: var(--text);
+}
+.status-overall,
+.status-state,
+.status-bars span {
+  --state: var(--muted);
+}
+.status-overall[data-state="up"],
+.status-state[data-state="up"],
+.status-bars [data-state="up"] {
+  --state: var(--ok);
+}
+.status-overall[data-state="degraded"],
+.status-state[data-state="degraded"],
+.status-bars [data-state="degraded"] {
+  --state: var(--warn);
+}
+.status-overall[data-state="down"],
+.status-state[data-state="down"],
+.status-bars [data-state="down"] {
+  --state: var(--danger);
+}
+.status-bars [data-state="unknown"] {
+  --state: var(--border);
+}
+.status-overall {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid color-mix(in srgb, var(--state) 35%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--state) 7%, transparent);
+}
+.status-overall svg,
+.status-state {
+  color: var(--state);
+}
+.status-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+.status-bars {
+  display: flex;
+  gap: 2px;
+  height: 30px;
+}
+.status-bars span {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--state);
+}
+.status-bars span:hover {
+  opacity: 0.6;
 }
 .confirm {
   margin: auto;

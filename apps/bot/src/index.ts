@@ -11,6 +11,7 @@ import { Partials, Client, Events, type Guild } from "discord.js";
 import { eq } from "drizzle-orm";
 import { handleApproval } from "./approvals";
 import { registerCommands } from "./commands";
+import { heartbeat } from "./heartbeat";
 import { detectCapabilities } from "./intents";
 import { handleTicketInteraction } from "./tickets/interactions";
 import { TicketRuntime } from "./tickets/runtime";
@@ -73,6 +74,7 @@ async function upsertGuild(g: Guild) {
 }
 
 client.once(Events.ClientReady, async (c) => {
+  heartbeat(c, db);
   for (const g of c.guilds.cache.values()) await upsertGuild(g);
   const sweep = () => void expireAdmissions(core).catch(() => console.error("admission cleanup failed"));
   sweep();

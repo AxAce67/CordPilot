@@ -1,4 +1,5 @@
 import type { Publication } from "../../../packages/core/src/messages/schema";
+import type { StatusReport } from "../../api/src/status";
 import type { TicketsConfigInput } from "../../../packages/core/src/modules/tickets";
 
 export type ManagementData = Awaited<
@@ -48,9 +49,10 @@ export interface Guild {
   name: string;
 }
 
-interface PublicConfig {
+export interface PublicConfig {
   discordClientId: string;
   mcpUrl: string;
+  status: boolean;
 }
 
 export interface ConnectedApp {
@@ -70,6 +72,7 @@ export interface OAuthClientInfo {
 
 export const api = {
   config: () => request<PublicConfig>("/api/public/config"),
+  status: () => request<StatusReport>("/api/public/status"),
   oauthClient: (clientId: string) =>
     request<OAuthClientInfo>(`/api/public/oauth-client?client_id=${encodeURIComponent(clientId)}`),
   me: () => request<Me>("/api/v1/me"),

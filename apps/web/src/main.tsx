@@ -12,6 +12,7 @@ const Consent = page(() => import("./pages/Consent"), "Consent");
 const Verify = page(() => import("./pages/Verify"), "Verify");
 const Docs = page(() => import("./pages/Docs"), "Docs");
 const Legal = page(() => import("./pages/Legal"), "Legal");
+const Status = page(() => import("./pages/Status"), "Status");
 const DashboardSession = page(() => import("./pages/dashboard/Shell"), "DashboardSession");
 const Dashboard = page(() => import("./pages/Dashboard"), "Dashboard");
 const GuildPage = page(() => import("./pages/GuildPage"), "GuildPage");
@@ -59,6 +60,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/dashboard/:guildId/:section?" element={<GuildPage />} />
             </Route>
             <Route path="/docs/:slug?" element={<Docs />} />
+            <Route path="/status" element={<Status />} />
             <Route path="/terms" element={<Legal policy="terms" />} />
             <Route path="/privacy" element={<Legal policy="privacy" />} />
             <Route path="*" element={<NotFound />} />

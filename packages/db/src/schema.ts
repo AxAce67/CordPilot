@@ -301,3 +301,8 @@ export const guildCommands = pgTable(
   },
   (t) => [primaryKey({ columns: [t.guild, t.name] })],
 );
+
+export const heartbeats = pgTable("heartbeats", {
+  service: text("service").primaryKey(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
