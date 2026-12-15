@@ -11,6 +11,9 @@ importers:
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
+      prettier:
+        specifier: ^3.10.3
+        version: 3.10.3
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -1785,6 +1788,11 @@ packages:
     resolution: {integrity: sha512-GD3qdB0x1z9xgFI6cdRD6xu2Sp2WCOEoe3mtnyB5Ee0XrrL5Pe+e4CCnJrRMnL1zYtRDZmQQVbvOttLnKDLnaw==}
     engines: {node: '>=12'}
 
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
+    engines: {node: '>=14'}
+    hasBin: true
+
   proxy-addr@2.0.8:
     resolution: {integrity: sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==}
     engines: {node: '>= 0.10'}
@@ -3277,6 +3285,8 @@ snapshots:
       xtend: 4.0.2
 
   postgres@3.4.9: {}
+
+  prettier@3.10.3: {}
 
   proxy-addr@2.0.8:
     dependencies:

@@ -6,5 +6,5 @@
 - 使っていないexport、二重になっているロジック、巨大な関数を残さない
 
 ## 確認
-- `pnpm test` と `pnpm typecheck` が通ること
+- `pnpm test` と `pnpm typecheck` と `pnpm format:check` が通ること（整形は `pnpm format`）
 - MCPサーバーはstdoutに何も出力しない（stdoutはMCPの通信路）

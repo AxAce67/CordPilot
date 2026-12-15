@@ -15,10 +15,13 @@
     "api": "pnpm --filter @cordpilot/api start",
     "web": "pnpm --filter @cordpilot/web dev",
     "web:build": "pnpm --filter @cordpilot/web build",
-    "mcp": "node apps/mcp/bin/cordpilot-mcp.mjs"
+    "mcp": "node apps/mcp/bin/cordpilot-mcp.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
+    "prettier": "^3.10.3",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.1.1"
