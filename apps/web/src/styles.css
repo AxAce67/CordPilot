@@ -221,8 +221,8 @@ button:enabled {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--border);
-  mask: url("/brand/bubbles.svg"), radial-gradient(ellipse 70% 80% at 70% 30%, #000 20%, transparent 75%);
+  background: var(--border-strong);
+  mask: url("/brand/cords.svg"), radial-gradient(ellipse 70% 80% at 70% 30%, #000 20%, transparent 75%);
   mask-composite: intersect;
 }
 .hero h1 {
