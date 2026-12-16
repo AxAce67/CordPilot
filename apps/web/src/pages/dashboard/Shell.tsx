@@ -3,6 +3,7 @@ import { Sidebar } from "./Navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Navigate, Outlet } from "react-router";
 import { api, type Guild } from "../../api";
+import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { useI18n } from "../../i18n";
 import "./dashboard.css";
 
@@ -49,7 +50,7 @@ export function Shell({
             {t("Could not load this. Please try again later.")}
           </p>
         )}
-        {children}
+        <ErrorBoundary>{children}</ErrorBoundary>
       </main>
     </div>
   );

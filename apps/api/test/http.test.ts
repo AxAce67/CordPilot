@@ -1,6 +1,8 @@
+import { fileURLToPath } from "node:url";
 import { Hono } from "hono";
 import { it, expect } from "vitest";
 import { protect, requestLimit } from "../src/http";
+import { serveWeb } from "../src/web";
 const app = new Hono();
 const origin = "https://fixture.invalid";
 protect(app, origin);
@@ -28,4 +30,13 @@ it("isolates identities and reports the remaining wait", () => {
   expect(blocked?.headers.get("retry-after")).toBe("59");
   expect(check("two", 1000)).toBeUndefined();
   expect(check("one", 60000)).toBeUndefined();
+});
+
+it("answers a page file from an older version with 404 instead of the app", async () => {
+  const app = new Hono().get(
+    "*",
+    serveWeb(fileURLToPath(new URL("../../web", import.meta.url)), "https://example.com"),
+  );
+  expect((await app.request("/assets/Shell-old.js")).status).toBe(404);
+  expect((await app.request("/docs/tools")).status).toBe(200);
 });

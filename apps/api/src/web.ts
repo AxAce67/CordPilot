@@ -64,6 +64,7 @@ export function serveWeb(root: string, publicUrl: string) {
           });
         return c.body(new Uint8Array(body ?? (await readFile(file))), 200, headers);
       }
+      if (asset) return c.notFound();
     }
     const index = await readFile(join(base, "index.html"), "utf8").catch(() => null);
     if (!index) return c.text("web app is not built: run `pnpm --filter @cordpilot/web build`", 503);

@@ -373,6 +373,10 @@ const messages: Messages = {
     "O CordPilot lê os servidores em que você está para achar os que pode gerenciar.",
   "Page not found": "Página não encontrada",
   "Back to home": "Voltar ao início",
+  "This page could not be shown": "Não foi possível mostrar esta página",
+  "Reloading may fix it. If it keeps happening, please report it on GitHub.":
+    "Recarregar pode resolver. Se continuar acontecendo, relate no GitHub.",
+  Reload: "Recarregar",
   "{pct}% uptime": "{pct}% de disponibilidade",
   "No data": "Sem dados",
   "Status over the last 90 days": "Status dos últimos 90 dias",

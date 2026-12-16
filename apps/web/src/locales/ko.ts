@@ -369,6 +369,10 @@ const messages: Messages = {
     "CordPilot은 내가 속한 서버를 읽어 관리할 수 있는 서버를 찾습니다.",
   "Page not found": "페이지를 찾을 수 없습니다",
   "Back to home": "홈으로",
+  "This page could not be shown": "이 페이지를 표시할 수 없습니다",
+  "Reloading may fix it. If it keeps happening, please report it on GitHub.":
+    "새로고침하면 해결될 수 있습니다. 계속 발생하면 GitHub에 알려 주세요.",
+  Reload: "새로고침",
   "{pct}% uptime": "가동률 {pct}%",
   "No data": "기록 없음",
   "Status over the last 90 days": "지난 90일간의 상태",

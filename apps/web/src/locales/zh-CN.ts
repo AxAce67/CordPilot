@@ -365,6 +365,10 @@ const messages: Messages = {
     "CordPilot 会读取你所在的服务器，以找出你可以管理的服务器。",
   "Page not found": "找不到页面",
   "Back to home": "返回首页",
+  "This page could not be shown": "无法显示此页面",
+  "Reloading may fix it. If it keeps happening, please report it on GitHub.":
+    "重新加载可能会解决问题。如果反复出现，请在 GitHub 上报告。",
+  Reload: "重新加载",
   "{pct}% uptime": "可用率 {pct}%",
   "No data": "没有数据",
   "Status over the last 90 days": "最近 90 天的状态",

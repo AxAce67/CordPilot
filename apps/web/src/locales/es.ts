@@ -374,6 +374,10 @@ const messages: Messages = {
     "CordPilot lee los servidores en los que estás para encontrar los que puedes gestionar.",
   "Page not found": "Página no encontrada",
   "Back to home": "Volver al inicio",
+  "This page could not be shown": "No se pudo mostrar esta página",
+  "Reloading may fix it. If it keeps happening, please report it on GitHub.":
+    "Recargar puede solucionarlo. Si sigue ocurriendo, infórmanos en GitHub.",
+  Reload: "Recargar",
   "{pct}% uptime": "{pct} % de disponibilidad",
   "No data": "Sin datos",
   "Status over the last 90 days": "Estado de los últimos 90 días",

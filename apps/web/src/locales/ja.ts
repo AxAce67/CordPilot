@@ -368,6 +368,10 @@ const ja = {
     "管理権限のあるサーバーの一覧を確認するため、参加しているサーバーの情報を読み取ります。",
   "Page not found": "ページが見つかりません",
   "Back to home": "トップへ戻る",
+  "This page could not be shown": "このページを表示できませんでした",
+  "Reloading may fix it. If it keeps happening, please report it on GitHub.":
+    "再読み込みすると直ることがあります。何度も起きるときは、GitHubで知らせてください。",
+  Reload: "再読み込み",
   "{pct}% uptime": "稼働率 {pct}%",
   "No data": "記録なし",
   "Status over the last 90 days": "過去90日の稼働状況",

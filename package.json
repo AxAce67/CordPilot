@@ -29,6 +29,10 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "cross-spawn@7": "^7.1.1",
+      "@esbuild-kit/core-utils>esbuild": "^0.25.0"
+    }
   }
 }
