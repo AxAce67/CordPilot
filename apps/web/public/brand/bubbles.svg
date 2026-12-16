@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="104" viewBox="0 0 64 104" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <path id="b" d="M10 0H42a10 10 0 0 1 10 10V26a10 10 0 0 1-10 10H22l-9 8v-8H10A10 10 0 0 1 0 26V10A10 10 0 0 1 10 0z"/>
+    <path id="d" d="M18 18h.01M26 18h.01M34 18h.01" stroke-width="3"/>
+  </defs>
+  <use xlink:href="#b" x="6" y="4"/>
+  <path d="M18 18h28M18 26h16"/>
+  <use xlink:href="#b" x="38" y="56"/>
+  <use xlink:href="#b" x="-26" y="56"/>
+  <use xlink:href="#d" x="38" y="56"/>
+  <use xlink:href="#d" x="-26" y="56"/>
+</svg>
