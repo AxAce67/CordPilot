@@ -15,7 +15,7 @@ import { protect } from "./security/runtime";
 import { communityEvent, roleInteraction } from "./community";
 import { createDb, guilds, runMigrations } from "@cordpilot/db";
 import { observe } from "./activity";
-import { Partials, Client, Events, type Guild } from "discord.js";
+import { ActivityType, Partials, Client, Events, type Guild } from "discord.js";
 import { eq } from "drizzle-orm";
 import { handleApproval } from "./approvals";
 import { registerCommands } from "./commands";
@@ -36,7 +36,14 @@ await runMigrations();
 
 const core = { db, rest: createRest(token) };
 const caps = await detectCapabilities(core.rest);
-const client = new Client({ intents: caps.intents, partials: [Partials.Message] });
+const site = new URL(process.env.PUBLIC_URL || "http://localhost").host;
+const client = new Client({
+  intents: caps.intents,
+  partials: [Partials.Message],
+  presence: site.startsWith("localhost")
+    ? undefined
+    : { activities: [{ name: site, state: site, type: ActivityType.Custom }] },
+});
 protect(client, core, (m, raid) => communityEvent(core, m, "welcome", raid));
 observe(client, core);
 automate(core, client);
