@@ -7,7 +7,7 @@ Configure os mesmos recursos em uma interface web, sem IA. Entre no [painel](/da
 | Grupo | Páginas |
 |---|---|
 | Servidor | Visão geral, Estatísticas, Estrutura, Permissões, Membros, Mensagens |
-| Comunidade | Eventos, Boas-vindas e saída, Cargos automáticos, Verificação, Tickets, Automação e bot |
+| Comunidade | Eventos, Sorteios e enquetes, Níveis, Boas-vindas e saída, Cargos automáticos, Verificação, Tickets, Automação e bot |
 | Proteção | Segurança, Moderação, Registro de atividades |
 | Administração | Aprovações, Histórico, Backups, Configurações do servidor |
 

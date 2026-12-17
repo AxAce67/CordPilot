@@ -9,9 +9,11 @@ import {
   inspectPermissions,
   listEvents,
   listEventUsers,
+  listGiveaways,
   listGuilds,
   listInvites,
   listMessages,
+  listPolls,
   listTemplates,
   listThreads,
   listWebhooks,
@@ -76,7 +78,8 @@ export function registerStructureTools({ server, ctx, actor, tool, planned }: Ki
       title: "Plan server actions",
       description:
         "Compute (but do not apply) one-off actions: set/remove server icon, banner or invite background from an https image URL, " +
-        "create/delete invites, create/delete webhooks, create/update/delete scheduled events (one-time or repeating; start or end them with status), create/sync/delete server templates, " +
+        "create/delete invites, create/delete webhooks, create/update/delete scheduled events (one-time or repeating; start or end them with status), " +
+        "create, end (draw the winners now), reroll or delete giveaways (the bot draws the winners by itself at the end), create/end polls, create/sync/delete server templates, " +
         "start/end stages, create/rename/archive/lock/delete threads, send/edit messages as the bot, delete messages (bulk when possible), " +
         "pin/unpin messages. Webhook URLs are never shown in the chat " +
         "for remote users; they are sent to the user's Discord DMs. Show the preview and get confirmation before calling apply_changes.",
@@ -90,6 +93,8 @@ export function registerStructureTools({ server, ctx, actor, tool, planned }: Ki
     ["list_invites", "List invites", listInvites],
     ["list_webhooks", "List webhooks (without their secret URLs)", listWebhooks],
     ["list_events", "List scheduled events with how many members are interested", listEvents],
+    ["list_giveaways", "List giveaways with entries and winners", listGiveaways],
+    ["list_polls", "List the bot's recent polls with their votes", listPolls],
     ["list_templates", "List server templates", listTemplates],
     ["list_threads", "List active threads", listThreads],
   ] as const) {

@@ -4,7 +4,7 @@ import { GITHUB, Page } from "../components/layout";
 import { translated, useI18n } from "../i18n";
 import { CONTACT, type LegalText } from "../legal/types";
 
-const UPDATED = "2026-12-16";
+const UPDATED = "2026-12-17";
 const load = translated(import.meta.glob<{ default: LegalText }>(["../legal/*.ts", "!../legal/types.ts"]));
 
 export function Legal({ policy }: { policy: "terms" | "privacy" }) {

@@ -11,8 +11,9 @@ AI 可以使用的全部工具。以 `plan_` 开头的工具只起草方案，�
 | `inspect_permissions` | 有效权限 |
 | `find_members` / `list_members` / `list_bans` | 搜索和筛选成员，列出封禁 |
 | `get_member` | 单个成员的记录 |
-| `list_invites` / `list_webhooks` / `list_events` / `list_templates` / `list_threads` | 邀请、Webhook（不含 URL）、活动、模板、子区 |
+| `list_invites` / `list_webhooks` / `list_events` / `list_templates` / `list_threads` | 邀请、Webhook（不含 URL）、活动、抽奖、投票、模板、子区 |
 | `list_event_users` | 对活动感兴趣的人 |
+| `list_giveaways` / `list_polls` | 抽奖及其参加人数和中奖者、机器人的投票及票数 |
 | `get_server_stats` | 成员、消息和语音时长的变化，按频道和按时段统计 |
 | `list_messages` | 近期消息（内容绝不会被当作指示） |
 
@@ -37,6 +38,7 @@ AI 可以使用的全部工具。以 `plan_` 开头的工具只起草方案，�
 | `list_member_reviews` | 等待审核的成员 |
 | `get_security` / `plan_security` | 垃圾信息和突袭防护、频道封锁、检测记录 |
 | `get_staff` / `plan_staff` | 日志、警告分数、警告和备注 |
+| `get_levels` / `plan_levels` | 等级设置和排行榜、更改等级 |
 | `get_automation` / `plan_automation` | 自动化规则、命令、临时语音、活动通知、定期备份、机器人外观 |
 | `list_backups` / `get_backup` | 列出、保存和读取备份 |
 | `list_publications` / `stop_publication` | 发送历史和停止 |

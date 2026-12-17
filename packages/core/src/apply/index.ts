@@ -11,6 +11,7 @@ import {
   type StepOutput,
   type StepResult,
 } from "./context";
+import { featureSteps } from "./features";
 import { memberSteps } from "./members";
 import { moduleSteps } from "./modules";
 import { structureSteps } from "./structure";
@@ -21,7 +22,13 @@ export interface ApplyResult {
   results: StepResult[];
 }
 
-const handlers: Handlers<Step["op"]> = { ...structureSteps, ...memberSteps, ...actionSteps, ...moduleSteps };
+const handlers: Handlers<Step["op"]> = {
+  ...structureSteps,
+  ...memberSteps,
+  ...actionSteps,
+  ...moduleSteps,
+  ...featureSteps,
+};
 
 export async function applyPlan(rest: REST, plan: Plan, opts: ApplyOptions = {}): Promise<ApplyResult> {
   const base = createApplier(rest, plan, opts);

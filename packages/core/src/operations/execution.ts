@@ -7,6 +7,7 @@ import { operations } from "@cordpilot/db";
 import { and, eq } from "drizzle-orm";
 import { AccessDenied, loadSnapshot, type Actor, type Ctx } from "../access";
 import { applyPlan } from "../apply";
+import { runFeature } from "../apply/features";
 import { inBackground } from "../background";
 import {
   lockGuild,
@@ -197,6 +198,7 @@ function runPlan(ctx: Ctx, actor: Actor, op: Operation, fresh: Plan) {
         }).catch(() => console.error("moderation log failed"));
     },
     assignTicket: (step) => assign(ctx.db, op.guildId, step),
+    runFeature: (step) => runFeature(ctx, op.guildId, step),
     reviewMember: (step) => settleReview(ctx, op.guildId, actor.userId, step.id, step.approve),
     writeModuleConfig: (module, config) =>
       module === "automation"

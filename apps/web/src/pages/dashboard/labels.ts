@@ -3,6 +3,7 @@ import type { Key } from "../../i18n";
 /** Names of the kinds, sources, states and approval modes of an operation. */
 export const OPERATION: Record<string, Key> = {
   automation: "Automation & bot",
+  levels: "Levels",
   staff: "Staff action",
   security: "Security",
   publication: "Message",

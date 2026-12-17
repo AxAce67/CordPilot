@@ -16,6 +16,21 @@ export { approvalModes } from "@cordpilot/db";
 export { AccessDenied, LOCAL_ACTOR, createRest, listGuilds, type Actor, type Ctx, type UserGuild } from "./access";
 export * from "./queries";
 export { recordCounts, pruneCounts, serverStats, type ActivityCount } from "./stats";
+export { listGiveaways, pruneGiveaways, refreshGiveaway, settleGiveaways, toggleEntry } from "./modules/giveaways";
+export { listPolls, prunePolls } from "./modules/polls";
+export {
+  awardXp,
+  levelsPage,
+  levelsProfile,
+  memberLeft,
+  memberRank,
+  pruneLevels,
+  readLevels,
+  syncRewards,
+  topMembers,
+  type Award,
+} from "./levels";
+export { levelOf, levelsChange, type LevelSettings } from "./levels/schema";
 export { listTickets, getTicketsConfig, getTicketStats } from "./modules/store";
 export { moderationLog, getOperation, listOperations, operationOverview, waitForOperation } from "./operations/history";
 export { decideApproval, discardOperation, startApply } from "./operations/execution";

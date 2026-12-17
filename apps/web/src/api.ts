@@ -156,6 +156,8 @@ export function guildApi(id: string) {
         base + "/automation",
       ),
     serverStats: (days: number) => request<ServerStats>(base + "/stats?days=" + days),
+    giveaways: () => request<GiveawayList>(base + "/giveaways"),
+    levels: () => request<LevelData>(base + "/levels"),
     events: () => request<EventList>(base + "/events"),
     eventUsers: (event: string) =>
       request<Awaited<ReturnType<typeof import("../../../packages/core/src/queries").listEventUsers>>>(
@@ -223,6 +225,11 @@ export type SecurityData = {
 
 type Wire<T> = T extends Date ? string : T extends object ? { [K in keyof T]: Wire<T[K]> } : T;
 export type ServerStats = import("../../../packages/core/src/stats").ServerStats;
+export type GiveawayList = {
+  giveaways: Awaited<ReturnType<typeof import("../../../packages/core/src/modules/giveaways").listGiveaways>>;
+  polls: Awaited<ReturnType<typeof import("../../../packages/core/src/modules/polls").listPolls>>;
+};
+export type LevelData = Awaited<ReturnType<typeof import("../../../packages/core/src/levels").levelsPage>>;
 export type EventList = Awaited<ReturnType<typeof import("../../../packages/core/src/queries").listEvents>>;
 export type Directory = Wire<
   Awaited<ReturnType<typeof import("../../../packages/core/src/staff/cases").memberDirectory>>

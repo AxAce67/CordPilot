@@ -1,5 +1,6 @@
 import { currentLang, t } from "../i18n";
 import { automationPlan } from "../automation/config";
+import { levelsPlan } from "../levels";
 import { staffPlan } from "../staff/cases";
 import { securityPlan } from "../security";
 import { publicationPlan } from "../messages/plan";
@@ -46,6 +47,7 @@ export const planners: Record<string, Planner> = {
   ticket_assignment: { build: (ctx, actor, snap, input) => assignmentPlan(ctx, actor, snap.guild.id, input) },
   member_review: { build: reviewPlan },
   automation: { build: automationPlan },
+  levels: { build: levelsPlan },
   staff: { build: staffPlan },
   security: { build: securityPlan },
   publication: { build: publicationPlan },
@@ -60,7 +62,7 @@ export const planners: Record<string, Planner> = {
       const actions = ServerActionsSchema.parse(raw);
       const { icon, banner, splash } = snap.guild.raw;
       return {
-        plan: buildActionPlan(snap, await fetchResources(ctx.rest, snap, actions), actions),
+        plan: buildActionPlan(snap, await fetchResources(ctx, snap, actions), actions),
         input: actions,
         before: { icon, banner, splash },
       };

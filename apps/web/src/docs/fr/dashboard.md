@@ -7,7 +7,7 @@ Réglez les mêmes fonctionnalités depuis une interface web, sans IA. Connectez
 | Groupe | Pages |
 |---|---|
 | Serveur | Vue d'ensemble, Statistiques, Structure, Permissions, Membres, Messages |
-| Communauté | Événements, Accueil et départ, Rôles automatiques, Vérification, Tickets, Automatisation et bot |
+| Communauté | Événements, Tirages au sort et sondages, Niveaux, Accueil et départ, Rôles automatiques, Vérification, Tickets, Automatisation et bot |
 | Protection | Sécurité, Modération, Journaux d'activité |
 | Administration | Approbations, Historique, Sauvegardes, Paramètres du serveur |
 

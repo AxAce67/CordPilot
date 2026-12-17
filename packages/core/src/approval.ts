@@ -47,7 +47,7 @@ export function isDangerous(step: Step, snap: Snapshot): boolean {
     case "review_member":
       return true;
     case "set_module_config":
-      return ["community", "security", "staff", "automation"].includes(step.module);
+      return ["community", "security", "staff", "automation", "levels"].includes(step.module);
     case "create_role":
       return dangerousBits(step.body.permissions);
     case "update_role":

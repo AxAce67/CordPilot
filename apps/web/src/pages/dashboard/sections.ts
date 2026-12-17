@@ -4,6 +4,7 @@ import {
   ChartColumn,
   Database,
   Gavel,
+  Gift,
   Hash,
   History,
   Inbox,
@@ -15,6 +16,7 @@ import {
   Shield,
   ShieldCheck,
   Ticket,
+  Trophy,
   UserPlus,
   Users,
   Workflow,
@@ -25,6 +27,8 @@ export const sections = [
   ["messages", "Messages", MessageSquare, "Send or schedule messages as the bot"],
   ["stats", "Statistics", ChartColumn, "See how members, messages and voice change"],
   ["events", "Events", CalendarDays, "Scheduled events, announcements and reminders"],
+  ["giveaways", "Giveaways & polls", Gift, "Prize draws with a button, and Discord polls"],
+  ["levels", "Levels", Trophy, "Levels from messages and voice, with roles as rewards"],
   ["server", "Structure", Hash, "Edit channels, categories and roles"],
   ["permissions", "Permissions", Shield, "Compare and inspect permissions"],
   ["roles", "Auto roles", UserPlus, "Roles given on join and self-assignable roles"],
@@ -48,7 +52,7 @@ export function isEditor(section: string) {
 
 export const navGroups = [
   ["Server", ["", "stats", "server", "permissions", "members", "messages"]],
-  ["Community", ["events", "welcome", "roles", "verification", "tickets", "automation"]],
+  ["Community", ["events", "giveaways", "levels", "welcome", "roles", "verification", "tickets", "automation"]],
   ["Safety", ["security", "moderation", "logs"]],
   ["Administration", ["approvals", "history", "backups", "settings"]],
 ] as const;

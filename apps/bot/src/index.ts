@@ -19,7 +19,9 @@ import { ActivityType, Partials, Client, Events, type Guild } from "discord.js";
 import { eq } from "drizzle-orm";
 import { handleApproval } from "./approvals";
 import { registerCommands } from "./commands";
+import { giveawayInteraction, giveaways } from "./giveaways";
 import { heartbeat } from "./heartbeat";
+import { levelCommand, levels } from "./levels";
 import { measure } from "./stats";
 import { detectCapabilities } from "./intents";
 import { handleTicketInteraction } from "./tickets/interactions";
@@ -47,6 +49,8 @@ const client = new Client({
 protect(client, core, (m, raid) => communityEvent(core, m, "welcome", raid));
 observe(client, core);
 automate(core, client);
+giveaways(core, client);
+levels(core, client);
 const flushCounts = measure(core, client);
 const ticketRuntime = new TicketRuntime(client, db, caps);
 
@@ -54,7 +58,8 @@ client.on(Events.InteractionCreate, (interaction) => {
   const lang = matchLang(interaction.locale) ?? "en";
   void withLang(lang, async () => {
     if (interaction.isChatInputCommand() && interaction.commandName !== "ticket" && interaction.inCachedGuild())
-      return customCommand(core, interaction);
+      return (await levelCommand(core, interaction)) || customCommand(core, interaction);
+    if (await giveawayInteraction(core, interaction)) return;
     if (await roomInteraction(core, interaction)) return;
     if (await roleInteraction(core, interaction)) return;
     if (interaction.isButton() && (await handleApproval(core, interaction))) return;

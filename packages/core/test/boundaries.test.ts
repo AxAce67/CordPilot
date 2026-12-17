@@ -34,7 +34,7 @@ const snap = {
 it("checks the member overwrite even when the bot is administrator", async () => {
   const get = vi.fn(async () => ({ threads: [] }));
   const actions = ServerActionsSchema.parse([{ action: "send_message", channel: "general", content: "test" }]);
-  const resources = await fetchResources({ get } as unknown as Ctx["rest"], snap, actions);
+  const resources = await fetchResources({ rest: { get } } as unknown as Ctx, snap, actions);
   expect(buildActionPlan(snap, resources, actions).issues.some((i) => i.level === "error")).toBe(true);
 });
 it("does not prefetch history or reveal private threads without permission", async () => {
@@ -45,7 +45,7 @@ it("does not prefetch history or reveal private threads without permission", asy
   const actions = ServerActionsSchema.parse([
     { action: "pin_message", channel: "general", messageId: "111111111111111111" },
   ]);
-  await fetchResources(rest, snap, actions);
+  await fetchResources({ rest } as Ctx, snap, actions);
   expect(get.mock.calls).toHaveLength(2);
   expect(findChannelId({ ...snap, actor: undefined }, [], "3")).toBe("3");
 });

@@ -7,7 +7,7 @@ Configure the same features from a web interface, without AI. Sign in to the [da
 | Group | Pages |
 |---|---|
 | Server | Overview, Stats, Structure, Permissions, Members, Messages |
-| Community | Events, Welcome & leave, Auto roles, Verification, Tickets, Automation & bot |
+| Community | Events, Giveaways & polls, Levels, Welcome & leave, Auto roles, Verification, Tickets, Automation & bot |
 | Safety | Security, Moderation, Activity logs |
 | Administration | Approvals, History, Backups, Server settings |
 

@@ -275,6 +275,12 @@ function revertServerActions(
       case "create_event":
         actions.push({ action: "delete_event", id: r.id });
         break;
+      case "create_giveaway":
+        actions.push({ action: "delete_giveaway", id: r.id });
+        break;
+      case "create_poll":
+        actions.push({ action: "delete_messages", channel: s.channelId, messageIds: [r.id] });
+        break;
       case "create_template":
         actions.push({ action: "delete_template", code: r.id });
         break;
@@ -339,6 +345,10 @@ export function buildRevert(kind: string, plan: Plan, result: ApplyResult, befor
       };
     return { kind, input: {}, notes: [t("Scheduled posts can be stopped in the list of posts.")] };
   }
+  if (kind === "levels")
+    return plan.steps[0]?.op === "delete_levels"
+      ? { kind, input: {}, notes: [t("Deleted levels can't be restored.")] }
+      : { kind, input: before, notes: [] };
   if (kind === "ticket_assignment") return { kind, input: before, notes: [] };
   if (kind === "member_review")
     return {

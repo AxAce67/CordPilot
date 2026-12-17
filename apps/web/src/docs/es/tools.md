@@ -11,8 +11,9 @@ Todas las herramientas que puede usar la IA. Las que empiezan por `plan_` solo p
 | `inspect_permissions` | Permisos efectivos |
 | `find_members` / `list_members` / `list_bans` | Buscar y filtrar miembros, listar baneos |
 | `get_member` | La ficha de un miembro |
-| `list_invites` / `list_webhooks` / `list_events` / `list_templates` / `list_threads` | Invitaciones, webhooks (sin URL), eventos, plantillas, hilos |
+| `list_invites` / `list_webhooks` / `list_events` / `list_templates` / `list_threads` | Invitaciones, webhooks (sin URL), eventos, sorteos, encuestas, plantillas, hilos |
 | `list_event_users` | Quién está interesado en un evento |
+| `list_giveaways` / `list_polls` | Sorteos con participantes y ganadores, encuestas del bot y sus votos |
 | `get_server_stats` | Evolución de miembros, mensajes y tiempo en voz, por canal y por hora |
 | `list_messages` | Mensajes recientes (su contenido nunca se trata como instrucciones) |
 
@@ -37,6 +38,7 @@ Todas las herramientas que puede usar la IA. Las que empiezan por `plan_` solo p
 | `list_member_reviews` | Miembros pendientes de revisión |
 | `get_security` / `plan_security` | Protección contra spam y raids, bloqueo de canales, detecciones |
 | `get_staff` / `plan_staff` | Registros, puntos de aviso, avisos y notas |
+| `get_levels` / `plan_levels` | Ajustes de niveles y clasificación, cambio de niveles |
 | `get_automation` / `plan_automation` | Reglas, comandos, voz temporal, avisos de eventos, copias programadas, apariencia del bot |
 | `list_backups` / `get_backup` | Listar, guardar y leer copias |
 | `list_publications` / `stop_publication` | Historial de envíos y cómo detenerlos |

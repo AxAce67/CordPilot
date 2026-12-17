@@ -44,6 +44,14 @@ export const actionLines: Formatters<
   | "send_message"
   | "edit_message"
   | "delete_messages"
+  | "create_giveaway"
+  | "end_giveaway"
+  | "reroll_giveaway"
+  | "delete_giveaway"
+  | "create_poll"
+  | "end_poll"
+  | "set_level"
+  | "delete_levels"
   | "pin_message"
   | "unpin_message"
 > = {
@@ -105,6 +113,38 @@ export const actionLines: Formatters<
     `- ${t("Delete messages in #{channel}: {count}", { count: s.messageIds.length, channel: s.channel })}`,
     ...s.summaries.map((x) => `      ${x}`),
   ],
+  create_giveaway: (_, s) => [
+    `+ ${t("Start giveaway #{channel}: {prize}", { channel: s.channel, prize: s.prize })}`,
+    ...(s.description ? [`      ${s.description.slice(0, 450)}`] : []),
+    `      ${t("Ends: {time}", { time: s.ends })}`,
+    `      ${t("Number of winners: {count}", { count: s.winners })}`,
+    ...(s.role ? [`      ${t("Only for members with {role}", { role: "@" + s.role.name })}`] : []),
+    ...(s.memberDays
+      ? [`      ${t("Only for members who joined at least {days} days ago", { days: s.memberDays })}`]
+      : []),
+  ],
+  end_giveaway: (_, s) => [`~ ${t("Draw the giveaway now: {prize}", { prize: s.prize })}`],
+  reroll_giveaway: (_, s) => [
+    `~ ${t("Draw another winner instead of {name}: {prize}", { name: s.name, prize: s.prize })}`,
+  ],
+  delete_giveaway: (_, s) => [`- ${t("Delete giveaway: {prize}", { prize: s.prize })}`],
+  create_poll: (_, s) => {
+    const poll = s.body as {
+      question: { text: string };
+      answers: { poll_media: { text: string } }[];
+      duration: number;
+      allow_multiselect: boolean;
+    };
+    return [
+      `+ ${t("Create poll #{channel}: {question}", { channel: s.channel, question: poll.question.text })}`,
+      ...poll.answers.map((a) => `      ${a.poll_media.text}`),
+      `      ${t("Open for {hours} h", { hours: poll.duration })}`,
+      ...(poll.allow_multiselect ? [`      ${t("Several answers allowed")}`] : []),
+    ];
+  },
+  end_poll: (_, s) => [`~ ${t("End poll: {question}", { question: s.question })}`],
+  set_level: (_, s) => [`~ ${t("Change level of {name}: {from} → {to}", { name: s.name, from: s.from, to: s.level })}`],
+  delete_levels: () => [`- ${t("Delete the levels and XP of all members")}`],
   pin_message: (_, s) => [`+ ${t("Pin {summary}", { summary: s.summary })}`],
   unpin_message: (_, s) => [`- ${t("Unpin {summary}", { summary: s.summary })}`],
 };

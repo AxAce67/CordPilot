@@ -319,6 +319,61 @@ export const guildCommands = pgTable(
   (t) => [primaryKey({ columns: [t.guild, t.name] })],
 );
 
+export const giveaways = pgTable(
+  "giveaways",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guild: serverId(),
+    channel: text("channel").notNull(),
+    message: text("message"),
+    prize: text("prize").notNull(),
+    description: text("description"),
+    winners: integer("winners").notNull(),
+    role: text("role"),
+    memberDays: integer("member_days").notNull().default(0),
+    lang: text("lang").notNull(),
+    color: text("color").notNull(),
+    /** drawn = the winners are fixed but not announced yet */
+    status: text("status").$type<"open" | "drawn" | "ended">().notNull().default("open"),
+    picked: jsonb("picked").$type<{ id: string; name: string }[]>().notNull().default([]),
+    created: timestamp("created", { withTimezone: true }).notNull().defaultNow(),
+    ends: timestamp("ends", { withTimezone: true }).notNull(),
+    ended: timestamp("ended", { withTimezone: true }),
+  },
+  (t) => [index("giveaway_due").on(t.status, t.ends), index("giveaway_list").on(t.guild, t.created)],
+);
+export const giveawayEntries = pgTable(
+  "giveaway_entries",
+  {
+    giveaway: uuid("giveaway")
+      .notNull()
+      .references(() => giveaways.id, { onDelete: "cascade" }),
+    user: text("user_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.giveaway, t.user] })],
+);
+export const polls = pgTable(
+  "polls",
+  {
+    message: text("message").primaryKey(),
+    guild: serverId(),
+    channel: text("channel").notNull(),
+    created: timestamp("created", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("poll_list").on(t.guild, t.created)],
+);
+export const memberLevels = pgTable(
+  "member_levels",
+  {
+    guild: serverId(),
+    user: text("user_id").notNull(),
+    name: text("name").notNull(),
+    xp: integer("xp").notNull(),
+    left: timestamp("left", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.guild, t.user] }), index("level_rank").on(t.guild, t.xp)],
+);
+
 export const heartbeats = pgTable("heartbeats", {
   service: text("service").primaryKey(),
   at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),

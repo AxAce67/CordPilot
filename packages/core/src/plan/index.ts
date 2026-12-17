@@ -15,6 +15,7 @@ import type { Plan, Step } from "./types";
 export * from "./types";
 export {
   EventActionSchema,
+  FunActionSchema,
   buildActionPlan,
   ServerActionsSchema,
   type MessageInfo,

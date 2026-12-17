@@ -112,6 +112,23 @@ export type Step =
       summaries: string[];
       bulk: boolean;
     }
+  | {
+      op: "create_giveaway";
+      channelId: string;
+      channel: string;
+      prize: string;
+      description?: string;
+      winners: number;
+      ends: string;
+      role?: { id: string; name: string };
+      memberDays: number;
+    }
+  | { op: "end_giveaway" | "delete_giveaway"; id: string; prize: string }
+  | { op: "reroll_giveaway"; id: string; prize: string; user: string; name: string }
+  | { op: "create_poll"; channelId: string; channel: string; body: ApiBody }
+  | { op: "end_poll"; channelId: string; messageId: string; question: string }
+  | { op: "set_level"; user: string; name: string; from: number; level: number }
+  | { op: "delete_levels" }
   | { op: "pin_message" | "unpin_message"; channelId: string; messageId: string; summary: string }
   | { op: "create_emoji"; name: string; image: string; roles: RoleRef[] }
   | { op: "update_emoji"; emojiId: string; name: string; body: ApiBody; roles?: RoleRef[] }

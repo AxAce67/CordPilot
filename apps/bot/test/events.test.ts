@@ -1,5 +1,8 @@
+import type { LevelSettings } from "@cordpilot/core";
+import type { GuildBasedChannel, GuildMember } from "discord.js";
 import { expect, it } from "vitest";
 import { dueNotices } from "../src/automation/events";
+import { earns } from "../src/levels";
 import { Counter } from "../src/stats";
 
 const MINUTE = 60_000;
@@ -29,4 +32,17 @@ it("adds up counts per channel and starts over once taken", () => {
   counter.add({ ...row, messages: 0, voiceMinutes: 2 });
   expect(counter.take()).toEqual([{ ...row, voiceMinutes: 2 }]);
   expect(counter.take()).toEqual([]);
+});
+
+it("gives no XP to bots, excluded roles or anything inside an excluded category", () => {
+  const config = { excludeChannels: ["category"], excludeRoles: ["muted"] } as unknown as LevelSettings;
+  const member = (bot: boolean, ...roles: string[]) =>
+    ({ user: { bot }, roles: { cache: new Map(roles.map((r) => [r, r])) } }) as unknown as GuildMember;
+  const channel = (parentId: string) => ({ id: "c", parentId }) as GuildBasedChannel;
+  const thread = { id: "t", parentId: "c", parent: { parentId: "category" } } as GuildBasedChannel;
+  expect(earns(config, member(false), channel("other"))).toBe(true);
+  expect(earns(config, member(true), channel("other"))).toBe(false);
+  expect(earns(config, member(false, "muted"), channel("other"))).toBe(false);
+  expect(earns(config, member(false), channel("category"))).toBe(false);
+  expect(earns(config, member(false), thread)).toBe(false);
 });

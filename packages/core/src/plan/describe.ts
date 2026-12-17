@@ -9,6 +9,7 @@ export const MODULE_LABELS: Record<string, Key> = {
   staff: "Logs and moderation",
   automation: "Automation and bot",
   tickets: "Tickets",
+  levels: "Levels",
 };
 
 const SKIP = new Set(["enabled", "messageId", "key"]);
@@ -104,6 +105,13 @@ const LABELS: Record<string, Key> = {
   hours: "Hours",
   keyword: "Keyword",
   weekday: "Weekday",
+  on: "Levels",
+  messageXp: "XP per message",
+  voiceXp: "XP per minute in voice",
+  notice: "Level-up message",
+  rewards: "Role rewards",
+  level: "Level",
+  keepRoles: "Keep lower reward roles",
 };
 
 const SCOPED: Record<string, Key> = {
@@ -111,6 +119,8 @@ const SCOPED: Record<string, Key> = {
   "security.dm": "DM to the person",
   "community.verification.minutes": "Time limit for verification (minutes)",
   "community.verification.label": "Button label",
+  "levels.excludeChannels": "Channels without XP",
+  "levels.excludeRoles": "Roles without XP",
   "staff.expiry": "Days a warning counts",
   "staff.thresholds.minutes": "Timeout (minutes)",
   "staff.thresholds.action": "Action",
@@ -145,6 +155,7 @@ const VALUES: Record<string, Key> = {
   ticket: "Tickets",
   post: "Post",
   reply: "Reply",
+  here: "Where they are",
 };
 
 export const labelOf = (labels: Record<string, Key>, key: string) => (labels[key] ? t(labels[key]) : key);
@@ -183,6 +194,7 @@ function itemLabel(item: unknown, index: number, names: Names) {
   if (typeof item.name === "string")
     return (item.description !== undefined && "argument" in item ? "/" : "") + item.name;
   if (typeof item.category === "string") return labelOf(VALUES, item.category);
+  if (typeof item.level === "number") return t("Level {level}", { level: item.level });
   if (typeof item.points === "number") return t("{points} points", { points: item.points });
   if (typeof item.channelId === "string") return value(item.channelId, "channelId", names);
   return String(index + 1);

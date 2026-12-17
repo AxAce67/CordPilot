@@ -392,6 +392,8 @@ const content: HomeContent = {
           "Verificación de nuevos miembros",
           "Tickets de soporte",
           "Eventos con anuncios y recordatorios",
+          "Sorteos y encuestas",
+          "Niveles por mensajes y voz, con roles de recompensa",
         ],
       },
       {

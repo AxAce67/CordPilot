@@ -2,6 +2,12 @@ import { invalid } from "./http";
 import {
   approvalModes,
   EventActionSchema,
+  FunActionSchema,
+  levelsChange,
+  levelsPage,
+  listGiveaways,
+  listPolls,
+  planLevels,
   listEvents,
   listEventUsers,
   serverStats,
@@ -78,6 +84,8 @@ const change = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("automation"), value: automationChange }),
   z.object({ kind: z.literal("event"), value: EventActionSchema }),
+  z.object({ kind: z.literal("fun"), value: FunActionSchema }),
+  z.object({ kind: z.literal("levels"), value: levelsChange }),
   z.object({ kind: z.literal("staff"), value: staffChange }),
   z.object({
     kind: z.literal("member"),
@@ -196,6 +204,14 @@ function managementRoutes(routes: Hono<Env>, core: Ctx) {
     if (!days.success) return invalid(c);
     return c.json(await serverStats(core, c.get("actor"), c.req.param("id"), Number(days.data) as 7 | 30 | 90));
   });
+  routes.get("/:id/giveaways", async (c) => {
+    const [giveaways, polls] = await Promise.all([
+      listGiveaways(core, c.get("actor"), c.req.param("id")),
+      listPolls(core, c.get("actor"), c.req.param("id")),
+    ]);
+    return c.json({ giveaways, polls });
+  });
+  routes.get("/:id/levels", async (c) => c.json(await levelsPage(core, c.get("actor"), c.req.param("id"))));
   routes.get("/:id/events", async (c) => c.json(await listEvents(core, c.get("actor"), c.req.param("id"))));
   routes.get("/:id/events/:event/users", async (c) => {
     const event = snowflake.safeParse(c.req.param("event"));
@@ -293,7 +309,10 @@ function plans(routes: Hono<Env>, core: Ctx) {
         case "automation":
           return planAutomation(core, actor, guild, request.value);
         case "event":
+        case "fun":
           return planServerActions(core, actor, guild, [request.value]);
+        case "levels":
+          return planLevels(core, actor, guild, request.value);
         case "staff":
           return planStaff(core, actor, guild, request.value);
         case "member":

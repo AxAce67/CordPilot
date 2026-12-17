@@ -28,6 +28,7 @@ const resources: ServerResources = {
   templates: [],
   threads: [],
   messages: new Map(),
+  giveaways: [],
 };
 const plan = (actions: unknown) => buildActionPlan(snap, resources, ServerActionsSchema.parse(actions));
 const messages = (p: ReturnType<typeof plan>) => p.issues.map((i) => i.message).join("\n");
@@ -81,6 +82,30 @@ describe("buildActionPlan", () => {
     expect(rule("monthly")).toMatchObject({
       body: { recurrence_rule: { frequency: 1, interval: 1, by_n_weekday: [{ n: 2, day: 4 }] } },
     });
+  });
+
+  it("checks giveaways and polls before they are posted", () => {
+    const giveaway = { action: "create_giveaway", channel: "general", prize: "Nitro" };
+    expect(plan([{ ...giveaway, ends: future }]).steps[0]).toMatchObject({ winners: 1, memberDays: 0 });
+    expect(messages(plan([{ ...giveaway, ends: "2020-01-01T00:00:00Z" }]))).toContain("過去");
+    expect(messages(plan([{ ...giveaway, ends: future, role: "nope" }]))).toContain("nope");
+    expect(messages(plan([{ ...giveaway, channel: "Lounge", ends: future }]))).toContain("Lounge");
+    const poll = { action: "create_poll", channel: "general", question: "?", answers: [{ text: "a" }, { text: "b" }] };
+    expect(plan([poll]).steps[0]).toMatchObject({ body: { duration: 24, allow_multiselect: false } });
+
+    const giveawayId = "3afdf1e9-0d3c-4ca0-af80-7fd6363c21c9";
+    const ended = {
+      id: giveawayId,
+      channel: id(400),
+      prize: "Nitro",
+      status: "ended",
+      picked: [{ id: id(7), name: "a" }],
+    };
+    const after = (action: unknown) =>
+      buildActionPlan(snap, { ...resources, giveaways: [ended] }, ServerActionsSchema.parse([action]));
+    expect(messages(after({ action: "end_giveaway", id: giveawayId }))).toContain("終了");
+    expect(after({ action: "reroll_giveaway", id: giveawayId, user: id(7) }).issues).toEqual([]);
+    expect(messages(after({ action: "reroll_giveaway", id: giveawayId, user: id(8) }))).toContain("当選者");
   });
 
   describe("threads and messages", () => {

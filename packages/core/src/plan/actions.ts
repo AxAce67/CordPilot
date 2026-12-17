@@ -42,6 +42,51 @@ const eventActions = [
 ] as const;
 export const EventActionSchema = z.discriminatedUnion("action", eventActions);
 
+const Uuid = z.uuid();
+const Emoji = z.string().max(64).describe("A standard emoji or a custom emoji ID");
+const funActions = [
+  z.object({
+    action: z.literal("create_giveaway"),
+    channel: ChannelRef,
+    prize: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(1000).optional(),
+    winners: z.number().int().min(1).max(20).default(1),
+    ends: Time,
+    role: z.string().optional().describe("Role name or ID; only members with it can enter"),
+    memberDays: z.number().int().min(0).max(365).default(0).describe("Minimum days since joining the server"),
+  }),
+  z.object({ action: z.literal("end_giveaway"), id: Uuid.describe("Draws the winners now") }),
+  z.object({
+    action: z.literal("reroll_giveaway"),
+    id: Uuid,
+    user: z
+      .string()
+      .regex(/^\d{17,20}$/)
+      .describe("The winner to replace"),
+  }),
+  z.object({ action: z.literal("delete_giveaway"), id: Uuid.describe("Removes it without winners") }),
+  z.object({
+    action: z.literal("create_poll"),
+    channel: ChannelRef,
+    question: z.string().trim().min(1).max(300),
+    answers: z
+      .array(z.object({ text: z.string().trim().min(1).max(55), emoji: Emoji.optional() }))
+      .min(2)
+      .max(10),
+    hours: z.number().int().min(1).max(768).default(24),
+    multiple: z.boolean().default(false).describe("Let members choose several answers"),
+  }),
+  z.object({
+    action: z.literal("end_poll"),
+    channel: ChannelRef,
+    messageId: z
+      .string()
+      .regex(/^\d{17,20}$/)
+      .describe("Only the bot's own polls"),
+  }),
+] as const;
+export const FunActionSchema = z.discriminatedUnion("action", funActions);
+
 const ServerActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("set_image"),
@@ -59,6 +104,7 @@ const ServerActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create_webhook"), channel: ChannelRef, name: z.string().min(1).max(80) }),
   z.object({ action: z.literal("delete_webhook"), id: z.string().regex(/^\d{17,20}$/) }),
   ...eventActions,
+  ...funActions,
   z.object({
     action: z.literal("create_template"),
     name: z.string().min(1).max(100),
@@ -147,6 +193,7 @@ export interface ServerResources {
   templates: { code: string; name: string }[];
   threads: { id: string; name: string; parentId: string | null }[];
   messages: Map<string, MessageInfo>;
+  giveaways: { id: string; channel: string; prize: string; status: string; picked: { id: string; name: string }[] }[];
 }
 
 export interface MessageInfo {
@@ -157,6 +204,7 @@ export interface MessageInfo {
   timestamp: string;
   content: string;
   pinned: boolean;
+  poll?: { question: string; ended: boolean };
 }
 
 const FOURTEEN_DAYS_MS = 14 * 86_400_000;
@@ -280,6 +328,9 @@ function actionContext(ctx: PlanContext, steps: Step[], resources: ServerResourc
     message,
     messageBody,
     summary,
+    within: (channelId: string) => {
+      destination = channelId;
+    },
   };
 }
 type ActionContext = ReturnType<typeof actionContext>;
@@ -420,6 +471,98 @@ function planEvent(context: ActionContext, a: ServerAction) {
       const e = resources.events.find((x) => x.id === a.id);
       if (!e) ctx.error(t("The event {id} was not found", { id: a.id }));
       else steps.push({ op: "delete_event", eventId: e.id, name: e.name });
+      break;
+    }
+    default:
+      return planFun(context, a);
+  }
+}
+const MAX_GIVEAWAY_DAYS = 90;
+function planFun(context: ActionContext, a: ServerAction) {
+  const { ctx, steps, resources, snap, need, channel, message, within } = context;
+  const textual = [ChannelType.GuildText, ChannelType.GuildAnnouncement];
+  const post = () => need(PermissionFlagsBits.SendMessages, "Send Messages");
+  switch (a.action) {
+    case "create_giveaway": {
+      post();
+      need(PermissionFlagsBits.EmbedLinks, "Embed Links (EmbedLinks)");
+      const c = channel(a.channel, textual, t("Channel"));
+      const left = Date.parse(a.ends) - Date.now();
+      if (left <= 0) ctx.error(t('The giveaway "{prize}" ends in the past', { prize: a.prize }));
+      if (left > MAX_GIVEAWAY_DAYS * 86_400_000)
+        ctx.error(t("A giveaway can last up to {days} days", { days: MAX_GIVEAWAY_DAYS }));
+      const role = a.role
+        ? ctx.unique(
+            snap.roles.filter((r) => r.id !== snap.guild.id && (r.id === a.role || r.name === a.role)),
+            t('The role "{role}"', { role: a.role }),
+          )
+        : undefined;
+      if (a.role && role === undefined) ctx.error(t('The role "{role}" was not found', { role: a.role }));
+      if (c)
+        steps.push({
+          op: "create_giveaway",
+          channelId: c.id,
+          channel: c.name,
+          prize: a.prize,
+          ...(a.description ? { description: a.description } : {}),
+          winners: a.winners,
+          ends: a.ends,
+          ...(role ? { role: { id: role.id, name: role.name } } : {}),
+          memberDays: a.memberDays,
+        });
+      break;
+    }
+    case "end_giveaway":
+    case "reroll_giveaway":
+    case "delete_giveaway": {
+      const g = resources.giveaways.find((x) => x.id === a.id);
+      if (!g) {
+        ctx.error(t("The giveaway {id} was not found", { id: a.id }));
+        break;
+      }
+      if (snap.channels.some((c) => c.id === g.channel)) {
+        post();
+        within(g.channel);
+      } else need(PermissionFlagsBits.ManageGuild, "Manage Server (ManageGuild)");
+      if (a.action === "end_giveaway" && g.status !== "open") ctx.error(t("This giveaway already ended"));
+      if (a.action !== "reroll_giveaway") steps.push({ op: a.action, id: g.id, prize: g.prize });
+      else {
+        const winner = g.picked.find((w) => w.id === a.user);
+        if (!winner) ctx.error(t("This member did not win the giveaway"));
+        else steps.push({ op: a.action, id: g.id, prize: g.prize, user: winner.id, name: winner.name });
+      }
+      break;
+    }
+    case "create_poll": {
+      post();
+      need(PermissionFlagsBits.SendPolls, "Create Polls (SendPolls)");
+      const c = channel(a.channel, textual, t("Channel"));
+      const media = ({ text, emoji }: (typeof a.answers)[number]) => ({
+        text,
+        ...(emoji ? { emoji: /^\d+$/.test(emoji) ? { id: emoji } : { name: emoji } } : {}),
+      });
+      if (c)
+        steps.push({
+          op: "create_poll",
+          channelId: c.id,
+          channel: c.name,
+          body: {
+            question: { text: a.question },
+            answers: a.answers.map((x) => ({ poll_media: media(x) })),
+            duration: a.hours,
+            allow_multiselect: a.multiple,
+          },
+        });
+      break;
+    }
+    case "end_poll": {
+      post();
+      const c = channel(a.channel, textual, t("Channel"));
+      const m = c && message(c.id, a.messageId);
+      if (!c || !m) break;
+      if (!m.poll || m.authorId !== snap.bot.userId) ctx.error(t("Only polls posted by the bot can be ended"));
+      else if (m.poll.ended) ctx.error(t("This poll already ended"));
+      else steps.push({ op: "end_poll", channelId: c.id, messageId: m.id, question: m.poll.question });
       break;
     }
     default:

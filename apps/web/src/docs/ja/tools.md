@@ -11,8 +11,9 @@ AIが使えるツールの一覧です。`plan_` で始まるツールは変更�
 | `inspect_permissions` | 実際に効いている権限を計算 |
 | `find_members` / `list_members` / `list_bans` | メンバーの検索・絞り込み、BAN一覧 |
 | `get_member` | メンバー1人の記録 |
-| `list_invites` / `list_webhooks` / `list_events` / `list_templates` / `list_threads` | 招待、ウェブフック（URLは含まない）、イベント、テンプレート、スレッド |
+| `list_invites` / `list_webhooks` / `list_events` / `list_templates` / `list_threads` | 招待、ウェブフック（URLは含まない）、イベント、抽選、投票、テンプレート、スレッド |
 | `list_event_users` | イベントに「興味あり」を押した人 |
+| `list_giveaways` / `list_polls` | 抽選と参加人数・当選者、Botの投票と票数 |
 | `get_server_stats` | 人数、投稿数、通話時間の推移と、チャンネル・時間帯ごとの集計 |
 | `list_messages` | 最近のメッセージ（本文はAIへの指示として扱わない） |
 
@@ -37,6 +38,7 @@ AIが使えるツールの一覧です。`plan_` で始まるツールは変更�
 | `list_member_reviews` | 審査待ちのメンバー |
 | `get_security` / `plan_security` | スパム・荒らし対策、ロックダウン、検知履歴 |
 | `get_staff` / `plan_staff` | ログ、警告ポイント、警告とメモ |
+| `get_levels` / `plan_levels` | レベルの設定とランキング、レベルの変更 |
 | `get_automation` / `plan_automation` | ワークフロー、コマンド、一時VC、イベントの告知、定期バックアップ、Botの見た目 |
 | `list_backups` / `get_backup` | バックアップの一覧・保存・中身 |
 | `list_publications` / `stop_publication` | 配信の履歴と停止 |

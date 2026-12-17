@@ -22,6 +22,7 @@ export const actionSteps: Handlers<
   | "send_message"
   | "edit_message"
   | "delete_messages"
+  | "end_poll"
   | "pin_message"
   | "unpin_message"
 > = {
@@ -99,6 +100,9 @@ export const actionSteps: Handlers<
   },
   end_stage: async ({ rest, reason }, step) => {
     await rest.delete(Routes.stageInstance(step.channelId), { reason });
+  },
+  end_poll: async ({ rest }, step) => {
+    await rest.post(Routes.expirePoll(step.channelId, step.messageId));
   },
   create_thread: async ({ rest, reason }, step) => {
     const thread = (await rest.post(Routes.threads(step.channelId), { reason, body: step.body })) as APIChannel;

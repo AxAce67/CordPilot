@@ -141,6 +141,7 @@ function features(m: Record<string, Record<string, any> | undefined>) {
     moderation: !!m.staff?.automatic,
     automation: !!(automation.workflowsOn || automation.commandsOn || automation.voiceOn),
     events: !!automation.events,
+    levels: !!m.levels?.on,
     backups: !!automation.schedule && automation.schedule !== "off",
   };
 }

@@ -1,6 +1,8 @@
 import { t } from "../i18n";
 import { canUseChannel } from "../effective";
+import { giveaways } from "@cordpilot/db";
 import { DiscordAPIError, type REST } from "@discordjs/rest";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   ChannelType,
   PermissionFlagsBits as P,
@@ -15,7 +17,8 @@ import {
   type APIUser,
   type APIWebhook,
 } from "discord-api-types/v10";
-import { AccessDenied } from "../access";
+import { AccessDenied, type Ctx } from "../access";
+import { pollResults } from "../modules/polls";
 import { normalizeChannelName } from "../plan/channels";
 import type { MessageInfo, ServerAction, ServerResources, TargetMember } from "../plan";
 import type { AccessSnapshot, Snapshot } from "../snapshot";
@@ -50,10 +53,23 @@ function toMessageInfo(m: APIMessage): MessageInfo {
     timestamp: m.timestamp,
     content: m.content,
     pinned: m.pinned,
+    ...(m.poll ? { poll: pollResults(m.poll) } : {}),
   };
 }
 
-export async function fetchResources(rest: REST, snap: Snapshot, actions: ServerAction[]): Promise<ServerResources> {
+async function fetchGiveaways(ctx: Ctx, guild: string, actions: ServerAction[]) {
+  const ids = actions.flatMap((a) =>
+    a.action === "end_giveaway" || a.action === "reroll_giveaway" || a.action === "delete_giveaway" ? [a.id] : [],
+  );
+  if (!ids.length) return [];
+  return ctx.db
+    .select()
+    .from(giveaways)
+    .where(and(eq(giveaways.guild, guild), inArray(giveaways.id, ids)));
+}
+
+export async function fetchResources(ctx: Ctx, snap: Snapshot, actions: ServerAction[]): Promise<ServerResources> {
+  const { rest } = ctx;
   const guildId = snap.guild.id;
   const [invites, webhooks, events, templates, active] = (await Promise.all([
     actions.some((a) => a.action.includes("invite")) ? rest.get(Routes.guildInvites(guildId)) : [],
@@ -93,6 +109,7 @@ export async function fetchResources(rest: REST, snap: Snapshot, actions: Server
     templates: templates.map((t) => ({ code: t.code, name: t.name })),
     threads,
     messages,
+    giveaways: await fetchGiveaways(ctx, guildId, actions),
   };
 }
 

@@ -72,6 +72,8 @@ export function guildReads(id: string) {
     stats: cached(client.stats),
     serverStats: cached(client.serverStats),
     events: cached(client.events, 10_000),
+    giveaways: cached(client.giveaways, 10_000),
+    levels: cached(client.levels, 10_000),
     tickets: cached((key: string) => {
       const [status, page] = key.split("/");
       return client.ticketList(status!, Number(page));

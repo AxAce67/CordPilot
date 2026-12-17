@@ -236,6 +236,8 @@ const en: HomeContent = {
           "Verification for new members",
           "Support tickets",
           "Events with announcements and reminders",
+          "Giveaways and polls",
+          "Levels from messages and voice, with role rewards",
         ],
       },
       {

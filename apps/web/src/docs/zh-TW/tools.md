@@ -11,8 +11,9 @@ AI 可以使用的全部工具。以 `plan_` 開頭的工具只草擬方案，�
 | `inspect_permissions` | 有效權限 |
 | `find_members` / `list_members` / `list_bans` | 搜尋和篩選成員，列出停權 |
 | `get_member` | 單個成員的紀錄 |
-| `list_invites` / `list_webhooks` / `list_events` / `list_templates` / `list_threads` | 邀請、Webhook（不含 URL）、活動、範本、討論串 |
+| `list_invites` / `list_webhooks` / `list_events` / `list_templates` / `list_threads` | 邀請、Webhook（不含 URL）、活動、抽獎、投票、範本、討論串 |
 | `list_event_users` | 對活動感興趣的人 |
+| `list_giveaways` / `list_polls` | 抽獎及其參加人數和中獎者、機器人的投票及票數 |
 | `get_server_stats` | 成員、訊息和語音時長的變化，依頻道和依時段統計 |
 | `list_messages` | 近期訊息（內容絕不會被當作指示） |
 
@@ -37,6 +38,7 @@ AI 可以使用的全部工具。以 `plan_` 開頭的工具只草擬方案，�
 | `list_member_reviews` | 等待審核的成員 |
 | `get_security` / `plan_security` | 垃圾訊息和突襲防護、頻道封鎖、偵測紀錄 |
 | `get_staff` / `plan_staff` | 記錄、警告點數、警告和備註 |
+| `get_levels` / `plan_levels` | 等級設定和排行榜、變更等級 |
 | `get_automation` / `plan_automation` | 自動化規則、指令、臨時語音、活動通知、定期備份、機器人外觀 |
 | `list_backups` / `get_backup` | 列出、儲存和讀取備份 |
 | `list_publications` / `stop_publication` | 傳送歷史和停止 |

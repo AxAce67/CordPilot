@@ -74,6 +74,9 @@ export async function revertOperation(ctx: Ctx, actor: Actor, ref: OperationRef)
   return { ...planned, notes: revert.notes };
 }
 
+export const planLevels = async (ctx: Ctx, actor: Actor, guildId: string, input: unknown) =>
+  createOperation(ctx, actor, await loadSnapshot(ctx, actor, guildId), "levels", input);
+
 export const planAssignment = async (ctx: Ctx, actor: Actor, guildId: string, input: unknown) =>
   createOperation(ctx, actor, await loadSnapshot(ctx, actor, guildId), "ticket_assignment", input);
 

@@ -14,6 +14,7 @@ import {
 import type { AccessSnapshot } from "./snapshot";
 import { AccessDenied, loadAccess, loadSnapshot, type Actor, type Ctx } from "./access";
 import { fetchAllMembers, selectMembers } from "./members-bulk";
+import { pollResults } from "./modules/polls";
 import { findChannelId, visibleThreads } from "./operations/resources";
 import type { MemberSelector } from "./plan";
 import {
@@ -162,6 +163,7 @@ export async function listMessages(ctx: Ctx, actor: Actor, guildId: string, chan
     at: m.timestamp,
     pinned: m.pinned,
     content: m.content || null,
+    ...(m.poll ? { poll: pollResults(m.poll) } : {}),
   }));
 }
 

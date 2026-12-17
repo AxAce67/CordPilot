@@ -7,7 +7,7 @@ Configura las mismas funciones desde una interfaz web, sin IA. Entra en el [pane
 | Grupo | Páginas |
 |---|---|
 | Servidor | Resumen, Estadísticas, Estructura, Permisos, Miembros, Mensajes |
-| Comunidad | Eventos, Bienvenida y despedida, Roles automáticos, Verificación, Tickets, Automatización y bot |
+| Comunidad | Eventos, Sorteos y encuestas, Niveles, Bienvenida y despedida, Roles automáticos, Verificación, Tickets, Automatización y bot |
 | Protección | Seguridad, Moderación, Registro de actividad |
 | Administración | Aprobaciones, Historial, Copias de seguridad, Ajustes del servidor |
 

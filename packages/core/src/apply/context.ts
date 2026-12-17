@@ -8,6 +8,21 @@ import { compareRoles } from "../snapshot";
 export type StepOutput = { id?: string; output?: string } | undefined;
 export type StepResult = { index: number; ok: boolean; id?: string; output?: string; error?: string };
 
+/** Steps that need the database besides Discord. */
+export type FeatureStep = Extract<
+  Step,
+  {
+    op:
+      | "create_giveaway"
+      | "end_giveaway"
+      | "reroll_giveaway"
+      | "delete_giveaway"
+      | "create_poll"
+      | "set_level"
+      | "delete_levels";
+  }
+>;
+
 export interface ApplyOptions {
   reason?: string;
   notifyUserId?: string | null;
@@ -17,6 +32,7 @@ export interface ApplyOptions {
   saveCase?: (step: Extract<Step, { op: "staff_case" }>) => Promise<void>;
   assignTicket?: (step: Extract<Step, { op: "assign_ticket" }>) => Promise<unknown>;
   reviewMember?: (step: Extract<Step, { op: "review_member" }>) => Promise<void>;
+  runFeature?: (step: FeatureStep) => Promise<StepOutput | void>;
   writeModuleConfig?: (module: string, config: unknown) => Promise<void>;
 }
 

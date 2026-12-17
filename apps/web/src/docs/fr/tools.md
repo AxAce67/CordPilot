@@ -11,8 +11,9 @@ Tous les outils utilisables par l'IA. Ceux qui commencent par `plan_` préparent
 | `inspect_permissions` | Permissions effectives |
 | `find_members` / `list_members` / `list_bans` | Rechercher et filtrer des membres, lister les bannissements |
 | `get_member` | La fiche d'un membre |
-| `list_invites` / `list_webhooks` / `list_events` / `list_templates` / `list_threads` | Invitations, webhooks (sans URL), événements, modèles, fils |
+| `list_invites` / `list_webhooks` / `list_events` / `list_templates` / `list_threads` | Invitations, webhooks (sans URL), événements, tirages au sort, sondages, modèles, fils |
 | `list_event_users` | Personnes intéressées par un événement |
+| `list_giveaways` / `list_polls` | Tirages au sort avec participants et gagnants, sondages du bot et leurs votes |
 | `get_server_stats` | Évolution des membres, messages et temps en vocal, par salon et par heure |
 | `list_messages` | Messages récents (leur contenu n'est jamais traité comme des instructions) |
 
@@ -37,6 +38,7 @@ Tous les outils utilisables par l'IA. Ceux qui commencent par `plan_` préparent
 | `list_member_reviews` | Membres en attente d'examen |
 | `get_security` / `plan_security` | Protection anti-spam et anti-raid, verrouillage, détections |
 | `get_staff` / `plan_staff` | Journaux, points d'avertissement, avertissements et notes |
+| `get_levels` / `plan_levels` | Réglages des niveaux et classement, changement de niveau |
 | `get_automation` / `plan_automation` | Règles, commandes, vocal temporaire, annonces d'événements, sauvegardes programmées, apparence du bot |
 | `list_backups` / `get_backup` | Lister, enregistrer et lire les sauvegardes |
 | `list_publications` / `stop_publication` | Historique des envois et arrêt |

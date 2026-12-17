@@ -7,7 +7,7 @@ interface Describable<B> {
   setDescriptionLocalizations(texts: LocalizationMap): B;
 }
 
-const named = <B extends Describable<B>>(builder: B, name: string, description: Key) =>
+export const named = <B extends Describable<B>>(builder: B, name: string, description: Key) =>
   builder.setName(name).setDescription(description).setDescriptionLocalizations(localizations(description));
 
 const ticket = named(new SlashCommandBuilder(), "ticket", "Manage this ticket")

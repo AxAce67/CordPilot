@@ -20,6 +20,8 @@ const GROUPS = [
       "tickets",
       "community",
       "events",
+      "giveaways",
+      "levels",
       "security",
       "logs",
       "stats",
