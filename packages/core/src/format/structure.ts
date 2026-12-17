@@ -1,11 +1,18 @@
 import { labelOf } from "../plan/describe";
 import { t } from "../i18n";
-import { ChannelType } from "discord-api-types/v10";
 import { GUILD_ATTRS, guildValue, systemMessages } from "../guild-attrs";
 import { changedWindow } from "../plan/order";
 import { type RoleRef, type Step } from "../plan";
 import { compareRoles } from "../snapshot";
-import { FEATURE_LABELS, SYSTEM_MESSAGE_LABELS, kindLabel, type Formatters, type Namer } from "./context";
+import {
+  FEATURE_LABELS,
+  SYSTEM_MESSAGE_LABELS,
+  fieldLine,
+  kindLabel,
+  shown,
+  type Formatters,
+  type Namer,
+} from "./context";
 
 const automodLines = ({ roleName, channelName }: Namer, s: Step & { op: "create_automod" | "update_automod" }) => {
   const meta = s.body.trigger_metadata as Record<string, unknown>;
@@ -25,7 +32,7 @@ const automodLines = ({ roleName, channelName }: Namer, s: Step & { op: "create_
       : `~ ${t('Change AutoMod "{name}"', { name: s.name })}`) + (s.body.enabled === false ? t(" (off)") : ""),
     ...Object.entries(meta)
       .filter(([, v]) => (Array.isArray(v) ? v.length : v !== undefined && v !== false))
-      .map(([k, v]) => `      ${k}: ${Array.isArray(v) ? v.join(", ") : v}`),
+      .map(([k, v]) => fieldLine(k, v)),
     `      ${t("Actions: {actions}", { actions: s.actions.map(describe).join(" / ") })}`,
     ...(s.exemptRoles.length
       ? [`      ${t("Exempt roles: {roles}", { roles: s.exemptRoles.map(roleName).join(", ") })}`]
@@ -93,8 +100,8 @@ export const structureLines: Formatters<
     ];
   },
   create_channel: ({ parentName, overwriteLines, channelBodyLines }, s) => [
-    `+ ${t('Create {type} "{name}"', { type: kindLabel(s.type), name: s.name })}` +
-      (s.type === ChannelType.GuildCategory ? "" : ` in ${parentName(s.parent)}`),
+    `+ ${t('Create {type} "{name}"', { type: kindLabel(s.type), name: s.name })}`,
+    ...(s.parent ? [`      ${t("Category: {name}", { name: parentName(s.parent) })}`] : []),
     ...channelBodyLines(s.body),
     ...(s.overwrites?.length ? [`    ${t("Permission overwrites:")}`, ...overwriteLines(s.overwrites)] : []),
   ],
@@ -121,10 +128,10 @@ export const structureLines: Formatters<
         out.push(`      ${t(attr.label)}: ${s.channels[attr.api] ? channelName(s.channels[attr.api]!) : t("none")}`);
     }
     if ("system_channel_flags" in s.body) {
-      const shown = systemMessages(Number(s.body.system_channel_flags));
+      const messages = systemMessages(Number(s.body.system_channel_flags));
       out.push(
         `      ${t("System messages: {values}", {
-          values: Object.entries(shown)
+          values: Object.entries(messages)
             .map(([k, v]) => `${labelOf(SYSTEM_MESSAGE_LABELS, k)}=${v ? t("shown") : t("hidden")}`)
             .join(", "),
         })}`,
@@ -165,7 +172,7 @@ export const structureLines: Formatters<
   ],
   update_sticker: (_, s) => [
     `~ ${t('Change sticker "{name}"', { name: s.name })}`,
-    ...Object.entries(s.body).map(([k, v]) => `      ${k}: ${v}`),
+    ...Object.entries(s.body).map(([k, v]) => fieldLine(k, v)),
   ],
   delete_sticker: (_, s) => [`- ${t('Delete sticker "{name}"', { name: s.name })}`],
   create_sound: (_, s) => [
@@ -174,7 +181,7 @@ export const structureLines: Formatters<
   ],
   update_sound: (_, s) => [
     `~ ${t('Change sound "{name}"', { name: s.name })}`,
-    ...Object.entries(s.body).map(([k, v]) => `      ${k}: ${v}`),
+    ...Object.entries(s.body).map(([k, v]) => fieldLine(k, v)),
   ],
   delete_sound: (_, s) => [`- ${t('Delete sound "{name}"', { name: s.name })}`],
   create_automod: automodLines,
@@ -201,7 +208,7 @@ export const structureLines: Formatters<
   ],
   update_widget: ({ channelName }, s) => [
     `~ ${t("Widget")}`,
-    ...(s.enabled !== undefined ? [`      ${t("On: {value}", { value: s.enabled })}`] : []),
+    ...(s.enabled !== undefined ? [`      ${t("On: {value}", { value: shown(s.enabled) })}`] : []),
     ...(s.channel !== undefined
       ? [`      ${t("Invite channel: {channel}", { channel: s.channel ? channelName(s.channel) : t("none") })}`]
       : []),

@@ -1,7 +1,7 @@
-import { currentLang, t } from "../i18n";
+import { currentLang, t, type Lang } from "../i18n";
 import { describeChanges } from "../plan/describe";
 import { Routes, PermissionFlagsBits as P } from "discord-api-types/v10";
-import { executions } from "@cordpilot/db";
+import { executions, operations } from "@cordpilot/db";
 import { and, ne, desc, eq } from "drizzle-orm";
 import { AccessDenied, requireAdmin, readAccess, type Ctx, type Actor } from "../access";
 import { readCommunity } from "../modules/community";
@@ -29,6 +29,18 @@ export const initial = (): Automation => ({
   commandsOn: false,
   voiceOn: false,
 });
+/** The language for messages everyone in the server sees. */
+export async function serverLang(ctx: Ctx, guild: string): Promise<Lang> {
+  const value = await getModuleConfig(ctx, guild, "automation");
+  if (value) return automation.strip().parse(value).profile.language;
+  // Without bot settings, the language of whoever last changed the server is the best hint.
+  const last = await ctx.db.query.operations.findFirst({
+    columns: { plan: true },
+    where: eq(operations.guildId, guild),
+    orderBy: desc(operations.createdAt),
+  });
+  return (last?.plan as Plan | undefined)?.lang ?? currentLang();
+}
 export async function readAutomation(ctx: Ctx, guild: string) {
   const value = await getModuleConfig(ctx, guild, "automation");
   return value ? automation.strip().parse(value) : initial();

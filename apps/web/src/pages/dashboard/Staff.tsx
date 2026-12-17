@@ -4,6 +4,7 @@ import { Pending } from "./Pending";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { categories, type Category, type Settings, settings } from "../../../../../packages/core/src/staff/schema";
+import { EVENTS, RULES } from "../../../../../packages/core/src/labels";
 import { type Activity } from "../../api";
 import { Button } from "../../components/ui";
 import { Checklist, Group, SaveBar, type Props } from "./Fields";
@@ -22,29 +23,6 @@ const titles: Record<Category, Key> = {
   moderation: "Moderation",
   security: "Security",
   server: "Server",
-};
-const events: Record<string, Key> = {
-  delete: "Deleted",
-  create: "Newly created",
-  edit: "Edited",
-  join: "Joined",
-  leave: "Left",
-  nickname: "Nickname changed",
-  timeout: "Timeout",
-  remove_timeout: "Timeout removed",
-  grant: "Given",
-  revoke: "Revoked",
-  move: "Moved",
-  mute: "Muted",
-  unmute: "Unmuted",
-  permissions: "Permissions changed",
-  update: "Settings changed",
-  bot_add: "Bot added",
-  webhook_create: "Webhook created",
-  kick: "Kick",
-  ban: "Ban",
-  unban: "Unban",
-  warn: "Warning",
 };
 function Timeline({
   t,
@@ -72,7 +50,7 @@ function Timeline({
           <div className="border-b border-border py-4 space-y-1" key={r.id}>
             <div className="flex justify-between flex-wrap gap-2">
               <strong>
-                {lookup(t, titles, r.category)} · {lookup(t, events, r.event)}
+                {lookup(t, titles, r.category)} · {lookup(t, { ...RULES, ...EVENTS }, r.event)}
               </strong>
               <time className="text-muted text-xs">{new Date(r.createdAt).toLocaleString(t.lang)}</time>
             </div>

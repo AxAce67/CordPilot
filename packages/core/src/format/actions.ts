@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import type { Step } from "../plan";
-import type { Formatters, Namer } from "./context";
+import { fieldLine, type Formatters, type Namer } from "./context";
 
 const messageLines = (_: Namer, s: Step & { op: "send_message" | "edit_message" }) => {
   const embed = (s.body.embeds as { title?: string; description?: string }[] | undefined)?.[0];
@@ -81,11 +81,16 @@ export const actionLines: Formatters<
       : []),
     ...(s.image ? [`      ${t("Image: {image}", { image: s.image })}`] : []),
   ],
-  update_event: (_, s) => [
+  update_event: ({ channelNames }, s) => [
     `~ ${t('Change event "{name}"', { name: s.name })}`,
-    ...Object.entries(s.body).map(([k, v]) =>
-      k === "recurrence_rule" ? `      ${t("Repeats: {repeat}", { repeat: repeatLabel(v) })}` : `      ${k}: ${v}`,
-    ),
+    ...Object.entries(s.body).flatMap(([k, v]) => {
+      if (k === "recurrence_rule") return [`      ${t("Repeats: {repeat}", { repeat: repeatLabel(v) })}`];
+      if (k === "channel_id")
+        return v ? [`      ${t("Location: #{channel}", { channel: channelNames.get(v as string) ?? v })}`] : [];
+      if (k === "entity_metadata")
+        return v ? [`      ${t("Location: {location}", { location: (v as { location: string }).location })}`] : [];
+      return k === "entity_type" || k === "privacy_level" ? [] : [fieldLine(k, v)];
+    }),
     ...(s.image !== undefined ? [`      ${t("Image: {image}", { image: s.image ?? t("removed") })}`] : []),
   ],
   delete_event: (_, s) => [`- ${t('Delete event "{name}"', { name: s.name })}`],
@@ -104,7 +109,7 @@ export const actionLines: Formatters<
   ],
   update_thread: (_, s) => [
     `~ ${t('Change thread "{name}"', { name: s.name })}`,
-    ...Object.entries(s.body).map(([k, v]) => `      ${k}: ${v}`),
+    ...Object.entries(s.body).map(([k, v]) => fieldLine(k, v)),
   ],
   delete_thread: (_, s) => [`- ${t('Delete thread "{name}"', { name: s.name })}`],
   send_message: messageLines,

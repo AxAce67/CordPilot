@@ -792,10 +792,10 @@ describe("buildPlan", () => {
       sn,
     );
     const out = formatPlan(p, sn, { compact: true });
-    expect(out).toContain("変更 42件（内訳: create_channel 40, reorder_channels 1, delete_channel 1）");
-    expect(out).toContain("- #text削除「general」");
+    expect(out).toContain("変更 42件（内訳: 追加 40, 削除 1, 並び替え 1）");
+    expect(out).toContain("- テキストチャンネル削除「general」");
     expect(out).toContain("…ほか21件");
-    expect(formatPlan(p, sn)).toContain("+ #text作成「c39」");
+    expect(formatPlan(p, sn)).toContain("+ テキストチャンネル作成「c39」");
   });
 
   it("formats a readable preview", () => {
@@ -806,7 +806,7 @@ describe("buildPlan", () => {
     );
     expect(out).toContain("+ ロール作成「Staff」");
     expect(out).toContain("↕ ロールの並び順を変更（上から）: Staff > Member");
-    expect(out).toContain("- #text削除「general」");
+    expect(out).toContain("- テキストチャンネル削除「general」");
   });
 });
 
@@ -827,8 +827,8 @@ describe("dashboard structure preview", () => {
       state,
     );
     const display = formatPlan(change, state);
-    expect(display).toContain("+ 権限 ReadMessageHistory");
-    expect(display).toContain("- 権限 SendMessages");
-    expect(display).not.toContain("ViewChannel");
+    expect(display).toContain("権限を追加: メッセージ履歴を読む");
+    expect(display).toContain("権限を削除: メッセージを送信");
+    expect(display).not.toContain("チャンネルを見る");
   });
 });

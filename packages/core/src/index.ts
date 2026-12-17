@@ -11,7 +11,7 @@ export { safeFailure } from "./failure";
 export { backgroundSettled } from "./background";
 export * from "./effective";
 export * from "./revert";
-export { isLooser, needsApproval } from "./approval";
+export { expireApprovals, isLooser, needsApproval } from "./approval";
 export { approvalModes } from "@cordpilot/db";
 export { AccessDenied, LOCAL_ACTOR, createRest, listGuilds, type Actor, type Ctx, type UserGuild } from "./access";
 export * from "./queries";
@@ -57,7 +57,7 @@ export { memberProfile, memberDirectory } from "./staff/cases";
 export { pressGate, verifyWeb, reviews, decideMember, census, enroll, expireAdmissions } from "./modules/admissions";
 
 export { matchesAge, automationChange, type Automation, type Rule as Workflow } from "./automation/schema";
-export { readAutomation, automationPage } from "./automation/config";
+export { readAutomation, automationPage, serverLang } from "./automation/config";
 export { backupList, backupDetail, scheduledBackup } from "./automation/backups";
 export {
   currentLang,
@@ -72,3 +72,5 @@ export {
   type Lang,
 } from "./i18n";
 export { userLang, saveUserLang } from "./user-lang";
+export { outcomeText, RULES } from "./labels";
+export { previewMarkdown } from "./format/discord";

@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import type { Formatters } from "./context";
+import { shown, type Formatters } from "./context";
 
 export const memberLines: Formatters<
   | "add_member_role"
@@ -28,8 +28,8 @@ export const memberLines: Formatters<
             `      ${t("Timeout: {duration}", { duration: s.timeoutMinutes === null ? t("lifted") : t("{minutes} min", { minutes: s.timeoutMinutes }) })}`,
           ]
         : []),
-      ...("mute" in b ? [`      ${t("Server mute: {value}", { value: b.mute })}`] : []),
-      ...("deaf" in b ? [`      ${t("Server deafen: {value}", { value: b.deaf })}`] : []),
+      ...("mute" in b ? [`      ${t("Server mute: {value}", { value: shown(b.mute) })}`] : []),
+      ...("deaf" in b ? [`      ${t("Server deafen: {value}", { value: shown(b.deaf) })}`] : []),
       ...("channel_id" in b
         ? [
             `      ${t("Voice: {value}", { value: b.channel_id ? t('move to "{channel}"', { channel: channelNames.get(b.channel_id as string) ?? b.channel_id }) : t("disconnect") })}`,

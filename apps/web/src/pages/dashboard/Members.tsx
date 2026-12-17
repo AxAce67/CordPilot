@@ -6,7 +6,7 @@ import { ApiError, guildApi, type Directory, type Profile } from "../../api";
 import { Button } from "../../components/ui";
 import { Review, type Props } from "./Fields";
 import { Pending } from "./Pending";
-import { outcomeText, ruleNames } from "./Security";
+import { outcomeText, RULES } from "../../../../../packages/core/src/labels";
 
 type Detail = Props & { profile: Profile; user: string };
 const date = (t: T, value?: string | null) => (value ? new Date(value).toLocaleString(t.lang) : "—");
@@ -181,7 +181,7 @@ function Records({ profile: p, user, t, plan }: Detail) {
       {tab === 2 &&
         p.alerts.map((a) => (
           <div key={a.id} className="border-b border-border pb-3 last:border-0">
-            <strong>{lookup(t, ruleNames, a.rule)}</strong>
+            <strong>{lookup(t, RULES, a.rule)}</strong>
             <span className="text-muted"> · {outcomeText(a.outcome, t)}</span>
             <p className="text-xs text-muted">{date(t, a.createdAt)}</p>
           </div>

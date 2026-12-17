@@ -1,4 +1,5 @@
-import { t } from "./i18n";
+import { currentLang, t, withLang } from "./i18n";
+import { previewMarkdown } from "./format/discord";
 import { approvalSettings, operations, type ApprovalMode } from "@cordpilot/db";
 import { Routes, type APIChannel, type APIMessage } from "discord-api-types/v10";
 import { and, eq, sql } from "drizzle-orm";
@@ -7,6 +8,7 @@ import type { Plan, Step } from "./plan";
 import type { Snapshot } from "./snapshot";
 import type { Actor, Ctx } from "./access";
 
+type Approval = NonNullable<(typeof operations.$inferSelect)["approval"]>;
 const APPROVAL_TTL_MS = 10 * 60_000;
 const STRICTNESS: Record<ApprovalMode, number> = { off: 0, auto: 1, always: 2, readonly: 3 };
 
@@ -86,22 +88,14 @@ export async function sendApprovalRequest(
 ) {
   const expiresAt = new Date(Date.now() + APPROVAL_TTL_MS);
   const dm = (await ctx.rest.post(Routes.userChannels(), { body: { recipient_id: opts.approverId } })) as APIChannel;
-  const body =
-    opts.preview.length > 3800 ? t("{preview}\n… (shortened)", { preview: opts.preview.slice(0, 3800) }) : opts.preview;
+  const time = Math.floor(expiresAt.getTime() / 1000);
   const message = (await ctx.rest.post(Routes.channelMessages(dm.id), {
     body: {
-      embeds: [
-        {
-          title: t("CordPilot: approve changes to {guildName}", { guildName: opts.guildName }),
-          description: `\`\`\`\n${body}\n\`\`\``,
-          color: 0xfee75c,
-          footer: { text: `operation ${opts.operationId}` },
-          timestamp: expiresAt.toISOString(),
-        },
-      ],
-      content: t("Expires <t:{time}:R>. Decline this if you did not ask for it.", {
-        time: Math.floor(expiresAt.getTime() / 1000),
-      }),
+      content: [
+        `**${t("Approve this change?")}**`,
+        t("Valid until <t:{time}:t> (<t:{time}:R>). Decline it if you did not ask for it.", { time }),
+      ].join("\n"),
+      embeds: [{ title: opts.guildName, description: previewMarkdown(opts.preview), color: 0xf0b232 }],
       components: [
         {
           type: 1,
@@ -115,6 +109,33 @@ export async function sendApprovalRequest(
     },
   })) as APIMessage;
   return { channelId: dm.id, messageId: message.id, expiresAt: expiresAt.toISOString(), approverId: opts.approverId };
+}
+
+/** Replaces the question in the DM and removes its buttons. */
+export async function closeApproval(ctx: Ctx, approval: Approval, content: string) {
+  const path = Routes.channelMessage(approval.channelId, approval.messageId);
+  const message = (await ctx.rest.get(path)) as APIMessage;
+  const embeds = message.embeds.map((embed) => ({ ...embed, color: 0x80848e }));
+  await ctx.rest.patch(path, { body: { content, embeds, components: [] } });
+}
+
+export async function expireApprovals(ctx: Ctx) {
+  const waiting = eq(operations.status, "awaiting_approval");
+  const late = await ctx.db
+    .select({ id: operations.id, approval: operations.approval, plan: operations.plan })
+    .from(operations)
+    .where(and(waiting, sql`(${operations.approval}->>'expiresAt')::timestamptz <= now()`))
+    .limit(20);
+  for (const { id, approval, plan } of late)
+    await withLang((plan as Plan).lang ?? currentLang(), async () => {
+      const [closed] = await ctx.db
+        .update(operations)
+        .set({ status: "superseded", error: t("The approval expired"), updatedAt: new Date() })
+        .where(and(eq(operations.id, id), waiting))
+        .returning({ id: operations.id });
+      if (closed && approval)
+        await closeApproval(ctx, approval, t("The approval expired. Ask your AI again")).catch(() => {});
+    });
 }
 
 export async function markAwaiting(

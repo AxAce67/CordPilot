@@ -4,6 +4,7 @@ import { Check, Minus, X, Eye, TriangleAlert } from "lucide-react";
 import { useSearchParams } from "react-router";
 
 import { useState, useRef, useEffect } from "react";
+import { PERMISSIONS } from "../../../../../packages/core/src/labels";
 import { guildApi } from "../../api";
 import { Button } from "../../components/ui";
 import { Review, type Props } from "./Fields";
@@ -246,7 +247,7 @@ function Comparison({ data, t, result: [a, b] }: Pick<Props, "data" | "t"> & { r
               {list.map((p) => (
                 <tr key={p} className="border-t border-border">
                   <th scope="row" className="p-3 font-normal">
-                    {p}
+                    {lookup(t, PERMISSIONS, p)}
                   </th>
                   {[a, b].map((bits, i) => (
                     <td key={i} className={"text-center " + (bits.includes(p) ? "font-semibold" : "text-muted")}>
@@ -262,65 +263,10 @@ function Comparison({ data, t, result: [a, b] }: Pick<Props, "data" | "t"> & { r
     </section>
   );
 }
-const names: Record<string, Key> = {
-  CreateInstantInvite: "Create invite",
-  KickMembers: "Kick members",
-  BanMembers: "Ban members",
-  Administrator: "Administrator",
-  ManageChannels: "Manage channels",
-  ManageGuild: "Manage server",
-  AddReactions: "Add reactions",
-  ViewAuditLog: "View audit log",
-  PrioritySpeaker: "Priority speaker",
-  Stream: "Video and screen share",
-  ViewChannel: "View channel",
-  SendMessages: "Send messages",
-  SendTTSMessages: "Send text-to-speech messages",
-  ManageMessages: "Manage messages",
-  EmbedLinks: "Embed links",
-  AttachFiles: "Attach files",
-  ReadMessageHistory: "Read message history",
-  MentionEveryone: "Mention @everyone, @here and all roles",
-  UseExternalEmojis: "Use external emoji",
-  ViewGuildInsights: "View server insights",
-  Connect: "Connect",
-  Speak: "Speak",
-  MuteMembers: "Mute members",
-  DeafenMembers: "Deafen members",
-  MoveMembers: "Move members",
-  UseVAD: "Use voice activity",
-  ChangeNickname: "Change nickname",
-  ManageNicknames: "Manage nicknames",
-  ManageRoles: "Manage roles",
-  ManageWebhooks: "Manage webhooks",
-  ManageEmojisAndStickers: "Manage emoji and stickers",
-  ManageGuildExpressions: "Manage expressions",
-  UseApplicationCommands: "Use application commands",
-  RequestToSpeak: "Request to speak",
-  ManageEvents: "Manage events",
-  ManageThreads: "Manage threads",
-  CreatePublicThreads: "Create public threads",
-  CreatePrivateThreads: "Create private threads",
-  UseExternalStickers: "Use external stickers",
-  SendMessagesInThreads: "Send messages in threads",
-  UseEmbeddedActivities: "Use activities",
-  ModerateMembers: "Time out members",
-  ViewCreatorMonetizationAnalytics: "View monetization analytics",
-  UseSoundboard: "Use soundboard",
-  CreateGuildExpressions: "Create expressions",
-  CreateEvents: "Create events",
-  UseExternalSounds: "Use external sounds",
-  SendVoiceMessages: "Send voice messages",
-  SetVoiceChannelStatus: "Set voice channel status",
-  SendPolls: "Create polls",
-  UseExternalApps: "Use external apps",
-  PinMessages: "Pin messages",
-  BypassSlowmode: "Bypass slowmode",
-};
 function PermissionName({ name, t, dangerous }: { name: string; t: T; dangerous: boolean }) {
   return (
     <span title={name}>
-      {lookup(t, names, name)}
+      {lookup(t, PERMISSIONS, name)}
       {dangerous && (
         <span className="text-danger ml-1 inline-flex items-center gap-1 text-xs">
           <TriangleAlert size={13} />

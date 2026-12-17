@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { Routes } from "discord-api-types/v10";
+import { Routes, type APIGuild } from "discord-api-types/v10";
 import type { Handlers } from "./context";
 
 export const moduleSteps: Handlers<
@@ -38,15 +38,16 @@ export const moduleSteps: Handlers<
     if (!opts.publish) throw new Error(t("Publishing is not available"));
     return opts.publish();
   },
-  staff_case: async ({ g, opts, sendDm }, step) => {
+  staff_case: async ({ g, rest, opts, sendDm }, step) => {
     if (!opts.saveCase) throw new Error(t("Could not record this"));
     await opts.saveCase(step);
     if (!step.dm || step.entry.action !== "warn") return;
     try {
+      const { name } = (await rest.get(Routes.guild(g))) as APIGuild;
       await sendDm(
         step.entry.user,
-        t("CordPilot · {guild} · Warning (+{points})\n{reason}", {
-          guild: g,
+        t("**Warning from {guild}** (+{points} points)\n{reason}", {
+          guild: name,
           points: step.entry.points,
           reason: step.entry.reason,
         }),

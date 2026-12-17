@@ -12,6 +12,7 @@ import { inBackground } from "../background";
 import {
   lockGuild,
   approverOf,
+  closeApproval,
   markAwaiting,
   needsApproval,
   readApprovalMode,
@@ -195,6 +196,10 @@ function runPlan(ctx: Ctx, actor: Actor, op: Operation, fresh: Plan) {
           category: "moderation",
           event: step.entry.action,
           detail: step.total + " pts" + (step.review ? " · BAN review" : ""),
+          shown: () =>
+            [t("{points} points", { points: step.total }), step.review && t("Ban review (never bans automatically)")]
+              .filter(Boolean)
+              .join("\n"),
         }).catch(() => console.error("moderation log failed"));
     },
     assignTicket: (step) => assign(ctx.db, op.guildId, step),
@@ -246,6 +251,11 @@ export async function decideApproval(ctx: Ctx, operationId: string, source: Deci
     if (approve && op.kind === "approval_mode")
       throw new AccessDenied(t("Approve changes to the approval mode in the Discord DM"));
   }
+  const { approval } = op;
+  // The buttons in the DM would otherwise stay after a decision in the dashboard.
+  const closeDm = (content: string) => {
+    if (source.via === "dashboard") inBackground(closeApproval(ctx, approval, content).catch(() => {}));
+  };
   const expired = !(Date.parse(op.approval.expiresAt) > Date.now());
   if (!approve || expired) await loadSnapshot(ctx, actor, op.guildId);
   const settle = (status: "declined" | "superseded", error: string) =>
@@ -255,11 +265,13 @@ export async function decideApproval(ctx: Ctx, operationId: string, source: Deci
       .where(and(eq(operations.id, op.id), eq(operations.status, "awaiting_approval")));
   if (expired) {
     await settle("superseded", t("The approval expired"));
+    closeDm(t("The approval expired. Ask your AI again"));
     return { ok: false as const, message: t("The approval expired. Ask your AI again") };
   }
   if (!approve) {
     const rows = await settle("declined", t("It was declined")).returning({ id: operations.id });
     if (!rows.length) return { ok: false as const, message: t("This approval request was already handled") };
+    closeDm(t("Declined in the dashboard. Nothing was applied."));
     return { ok: true as const, status: "declined" as const, message: t("Declined") };
   }
   const started = await execute(ctx, actor, op);
@@ -269,6 +281,7 @@ export async function decideApproval(ctx: Ctx, operationId: string, source: Deci
       retryable: true,
       message: started.status === "rejected" ? started.reason : t("Could not start applying this"),
     };
+  closeDm(t("Approved in the dashboard."));
   return {
     ok: true as const,
     status: "started" as const,

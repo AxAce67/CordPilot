@@ -4,6 +4,7 @@ import {
   t,
   census,
   expireAdmissions,
+  expireApprovals,
   createRest,
   matchLang,
   withLang,
@@ -99,7 +100,10 @@ async function upsertGuild(g: Guild) {
 client.once(Events.ClientReady, async (c) => {
   heartbeat(c, db);
   for (const g of c.guilds.cache.values()) await upsertGuild(g);
-  const sweep = () => void expireAdmissions(core).catch(() => console.error("admission cleanup failed"));
+  const sweep = () => {
+    void expireAdmissions(core).catch(() => console.error("admission cleanup failed"));
+    void expireApprovals(core).catch(() => console.error("approval cleanup failed"));
+  };
   sweep();
   setInterval(sweep, SWEEP_MS);
   const sample = async () => {

@@ -1,3 +1,4 @@
+import { MODES } from "../../../../../packages/core/src/labels";
 import type { Key } from "../../i18n";
 
 /** Names of the kinds, sources, states and approval modes of an operation. */
@@ -27,8 +28,5 @@ export const OPERATION: Record<string, Key> = {
   discarded: "Discarded",
   started: "Application started",
   rejected: "Could not apply",
-  always: "Ask every time",
-  auto: "Auto",
-  off: "Full access",
-  readonly: "Read only",
+  ...MODES,
 };

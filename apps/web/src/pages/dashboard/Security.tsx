@@ -6,22 +6,12 @@ import { ChannelPicker } from "./Channels";
 import { MemberList } from "./MemberPicker";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { outcomeText, RULES } from "../../../../../packages/core/src/labels";
 import { options, policy, type Rule, type Policy } from "../../../../../packages/core/src/security/schema";
 import { type SecurityData } from "../../api";
 import { Button } from "../../components/ui";
 import { Group, SaveBar, type Props, Checklist } from "./Fields";
 
-export const ruleNames: Record<Rule, Key> = {
-  honeypot: "Honeypot",
-  spam: "Spam & duplicates",
-  mentions: "Mass mentions",
-  invite: "Discord invites",
-  phishing: "Blocked domains",
-  raid: "Raid protection",
-  young: "Account age",
-  bots: "Bot protection",
-  nuke: "Anti-Nuke",
-};
 const actions = {
   off: "Off",
   monitor: "Monitor only",
@@ -30,7 +20,7 @@ const actions = {
   kick: "Kick",
   ban: ["BAN", "Ban"],
 };
-const keys = Object.keys(ruleNames) as Rule[];
+const keys = Object.keys(RULES) as Rule[];
 type Field = keyof Pick<
   Policy,
   "burst" | "seconds" | "duplicates" | "mentionCount" | "ageHours" | "joins" | "joinSeconds" | "changes" | "minutes"
@@ -99,12 +89,12 @@ function Rules(props: Editor) {
               <div key={k} className="rule-item" data-on={v[k] !== "off" || undefined}>
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <h3>{t(ruleNames[k])}</h3>
+                    <h3>{t(RULES[k])}</h3>
                     <p>{t(notes[k])}</p>
                   </div>
                   <select
                     className="!w-auto min-w-32 shrink-0"
-                    aria-label={t(ruleNames[k])}
+                    aria-label={t(RULES[k])}
                     value={v[k]}
                     onChange={(e) =>
                       patch({
@@ -285,32 +275,6 @@ function Lock({ channels, locked, t, plan }: Pick<Editor, "channels" | "t" | "pl
     </div>
   );
 }
-const outcomeLabels: Record<string, Key> = {
-  pending: "Responding",
-  monitor: "Monitor only",
-  protected: "Protected",
-  delete: "Delete the message",
-  timeout: "Timeout",
-  kick: "Kick",
-  ban: "Ban",
-  dm: "DM",
-  clean: "Recent messages deleted",
-  failed: "Failed",
-  log: "Notice",
-  "already restricted": "Already restricted",
-};
-export const outcomeText = (outcome: string, t: T) =>
-  outcome
-    .split(", ")
-    .map((part) =>
-      outcomeLabels[part]
-        ? t(outcomeLabels[part])
-        : part
-            .split(" ")
-            .map((word) => lookup(t, outcomeLabels, word))
-            .join(" "),
-    )
-    .join(" / ");
 function History({
   t,
   events,
@@ -354,7 +318,7 @@ function History({
             <p className="font-semibold">
               {e.rule
                 .split(",")
-                .map((r) => lookup(t, ruleNames, r))
+                .map((r) => lookup(t, RULES, r))
                 .join(" / ")}
             </p>
             <p>{outcomeText(e.outcome, t)}</p>
@@ -427,7 +391,7 @@ export default function Security(props: Props) {
   const dirty = JSON.stringify(v) !== JSON.stringify(info.config);
   const field = parsed.error?.issues[0]?.path[0] as keyof Policy | undefined;
   const fieldName =
-    field && (field in ruleNames ? ruleNames[field as Rule] : field in fields ? fields[field as Field][0] : undefined);
+    field && (field in RULES ? RULES[field as Rule] : field in fields ? fields[field as Field][0] : undefined);
   const problem = parsed.success
     ? undefined
     : fieldName

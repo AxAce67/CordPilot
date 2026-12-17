@@ -15,6 +15,7 @@ import { Link } from "react-router";
 import type { guildApi, Detail, Operation } from "../../api";
 import { Button } from "../../components/ui";
 import { lookup, useI18n, type Key, type T } from "../../i18n";
+import { parsePreview, replaceTimes } from "../../../../../packages/core/src/format/preview";
 import { OPERATION } from "./labels";
 
 export function useLabels() {
@@ -110,26 +111,6 @@ export function Rows({ rows, path, pending = false }: { rows: Operation[]; path:
   );
 }
 
-type Change = { sign: string; text: string; details: string[] };
-type Block = { kind: "heading" | "error" | "warning"; text: string } | { kind: "change"; change: Change };
-function parsePreview(preview: string) {
-  const blocks: Block[] = [];
-  let current: Change | undefined;
-  for (const line of preview.split("\n")) {
-    if (!line.trim()) continue;
-    const detail = /^\s/.test(line);
-    if (detail && current) current.details.push(line.trim());
-    else if (line.startsWith("[x] ")) blocks.push({ kind: "error", text: line.slice(4) });
-    else if (line.startsWith("[!] ")) blocks.push({ kind: "warning", text: line.slice(4) });
-    else if (line.startsWith("# ")) blocks.push({ kind: "heading", text: line.slice(2) });
-    else {
-      const sign = "+~-↕".includes(line[0]!) && line[1] === " " ? line[0]! : "";
-      current = { sign, text: sign ? line.slice(2) : line, details: [] };
-      blocks.push({ kind: "change", change: current });
-    }
-  }
-  return blocks;
-}
 const SIGNS: Record<string, [Key, string]> = {
   "+": ["Added", "ok"],
   "~": ["Changed", "warn"],
@@ -137,9 +118,11 @@ const SIGNS: Record<string, [Key, string]> = {
   "↕": ["Reorder", "info"],
 };
 function PlanChanges({ preview, t }: { preview: string; t: T }) {
+  const { date } = useLabels();
+  const local = replaceTimes(preview, (time) => date(time.toISOString()));
   return (
     <div className="plan-changes">
-      {parsePreview(preview).map((b, i) =>
+      {parsePreview(local).map((b, i) =>
         b.kind === "change" ? (
           <div key={i} className="plan-change" data-sign={b.change.sign || undefined}>
             {SIGNS[b.change.sign] && (

@@ -1,4 +1,17 @@
-import { matchLang, translate, logActivity, readPolicy, type Ctx, type Policy, type Rule } from "@cordpilot/core";
+import {
+  currentLang,
+  logActivity,
+  outcomeText,
+  readPolicy,
+  RULES,
+  serverLang,
+  t,
+  withLang,
+  type Ctx,
+  type Lang,
+  type Policy,
+  type Rule,
+} from "@cordpilot/core";
 import { detections } from "@cordpilot/db";
 import { eq } from "drizzle-orm";
 import {
@@ -11,6 +24,7 @@ import {
   type GuildMember,
   type Message,
 } from "discord.js";
+import { COLORS } from "../ui";
 import { joinRules, messageRules, Windows } from "./detect";
 
 const reason = "CordPilot security";
@@ -27,7 +41,7 @@ type Incident = {
 function excluded(v: Policy, m: GuildMember) {
   return m.id === m.client.user.id || v.users.includes(m.id) || v.roles.some((role) => m.roles.cache.has(role));
 }
-async function respond(ctx: Ctx, v: Policy, i: Incident, rule: Rule) {
+async function respond(ctx: Ctx, v: Policy, i: Incident, rule: Rule, lang: Lang) {
   const action = v[rule],
     m = i.member;
   if (action === "monitor" || action === "off" || !m) return "monitor";
@@ -49,19 +63,19 @@ async function respond(ctx: Ctx, v: Policy, i: Incident, rule: Rule) {
   if (v.dm)
     await attempt("dm", () =>
       m.send({
-        content:
-          "CordPilot · " +
-          i.guild.name +
-          " · " +
-          rule +
-          " / " +
-          action +
-          "\n" +
-          translate(
-            matchLang(i.member!.guild.preferredLocale) ?? "en",
-            "If this is a mistake, please contact the server staff.",
-          ),
-        allowedMentions: { parse: [] },
+        embeds: [
+          {
+            title: i.guild.name,
+            color: COLORS.danger,
+            description: withLang(lang, () =>
+              [
+                `**${t(RULES[rule])}**`,
+                t("Action: {action}", { action: outcomeText(action, t) }),
+                t("If this is a mistake, please contact the server staff."),
+              ].join("\n"),
+            ),
+          },
+        ],
       }),
     );
   if (action === "timeout" && (m.communicationDisabledUntilTimestamp ?? 0) < Date.now() + v.minutes * 60000)
@@ -92,14 +106,25 @@ async function record(ctx: Ctx, v: Policy, i: Incident) {
     .onConflictDoNothing()
     .returning();
   if (!row) return;
-  let outcome = await respond(ctx, v, i, rule).catch(() => "failed");
+  const lang = await serverLang(ctx, i.guild.id).catch(currentLang);
+  let outcome = await respond(ctx, v, i, rule, lang).catch(() => "failed");
   if (v.log) {
     const log = i.guild.channels.cache.get(v.log);
     try {
       if (!log?.isSendable()) throw Error();
       await log.send({
-        content:
-          "CordPilot · " + row.rule + " · " + i.user + (i.channel ? " · <#" + i.channel + ">" : "") + " · " + outcome,
+        embeds: [
+          withLang(lang, () => ({
+            title: i.rules.map((r) => t(RULES[r])).join(" / "),
+            color: outcome === "monitor" ? COLORS.warning : COLORS.danger,
+            description: t("Action: {action}", { action: outcomeText(outcome, t) }),
+            fields: [
+              { name: t("Member"), value: `<@${i.user}>`, inline: true },
+              ...(i.channel ? [{ name: t("Channel"), value: `<#${i.channel}>`, inline: true }] : []),
+            ],
+            timestamp: new Date().toISOString(),
+          })),
+        ],
         allowedMentions: { parse: [] },
       });
     } catch {
@@ -114,6 +139,7 @@ async function record(ctx: Ctx, v: Policy, i: Incident) {
     event: row.rule,
     roles: i.member ? [...i.member.roles.cache.keys()] : undefined,
     detail: outcome,
+    shown: () => outcomeText(outcome, t),
   }).catch(() => console.error("security log failed"));
   await ctx.db.update(detections).set({ outcome }).where(eq(detections.id, i.id));
 }

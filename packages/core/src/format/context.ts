@@ -1,14 +1,51 @@
 import { t, type Key } from "../i18n";
 import { ChannelType } from "discord-api-types/v10";
 import { CHANNEL_ATTRS, currentValue } from "../channel-attrs";
+import { PERMISSIONS } from "../labels";
 import { fromBits } from "../permissions";
 import type { ApiBody, ChannelRef, OverwritePlan, ParentRef, Plan, RoleRef, Step } from "../plan";
+import { labelOf } from "../plan/describe";
 import { CHANNEL_TYPE_TO_KIND, type SnapChannel, type Snapshot } from "../snapshot";
 import { hex } from "../util";
 
 export const kindLabel = (type: number) =>
-  type === ChannelType.GuildCategory ? t("category") : `#${CHANNEL_TYPE_TO_KIND[type] ?? type}`;
-export const perms = (bits: string) => fromBits(bits).join(", ") || t("none");
+  labelOf(KINDS, type === ChannelType.GuildCategory ? "category" : (CHANNEL_TYPE_TO_KIND[type] ?? String(type)));
+export const perms = (bits: string) =>
+  fromBits(bits)
+    .map((name) => t(PERMISSIONS[name]))
+    .join(", ") || t("none");
+export const shown = (v: unknown) =>
+  v === null || v === undefined || v === "" ? t("none") : typeof v === "boolean" ? t(v ? "on" : "off") : String(v);
+
+const KINDS: Record<string, Key> = {
+  category: "category",
+  text: "text channel",
+  voice: "voice channel",
+  announcement: "announcement channel",
+  forum: "forum channel",
+  stage: "stage channel",
+};
+const FIELDS: Record<string, Key> = {
+  name: "Name",
+  description: "Description",
+  scheduled_start_time: "Start",
+  scheduled_end_time: "End",
+  tags: "Tags",
+  volume: "Volume",
+  emoji_name: "Emoji",
+  archived: "Archived",
+  locked: "Locked",
+  rate_limit_per_user: "Slowmode (seconds)",
+  auto_archive_duration: "Thread auto-archive (minutes)",
+  keyword_filter: "Blocked words",
+  regex_patterns: "Blocked patterns",
+  presets: "Word lists",
+  allow_list: "Allowed words",
+  mention_total_limit: "Mention limit",
+  mention_raid_protection_enabled: "Mention raid protection",
+};
+export const fieldLine = (key: string, v: unknown) =>
+  `      ${labelOf(FIELDS, key)}: ${Array.isArray(v) ? v.join(", ") : shown(v)}`;
 
 export const SYSTEM_MESSAGE_LABELS: Record<string, Key> = {
   join: "Joins",
@@ -48,8 +85,9 @@ export function createNamer(plan: Plan, snap: Snapshot) {
       out.push(
         `      ${t("Color: {before}{color}", { before: old ? `${hex(old.color)} → ` : "", color: hex(body.color as number) })}`,
       );
-    if (body.hoist !== undefined) out.push(`      ${t("Shown separately: {value}", { value: body.hoist })}`);
-    if (body.mentionable !== undefined) out.push(`      ${t("Mentionable: {value}", { value: body.mentionable })}`);
+    if (body.hoist !== undefined) out.push(`      ${t("Shown separately: {value}", { value: shown(body.hoist) })}`);
+    if (body.mentionable !== undefined)
+      out.push(`      ${t("Mentionable: {value}", { value: shown(body.mentionable) })}`);
     if (body.unicode_emoji !== undefined)
       out.push(`      ${t("Icon: {icon}", { icon: body.unicode_emoji ?? t("none") })}`);
     if (body.permissions === undefined) return out;
@@ -60,9 +98,9 @@ export function createNamer(plan: Plan, snap: Snapshot) {
     const before = BigInt(old.permissions);
     const after = BigInt(String(body.permissions));
     if (after & ~before)
-      out.push(`      + ${t("Add permissions {permissions}", { permissions: perms(String(after & ~before)) })}`);
+      out.push(`      ${t("Add permissions {permissions}", { permissions: perms(String(after & ~before)) })}`);
     if (before & ~after)
-      out.push(`      - ${t("Remove permissions {permissions}", { permissions: perms(String(before & ~after)) })}`);
+      out.push(`      ${t("Remove permissions {permissions}", { permissions: perms(String(before & ~after)) })}`);
     return out;
   };
 
@@ -70,19 +108,14 @@ export function createNamer(plan: Plan, snap: Snapshot) {
     const out: string[] = [];
     if (body.name !== undefined)
       out.push(`      ${t("Name: {before}{name}", { before: old ? `${old.name} → ` : "", name: body.name })}`);
-    if (body.type !== undefined)
-      out.push(`      ${t("Type: {type}", { type: CHANNEL_TYPE_TO_KIND[body.type as number] })}`);
+    if (body.type !== undefined) out.push(`      ${t("Type: {type}", { type: kindLabel(body.type as number) })}`);
     for (const attr of CHANNEL_ATTRS) {
       if (!(attr.api in body)) continue;
       const v = currentValue(attr, { [attr.api]: body[attr.api] });
-      const shown = Array.isArray(v)
-        ? v.map((tag: { name: string }) => tag.name).join(", ") || t("none")
-        : v === null
-          ? t("none")
-          : String(v);
+      const after = Array.isArray(v) ? v.map((tag: { name: string }) => tag.name).join(", ") || t("none") : shown(v);
       const before = old ? currentValue(attr, old.raw) : undefined;
-      const prefix = before === undefined || Array.isArray(before) ? "" : `${String(before ?? t("none"))} → `;
-      out.push(`      ${t(attr.label)}: ${prefix}${shown}`);
+      const prefix = before === undefined || Array.isArray(before) ? "" : `${shown(before)} → `;
+      out.push(`      ${t(attr.label)}: ${prefix}${after}`);
     }
     return out;
   };

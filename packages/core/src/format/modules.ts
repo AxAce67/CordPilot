@@ -1,6 +1,8 @@
 import { t } from "../i18n";
 import { labelOf, MODULE_LABELS } from "../plan/describe";
+import { MODES } from "../labels";
 import type { Formatters } from "./context";
+import { publicationLines } from "./publication";
 
 export const moduleLines: Formatters<
   | "set_approval_mode"
@@ -15,7 +17,9 @@ export const moduleLines: Formatters<
   | "delete_panel_message"
   | "set_module_config"
 > = {
-  set_approval_mode: (_, s) => [`~ ${t("Change approval mode: {from} → {to}", { from: s.from, to: s.mode })}`],
+  set_approval_mode: (_, s) => [
+    `~ ${t("Change approval mode: {from} → {to}", { from: t(MODES[s.from]), to: t(MODES[s.mode]) })}`,
+  ],
   lockdown: ({ channelNames }, s) => [
     (s.unlock ? "+ " : "- ") +
       t(s.unlock ? "Unlock #{channel}" : "Block posting for @everyone #{channel}", {
@@ -23,36 +27,33 @@ export const moduleLines: Formatters<
       }),
   ],
   trap_notice: ({ channelNames }, s) => [
-    t("Post the do-not-post notice #{channel}", { channel: channelNames.get(s.channelId) ?? s.channelId }),
+    `+ ${t("Post the do-not-post notice #{channel}", { channel: channelNames.get(s.channelId) ?? s.channelId })}`,
   ],
-  publish: ({ channelNames }, s) => [
-    t("Post #{channel}", { channel: channelNames.get(s.channelId) ?? s.channelId }),
-    ...s.summary.split("\n"),
-  ],
+  publish: publicationLines,
   staff_case: (_, s) => {
     const e = s.entry;
     if (e.action === "revoke")
       return [
-        t("Revoke record {user} / {caseId} · {total} points", { user: e.user, caseId: e.caseId, total: s.total }),
+        `- ${t("Revoke record {user} / {caseId} · {total} points", { user: e.user, caseId: e.caseId, total: s.total })}`,
       ];
-    if (e.action === "note") return [t("Add staff note {user}", { user: e.user })];
+    if (e.action === "note") return [`+ ${t("Add staff note {user}", { user: e.user })}`];
     return [
-      t("Warn {user} +{points} → {total} points", { user: e.user, points: e.points, total: s.total }),
-      e.reason,
-      s.days ? t("Valid for {days} days", { days: s.days }) : t("never"),
-      ...(s.dm ? [t("DM to the member")] : []),
-      ...(s.review ? [t("Ban review (never bans automatically)")] : []),
+      `+ ${t("Warn {user} +{points} → {total} points", { user: e.user, points: e.points, total: s.total })}`,
+      `      ${t("Reason: {reason}", { reason: e.reason })}`,
+      `      ${s.days ? t("Valid for {days} days", { days: s.days }) : t("Does not expire")}`,
+      ...(s.dm ? [`      ${t("DM to the member")}`] : []),
+      ...(s.review ? [`      ${t("Ban review (never bans automatically)")}`] : []),
     ];
   },
   assign_ticket: (_, s) => [
-    t("#{number} handled by: {from} → {to}", {
+    `~ ${t("#{number} handled by: {from} → {to}", {
       number: s.number,
       from: s.from ?? t("nobody"),
       to: s.to ?? t("nobody"),
-    }),
+    })}`,
   ],
   review_member: (_, s) => [
-    t("Join review {user}: {decision}", { user: s.user, decision: s.approve ? t("allow") : t("refuse") }),
+    `~ ${t("Join review {user}: {decision}", { user: s.user, decision: s.approve ? t("allow") : t("refuse") })}`,
   ],
   post_panel: ({ channelNames }, s) => [
     `+ ${t('Post panel "{panel}" in #{channel}', { panel: s.panelKey, channel: channelNames.get(s.channelId) ?? s.channelId })}`,

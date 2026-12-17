@@ -1,5 +1,6 @@
 import { logActivity, pruneActivity, type Ctx } from "@cordpilot/core";
-import { Events, AuditLogEvent, type Client } from "discord.js";
+import { Events, AuditLogEvent, OverwriteType, type Client } from "discord.js";
+import { shortTime } from "./ui";
 
 const audit = new Map<number, string>([
   [AuditLogEvent.GuildUpdate, "server.update"],
@@ -25,6 +26,7 @@ export function observe(client: Client, ctx: Ctx) {
       roles: m.member ? [...m.member.roles.cache.keys()] : undefined,
       channelId: m.channelId,
       detail: m.id,
+      shown: () => "",
       body: m.content ?? undefined,
     });
   });
@@ -38,6 +40,7 @@ export function observe(client: Client, ctx: Ctx) {
       roles: b.member ? [...b.member.roles.cache.keys()] : undefined,
       channelId: b.channelId,
       detail: b.id,
+      shown: () => "",
       body: (a.content ?? "—") + "\n→ " + (b.content ?? "—"),
     });
   });
@@ -66,11 +69,14 @@ export function observe(client: Client, ctx: Ctx) {
         category: "moderation",
         event: b.communicationDisabledUntilTimestamp ? "timeout" : "remove_timeout",
         detail: b.communicationDisabledUntil?.toISOString(),
+        shown: () => (b.communicationDisabledUntil ? shortTime(b.communicationDisabledUntil) : ""),
       });
     for (const r of b.roles.cache.keys())
-      if (!a.roles.cache.has(r)) send({ ...base, category: "role", event: "grant", detail: r });
+      if (!a.roles.cache.has(r))
+        send({ ...base, category: "role", event: "grant", detail: r, shown: () => `<@&${r}>` });
     for (const r of a.roles.cache.keys())
-      if (!b.roles.cache.has(r)) send({ ...base, category: "role", event: "revoke", detail: r });
+      if (!b.roles.cache.has(r))
+        send({ ...base, category: "role", event: "revoke", detail: r, shown: () => `<@&${r}>` });
   });
   client.on(Events.VoiceStateUpdate, (a, b) => {
     const base = {
@@ -86,14 +92,27 @@ export function observe(client: Client, ctx: Ctx) {
         ...base,
         event: !a.channelId ? "join" : !b.channelId ? "leave" : "move",
         detail: (a.channelId ?? "—") + " → " + (b.channelId ?? "—"),
+        shown: () => (a.channelId && b.channelId ? `<#${a.channelId}> → <#${b.channelId}>` : ""),
       });
     if (a.mute !== b.mute && b.channelId) send({ ...base, event: b.mute ? "mute" : "unmute" });
   });
   client.on(Events.GuildRoleCreate, (r) =>
-    send({ guildId: r.guild.id, category: "role", event: "create", detail: r.name + " · " + r.id }),
+    send({
+      guildId: r.guild.id,
+      category: "role",
+      event: "create",
+      detail: r.name + " · " + r.id,
+      shown: () => r.name,
+    }),
   );
   client.on(Events.GuildRoleDelete, (r) =>
-    send({ guildId: r.guild.id, category: "role", event: "delete", detail: r.name + " · " + r.id }),
+    send({
+      guildId: r.guild.id,
+      category: "role",
+      event: "delete",
+      detail: r.name + " · " + r.id,
+      shown: () => r.name,
+    }),
   );
   client.on(Events.ChannelCreate, (c) =>
     send({ guildId: c.guild.id, category: "channel", event: "create", channelId: c.id, detail: c.name }),
@@ -116,6 +135,10 @@ export function observe(client: Client, ctx: Ctx) {
         event: "permissions",
         channelId: b.id,
         detail: [...changed.keys(), ...removed.keys()].join(", "),
+        shown: () =>
+          [...changed.values(), ...removed.values()]
+            .map((o) => (o.type === OverwriteType.Role ? `<@&${o.id}>` : `<@${o.id}>`))
+            .join(" "),
       });
   });
   client.on(Events.GuildAuditLogEntryCreate, (entry, g) => {

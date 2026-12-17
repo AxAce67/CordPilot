@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { t, type Key } from "../i18n";
 import { isDangerous } from "../approval";
 import type { Plan, Step } from "../plan";
 import type { Snapshot } from "../snapshot";
@@ -10,19 +10,30 @@ import { structureLines } from "./structure";
 
 const COMPACT_THRESHOLD = 30;
 const COMPACT_OTHERS = 20;
+const SIGNS: Record<string, Key> = { "+": "Added", "~": "Changed", "-": "Removed", "↕": "Reordered" };
 const formatters: Formatters<Step["op"]> = { ...structureLines, ...memberLines, ...actionLines, ...moduleLines };
 
 export function formatPlan(plan: Plan, snap: Snapshot, opts: { compact?: boolean } = {}): string {
   const namer = createNamer(plan, snap);
-  const line = (s: Step) => (formatters[s.op] as (n: typeof namer, s: Step) => string[])(namer, s);
+  const line = (s: Step) =>
+    // Text written by people may have line breaks, which must not look like further changes.
+    (formatters[s.op] as (n: typeof namer, s: Step) => string[])(namer, s).map((x) => x.replace(/\n/g, "\n      "));
 
   const out: string[] = [`# ${snap.guild.name} (${snap.guild.id})`, ""];
   if (plan.steps.length === 0) out.push(t("No changes."));
   else if (opts.compact && plan.steps.length > COMPACT_THRESHOLD) {
     const counts = new Map<string, number>();
-    for (const s of plan.steps) counts.set(s.op, (counts.get(s.op) ?? 0) + 1);
+    for (const s of plan.steps) {
+      const sign = line(s)[0]![0]!;
+      counts.set(sign, (counts.get(sign) ?? 0) + 1);
+    }
     out.push(
-      `# ${t("Changes: {count} ({breakdown})", { count: plan.steps.length, breakdown: [...counts].map(([op, n]) => `${op} ${n}`).join(", ") })}`,
+      `# ${t("Changes: {count} ({breakdown})", {
+        count: plan.steps.length,
+        breakdown: Object.entries(SIGNS)
+          .flatMap(([sign, label]) => (counts.has(sign) ? [`${t(label)} ${counts.get(sign)}`] : []))
+          .join(", "),
+      })}`,
     );
     const dangerous = plan.steps.filter((s) => isDangerous(s, snap));
     if (dangerous.length) {

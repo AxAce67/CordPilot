@@ -3,6 +3,10 @@ import { activity, cases } from "@cordpilot/db";
 import { and, gt, lt, desc, eq, or, isNull } from "drizzle-orm";
 import { Routes, PermissionFlagsBits as P } from "discord-api-types/v10";
 import { readAccess, requireAdmin, type Actor, type Ctx } from "../access";
+import { serverLang } from "../automation/config";
+import { t, withLang } from "../i18n";
+import { EVENTS, RULES } from "../labels";
+import { labelOf } from "../plan/describe";
 import { getModuleConfig } from "../modules/store";
 import { has } from "../permissions";
 
@@ -24,6 +28,8 @@ type Event = {
   roles?: string[];
   detail?: string;
   body?: string;
+  /** What the Discord post shows instead of the detail, such as mentions instead of IDs. */
+  shown?: () => string;
 };
 export function prepare(config: Settings, e: Event) {
   const target = config.logs.find((x) => x.category === e.category);
@@ -38,11 +44,19 @@ export function prepare(config: Settings, e: Event) {
     return;
   if (e.category === "message" && config.excludeUsers.length && !e.userId) return;
   if (config.excludeRoles.length && !e.roles && (e.userId || e.category === "message")) return;
-  const detail = redactSecrets(
-    [e.detail, e.category === "message" && config.content && e.body].filter(Boolean).join("\n"),
-  ).slice(0, 9000);
-  return { target, detail };
+  const withBody = (text?: string) =>
+    redactSecrets([text, e.category === "message" && config.content && e.body].filter(Boolean).join("\n")).slice(
+      0,
+      9000,
+    );
+  return { target, detail: withBody(e.detail), text: () => withBody(e.shown ? e.shown() : e.detail) };
 }
+const eventName = (event: string) =>
+  event
+    .split(",")
+    .map((name) => labelOf({ ...RULES, ...EVENTS }, name))
+    .join(" / ");
+
 export async function logActivity(ctx: Ctx, event: Event) {
   const { guildId, category, userId, actorId, channelId } = event;
   const config = await staffSettings(ctx, guildId);
@@ -61,7 +75,7 @@ export async function logActivity(ctx: Ctx, event: Event) {
   }
   const log = prepare(config, event);
   if (!log) return;
-  const { target, detail } = log;
+  const { target, detail, text } = log;
   await ctx.db.insert(activity).values({
     guildId,
     category,
@@ -79,28 +93,19 @@ export async function logActivity(ctx: Ctx, event: Event) {
   };
   const everyone = dest.permission_overwrites?.find((r) => r.id === guildId);
   if (dest.guild_id !== guildId || !everyone || !has(BigInt(everyone.deny), P.ViewChannel)) return;
-  const description = [
-    event.event,
-    userId && "User " + userId,
-    actorId && "By " + actorId,
-    channelId && "<#" + channelId + ">",
-    detail,
-  ]
-    .filter(Boolean)
-    .join("\n")
-    .slice(0, 4096);
+  const embed = withLang(await serverLang(ctx, guildId), () => ({
+    title: target.title,
+    color: parseInt(target.color.slice(1), 16),
+    description: [`**${eventName(event.event)}**`, text()].filter(Boolean).join("\n").slice(0, 4096),
+    fields: [
+      userId && { name: t("Member"), value: `<@${userId}>`, inline: true },
+      actorId && { name: t("Done by"), value: `<@${actorId}>`, inline: true },
+      channelId && { name: t("Channel"), value: `<#${channelId}>`, inline: true },
+    ].filter(Boolean),
+    timestamp: new Date().toISOString(),
+  }));
   await ctx.rest.post(Routes.channelMessages(target.channel), {
-    body: {
-      allowed_mentions: { parse: [] },
-      embeds: [
-        {
-          title: target.title,
-          color: parseInt(target.color.slice(1), 16),
-          description,
-          timestamp: new Date().toISOString(),
-        },
-      ],
-    },
+    body: { allowed_mentions: { parse: [] }, embeds: [embed] },
   });
 }
 export async function pruneActivity(ctx: Ctx) {
